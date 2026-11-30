@@ -17,6 +17,7 @@ mod oauth_generate;
 mod oauth_refresh;
 mod oauth_support;
 mod oauth_verify;
+mod registry;
 mod regular_expression_protection;
 mod seed;
 mod verify_api_key;

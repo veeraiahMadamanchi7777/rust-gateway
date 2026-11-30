@@ -1,8 +1,8 @@
 //! Inputs SpikeArrest and Quota read the same way.
 
 use super::faults::{self, FAMILY};
-use gw_core::{Fault, MessageContext, Variables};
-use gw_kit::RefOrValue;
+use gw_core::{Fault, MessageContext};
+use gw_kit::{variable_text, RefOrValue};
 
 /// The `<MessageWeight>` of a request: 1 when not configured or not set,
 /// a fault when the variable holds something that is not a whole number.
@@ -20,7 +20,7 @@ pub fn message_weight(
 
 /// A flow variable as text; empty when it is not set.
 pub fn variable(ctx: &MessageContext, name: &str) -> String {
-    ctx.get(name).map(|v| v.to_string()).unwrap_or_default()
+    variable_text(ctx, name).unwrap_or_default()
 }
 
 /// The part of a counter key that scopes it to the deployed proxy.
