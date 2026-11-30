@@ -3,11 +3,14 @@
 //!
 //! Counters used per key: `key` (calendar and flexi count), `key|end`
 //! (when that window ends, epoch milliseconds), `key|len` and `key|<n>`
-//! (rolling window length and its per-interval buckets). Read-then-write
+//! (the approximate rolling window's length and buckets, used only when
+//! the store keeps no window log; with one, a rolling window is exact:
+//! `CounterStore::window_add`). Read-then-write
 //! sequences here are not atomic across gateway instances; a count may be
 //! off by the requests that raced, which Apigee's distributed quota also
 //! allows.
 
+mod approximate;
 mod restore;
 mod rolling;
 
@@ -52,8 +55,23 @@ impl RateWindow {
         now: SystemTime,
         weight: u64,
     ) -> StoreResult<WindowCount> {
+        self.add_within(counters, key, now, weight, None).await
+    }
+
+    /// As [`add`](Self::add). A rolling window on a store with a window
+    /// log does not record a request that would take the total past
+    /// `limit`; `used` then still includes it, so `used > limit` holds.
+    pub async fn add_within(
+        &self,
+        counters: &dyn CounterStore,
+        key: &str,
+        now: SystemTime,
+        weight: u64,
+        limit: Option<u64>,
+    ) -> StoreResult<WindowCount> {
         if self.kind == WindowKind::Rolling {
-            return rolling::add(counters, key, now, weight, self.length).await;
+            let entry = rolling::entry(now, weight, self.length, limit);
+            return rolling::add(counters, key, &entry).await;
         }
         let end = self.window_end(now);
         let ttl = end.duration_since(now).unwrap_or(self.length);
@@ -81,7 +99,8 @@ impl RateWindow {
         now: SystemTime,
     ) -> StoreResult<WindowCount> {
         if self.kind == WindowKind::Rolling {
-            return rolling::add(counters, key, now, 0, self.length).await;
+            let entry = rolling::entry(now, 0, self.length, None);
+            return rolling::add(counters, key, &entry).await;
         }
         let used = counters.get(key).await?;
         let expires_at = match counters.get(&end_key(key)).await? {

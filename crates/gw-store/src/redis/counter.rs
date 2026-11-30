@@ -1,6 +1,6 @@
-use super::{expiry_millis, keys::Keys, unavailable, unix_millis};
+use super::{expiry_millis, keys::Keys, unavailable, unix_millis, window_log};
 use async_trait::async_trait;
-use gw_core::ports::{Clock, CounterStore, StoreResult};
+use gw_core::ports::{Clock, CounterStore, StoreResult, WindowAdd, WindowTotal};
 use redis::aio::ConnectionManager;
 use redis::Script;
 use std::sync::Arc;
@@ -65,5 +65,14 @@ impl CounterStore for RedisCounterStore {
             .query_async(&mut self.conn.clone())
             .await
             .map_err(unavailable)
+    }
+
+    async fn window_add(&self, key: &str, add: &WindowAdd) -> StoreResult<Option<WindowTotal>> {
+        let keys = self.keys.window(key);
+        window_log::add(&self.conn, keys, add).await.map(Some)
+    }
+
+    async fn window_take(&self, key: &str, amount: Option<u64>) -> StoreResult<()> {
+        window_log::take(&self.conn, self.keys.window(key), amount).await
     }
 }

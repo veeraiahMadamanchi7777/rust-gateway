@@ -40,6 +40,13 @@ impl Keys {
         format!("{}:n:{key}", self.prefix)
     }
 
+    /// The sliding-window log of a counter and the hash with its total.
+    pub fn window(&self, key: &str) -> (String, String) {
+        let log = format!("{}:w:{key}", self.prefix);
+        let meta = format!("{}:wm:{key}", self.prefix);
+        (log, meta)
+    }
+
     pub fn cache(&self, key: &str) -> String {
         format!("{}:c:{key}", self.prefix)
     }

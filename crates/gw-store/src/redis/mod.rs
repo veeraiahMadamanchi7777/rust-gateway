@@ -15,6 +15,7 @@ mod counter;
 mod entity;
 mod feed;
 mod keys;
+mod window_log;
 mod wire;
 
 pub use blob::RedisBlobStore;

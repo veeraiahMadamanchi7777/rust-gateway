@@ -1,6 +1,7 @@
 use super::expiring::ExpiringMap;
+use super::window_log::WindowLogs;
 use async_trait::async_trait;
-use gw_core::ports::{Clock, CounterStore, StoreResult};
+use gw_core::ports::{Clock, CounterStore, StoreResult, WindowAdd, WindowTotal};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -8,6 +9,7 @@ use std::time::Duration;
 /// first increment, measured with the `Clock` port.
 pub struct MemoryCounterStore {
     counters: Mutex<ExpiringMap<u64>>,
+    windows: Mutex<WindowLogs>,
     clock: Arc<dyn Clock>,
 }
 
@@ -15,8 +17,13 @@ impl MemoryCounterStore {
     pub fn new(clock: Arc<dyn Clock>) -> Self {
         MemoryCounterStore {
             counters: Mutex::default(),
+            windows: Mutex::default(),
             clock,
         }
+    }
+
+    fn windows(&self) -> MutexGuard<'_, WindowLogs> {
+        self.windows.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn lock(&self) -> MutexGuard<'_, ExpiringMap<u64>> {
@@ -44,6 +51,15 @@ impl CounterStore for MemoryCounterStore {
 
     async fn reset(&self, key: &str) -> StoreResult<()> {
         self.lock().remove(key);
+        Ok(())
+    }
+
+    async fn window_add(&self, key: &str, add: &WindowAdd) -> StoreResult<Option<WindowTotal>> {
+        Ok(Some(self.windows().add(key, add)))
+    }
+
+    async fn window_take(&self, key: &str, amount: Option<u64>) -> StoreResult<()> {
+        self.windows().take(key, amount);
         Ok(())
     }
 }

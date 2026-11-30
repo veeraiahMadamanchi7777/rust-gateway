@@ -9,6 +9,7 @@ pub mod counter;
 pub mod entity;
 pub mod entity_race;
 pub mod feed;
+pub mod window_log;
 
 use gw_core::ports::{EntityKey, EntityKind, Scope};
 use gw_store::Stores;
@@ -66,6 +67,9 @@ macro_rules! conformance {
             counter::window_expires_by_the_clock,
             counter::reset_and_independent_keys,
             counter::concurrent_increments_all_count,
+            window_log::counts_exactly_the_last_window,
+            window_log::a_limit_keeps_a_request_out_of_the_log,
+            window_log::take_gives_back_the_oldest_weight,
             cache::put_get_overwrite,
             cache::remove_forgets_one_entry,
             cache::entries_expire_by_the_clock,

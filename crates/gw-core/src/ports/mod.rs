@@ -17,6 +17,7 @@ mod entity_store;
 mod error;
 mod flow_invoker;
 mod http_client;
+mod window_log;
 
 pub use blob_store::BlobStore;
 pub use cache_store::CacheStore;
@@ -28,3 +29,4 @@ pub use entity_store::{EntityStore, Expected};
 pub use error::{StoreError, StoreResult};
 pub use flow_invoker::FlowInvoker;
 pub use http_client::{HttpClient, HttpError, OutboundRequest};
+pub use window_log::{WindowAdd, WindowTotal};

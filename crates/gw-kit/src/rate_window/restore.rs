@@ -1,4 +1,4 @@
-use super::{end_key, millis, rolling, set};
+use super::{approximate as rolling, end_key, millis, set};
 use gw_core::ports::{CounterStore, StoreResult};
 use std::time::{Duration, SystemTime};
 
@@ -9,6 +9,7 @@ pub(super) async fn restore(
     amount: Option<u64>,
 ) -> StoreResult<()> {
     let used = counters.get(key).await?;
+    counters.window_take(key, amount).await?;
     if used == 0 {
         return rolling::restore(counters, key, now, amount).await;
     }

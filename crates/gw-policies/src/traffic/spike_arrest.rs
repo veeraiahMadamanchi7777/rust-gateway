@@ -11,6 +11,9 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
+/// The shortest interval a rate is smoothed into.
+const SHORTEST_INTERVAL: Duration = Duration::from_millis(1);
+
 /// A rate such as `30pm` or `5ps`.
 #[derive(Debug, Clone, PartialEq)]
 struct Rate {
@@ -88,16 +91,29 @@ impl SpikeArrest {
         )
     }
 
-    /// The window to count in, and how much may be counted in it.
+    /// The window to count in, how much may be counted in it, and what
+    /// this request adds. Smoothing never uses an interval shorter than a
+    /// millisecond: a faster rate is whole requests per millisecond.
     fn window(&self, rate: &Rate, weight: u64) -> (RateWindow, u64, u64) {
         if self.effective_count {
             let window = RateWindow::new(WindowKind::Rolling, rate.period);
             return (window, rate.count, weight);
         }
-        let interval = rate
-            .period
-            .mul_f64(weight.max(1) as f64 / rate.count as f64);
-        (RateWindow::new(WindowKind::Flexi, interval), 1, 1)
+        let weight = weight.max(1);
+        let share = weight as f64 / rate.count as f64;
+        let interval = rate.period.mul_f64(share).max(SHORTEST_INTERVAL);
+        let per_interval = rate.count as u128 * interval.as_nanos()
+            / (rate.period.as_nanos() * weight as u128).max(1);
+        let allowed = per_interval.clamp(1, u64::MAX as u128) as u64;
+        (RateWindow::new(WindowKind::Flexi, interval), allowed, 1)
+    }
+
+    fn set_variables(&self, ctx: &mut MessageContext, used: u64, limit: u64) {
+        let exceeded = used > limit;
+        let available = limit.saturating_sub(used) as i64;
+        let prefix = format!("{FAMILY}.{}", self.name);
+        ctx.set(&format!("{prefix}.available.count"), available);
+        ctx.set(&format!("{prefix}.exceed.count"), exceeded as i64);
     }
 }
 
@@ -108,31 +124,19 @@ impl Policy for SpikeArrest {
         let rate = self.rate(ctx)?;
         let weight = inputs::message_weight(ctx, &self.weight, &self.name)?;
         let (window, limit, add) = self.window(&rate, weight);
+        let (key, now) = (self.key(ctx), services.clock.now());
         let counted = window
-            .add(
-                &*services.counters,
-                &self.key(ctx),
-                services.clock.now(),
-                add,
-            )
+            .add_within(&*services.counters, &key, now, add, Some(limit))
             .await;
         // Fail open, as Apigee does, when the counter store is unavailable.
         let Ok(count) = counted else {
             ctx.set(&format!("{FAMILY}.{}.failed", self.name), true);
             return Ok(());
         };
-        let exceeded = count.used > limit;
-        let available = limit.saturating_sub(count.used) as i64;
-        ctx.set(
-            &format!("{FAMILY}.{}.available.count", self.name),
-            available,
-        );
-        ctx.set(
-            &format!("{FAMILY}.{}.exceed.count", self.name),
-            exceeded as i64,
-        );
-        if exceeded {
-            return Err(faults::SPIKE_ARREST_VIOLATION.raise(&self.name, &[&rate.text]));
+        self.set_variables(ctx, count.used, limit);
+        if count.used > limit {
+            let fault = faults::SPIKE_ARREST_VIOLATION;
+            return Err(fault.fail(ctx, FAMILY, &self.name, &[&rate.text]));
         }
         Ok(())
     }

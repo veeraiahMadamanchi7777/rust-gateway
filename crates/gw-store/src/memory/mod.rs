@@ -6,6 +6,7 @@ mod counter;
 mod entity;
 mod expiring;
 mod feed;
+mod window_log;
 
 pub use blob::MemoryBlobStore;
 pub use cache::MemoryCacheStore;
