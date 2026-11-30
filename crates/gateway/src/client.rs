@@ -76,6 +76,37 @@ impl MgmtClient {
         let url = format!("{}/{collection}?action=import&name={name}", self.base);
         self.send(self.http.post(url).multipart(form)).await
     }
+
+    /// Send bytes as the request body (`application/octet-stream`).
+    pub async fn upload(
+        &self,
+        method: Method,
+        path: &str,
+        bytes: Vec<u8>,
+    ) -> Result<Reply, String> {
+        let request = self.http.request(method, format!("{}{path}", self.base));
+        let request = request.header("content-type", "application/octet-stream");
+        self.send(request.body(bytes)).await
+    }
+
+    /// Post a `multipart/form-data` body: file fields, then text fields.
+    pub async fn form(
+        &self,
+        path: &str,
+        files: Vec<(&'static str, Vec<u8>)>,
+        texts: Vec<(&'static str, String)>,
+    ) -> Result<Reply, String> {
+        let mut form = reqwest::multipart::Form::new();
+        for (field, bytes) in files {
+            let part = reqwest::multipart::Part::bytes(bytes).file_name(field);
+            form = form.part(field, part);
+        }
+        for (field, text) in texts {
+            form = form.text(field, text);
+        }
+        let url = format!("{}{path}", self.base);
+        self.send(self.http.post(url).multipart(form)).await
+    }
 }
 
 /// A 2xx reply, or an error carrying the API's message.

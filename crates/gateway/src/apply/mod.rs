@@ -1,67 +1,67 @@
-//! `rust-gateway apply <dir>`: load Apigee environment and organization
-//! configuration files, in the multi-file layout of the Apigee Maven
-//! config plugin, through the management API:
+//! `rust-gateway apply <dir | edge.json>`: load Apigee environment and
+//! organization configuration, as the Apigee Maven config plugin keeps
+//! it, through the management API. Multi-file layout:
 //!
 //! ```text
-//! org/apiProducts.json        [ApiProduct]
-//! org/developers.json         [Developer]
-//! org/developerApps.json      { "<developer email>": [DeveloperApp] }
-//! org/importKeys.json         { "<email>": { "<app>": [{consumerKey, consumerSecret, apiProducts}] } }
-//! org/kvms.json               [{ name, entry: [{name, value}] }]
+//! org/apiProducts.json         [ApiProduct]
+//! org/developers.json          [Developer]
+//! org/developerApps.json       { "<developer email>": [DeveloperApp] }
+//! org/importKeys.json          { "<email>": [{name, consumerKey, consumerSecret, apiProducts}] }
+//! org/appGroups.json           [AppGroup]
+//! org/appGroupApps.json        { "<app group>": [AppGroupApp] }
+//! org/importAppGroupAppKeys.json { "<app group>": [{name, consumerKey, consumerSecret, apiProducts}] }
+//! org/kvms.json                [{ name, entry: [{name, value}] }]
 //! env/<env>/targetServers.json [TargetServer]
 //! env/<env>/kvms.json          (as org/kvms.json)
+//! env/<env>/keystores.json     [{ name }]
+//! env/<env>/aliases.json       [{ alias, keystorename, format, certFilePath, keyFilePath, password }]
+//! env/<env>/references.json    [Reference]
+//! env/<env>/resourcefiles.json [{ name, type, file }]
+//! env/<env>/caches.json        [{ name, ... }]   (the 1.x plugin's file)
 //! env/<env>/flowhooks.json     [{ flowHookPoint, sharedFlow, continueOnError }]
 //! api/<proxy>/kvms.json        (as org/kvms.json)
 //! ```
 //!
-//! Files with a suffix (`kvms-targets.json`, `targetServers-backend.json`)
-//! are read like the plain file. Existing resources are updated, so the
-//! command can be run again.
+//! Files with a suffix (`kvms-targets.json`) are read like the plain
+//! file. The single-file form, `edge.json`, holds the same entities
+//! under `orgConfig`, `envConfig.<env>` and `apiConfig.<proxy>`.
+//! Existing resources are updated, so the command can be run again.
+//! Entities the gateway has no resource for (reports, spaces, ...) are
+//! listed as not applied.
 
+mod appgroups;
 mod env;
+mod env_files;
 mod kvms;
 mod org;
+mod source;
+mod tls;
+
+pub use source::{Config, Section};
 
 use crate::client::{ok, MgmtClient, Target};
 use reqwest::Method;
 use serde_json::Value;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// The configuration directory (holding org/, env/ and api/).
+    /// The configuration directory (holding org/, env/ and api/), or an
+    /// edge.json file.
     pub dir: PathBuf,
     #[command(flatten)]
     pub target: Target,
 }
 
-/// The JSON of every file in `dir` named `<stem>.json` or `<stem>-*.json`.
-pub(crate) fn files(dir: &Path, stem: &str) -> Result<Vec<Value>, String> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Ok(Vec::new());
-    };
-    let mut paths: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
-    paths.sort();
-    let wanted = |p: &PathBuf| {
-        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-        name == format!("{stem}.json")
-            || (name.starts_with(&format!("{stem}-")) && name.ends_with(".json"))
-    };
-    let mut out = Vec::new();
-    for path in paths.into_iter().filter(wanted) {
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        out.push(serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?);
-    }
-    Ok(out)
-}
+pub(crate) type Counts = Vec<(String, usize)>;
 
-/// The items of every such file that holds a JSON array.
-pub(crate) fn items(dir: &Path, stem: &str) -> Result<Vec<Value>, String> {
-    let all = files(dir, stem)?.into_iter();
-    Ok(all
-        .flat_map(|f| f.as_array().cloned().unwrap_or_default())
-        .collect())
+/// What `apply` did.
+#[derive(Debug, Default, Clone)]
+pub struct Applied {
+    /// How many of each kind were written.
+    pub counts: Counts,
+    /// Entities in the configuration that were not applied, and why.
+    pub skipped: Vec<String>,
 }
 
 /// Create a resource, or replace it when it already exists.
@@ -87,24 +87,88 @@ pub(crate) fn name_of(item: &Value, field: &str) -> Result<String, String> {
         .ok_or_else(|| format!("an item has no `{field}`: {item}"))
 }
 
-/// Apply everything; returns a count of what was written, per kind.
-pub async fn apply(args: &Args) -> Result<Vec<(String, usize)>, String> {
-    let client = MgmtClient::new(&args.target);
-    let mut counts = Vec::new();
-    counts.extend(env::apply(&client, &args.dir.join("env")).await?);
-    counts.push((
-        "organization kvms".into(),
-        kvms::apply(&client, &args.dir.join("org"), "/keyvaluemaps").await?,
-    ));
-    counts.extend(org::apply(&client, &args.dir.join("org")).await?);
-    counts.extend(kvms::apply_proxies(&client, &args.dir.join("api")).await?);
-    counts.extend(env::apply_hooks(&client, &args.dir.join("env")).await?);
-    Ok(counts)
+const ORG_KINDS: &[&str] = &[
+    "apiProducts",
+    "developers",
+    "developerApps",
+    "importKeys",
+    "appGroups",
+    "appGroupApps",
+    "importAppGroupAppKeys",
+    "kvms",
+];
+const ENV_KINDS: &[&str] = &[
+    "targetServers",
+    "kvms",
+    "keystores",
+    "aliases",
+    "references",
+    "resourcefiles",
+    "caches",
+    "flowhooks",
+];
+
+/// The kinds of a section the gateway has no resource for.
+fn unknown(section: &Section, known: &[&str], scope: &str) -> Vec<String> {
+    let strangers = section
+        .kinds()
+        .filter(|kind| !known.contains(&kind.as_str()));
+    let line = |kind: &String| format!("{scope} {kind}: not supported by this gateway");
+    strangers.map(line).collect()
+}
+
+fn skipped(config: &Config) -> Vec<String> {
+    let mut found = unknown(&config.org, ORG_KINDS, "organization");
+    for (env, section) in &config.envs {
+        found.extend(unknown(section, ENV_KINDS, &format!("environment {env}")));
+    }
+    for (api, section) in &config.apis {
+        found.extend(unknown(section, &["kvms"], &format!("proxy {api}")));
+    }
+    found
+}
+
+/// Apply everything in `config`.
+pub async fn apply_config(client: &MgmtClient, config: &Config) -> Result<Applied, String> {
+    let mut counts = Counts::new();
+    for (name, section) in &config.envs {
+        counts.extend(env::apply(client, name, section).await?);
+        counts.extend(tls::apply(client, config, name, section).await?);
+        counts.extend(env_files::apply(client, config, name, section).await?);
+    }
+    let maps = kvms::apply(client, &config.org, "/keyvaluemaps").await?;
+    counts.push(("organization kvms".into(), maps));
+    counts.extend(org::apply(client, &config.org).await?);
+    counts.extend(appgroups::apply(client, &config.org).await?);
+    for (api, section) in &config.apis {
+        let prefix = format!("/apis/{api}/keyvaluemaps");
+        let maps = kvms::apply(client, section, &prefix).await?;
+        counts.push((format!("{api} kvms"), maps));
+    }
+    // Flow hooks last: they name shared flows, which must exist by then.
+    for (name, section) in &config.envs {
+        counts.push(env::apply_hooks(client, name, section).await?);
+    }
+    counts.retain(|(_, count)| *count > 0);
+    Ok(Applied {
+        counts,
+        skipped: skipped(config),
+    })
+}
+
+/// Load the configuration at `args.dir` and apply it.
+pub async fn apply(args: &Args) -> Result<Applied, String> {
+    let config = source::load(&args.dir)?;
+    apply_config(&MgmtClient::new(&args.target), &config).await
 }
 
 pub async fn run(args: &Args) -> Result<(), String> {
-    for (what, count) in apply(args).await? {
+    let applied = apply(args).await?;
+    for (what, count) in &applied.counts {
         println!("{what}: {count}");
+    }
+    for skipped in &applied.skipped {
+        println!("not applied: {skipped}");
     }
     Ok(())
 }

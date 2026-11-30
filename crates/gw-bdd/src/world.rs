@@ -41,6 +41,10 @@ pub struct GatewayWorld {
     /// conversion: the number of files written, or why it was refused.
     pub out_dir: Option<tempfile::TempDir>,
     pub conversion: Option<Result<usize, String>>,
+    /// The last `apply` run, and the directory of configuration files
+    /// the scenario wrote.
+    pub applied: Option<Result<gateway::apply::Applied, String>>,
+    pub config_dir: Option<tempfile::TempDir>,
 }
 
 impl std::fmt::Debug for GatewayWorld {

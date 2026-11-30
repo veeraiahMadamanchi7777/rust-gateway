@@ -194,6 +194,13 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
   docstring); returns once the first gateway serves the change
 - `When the second process deploys the Apigee bundle "<path>" to "<env>"`
 
+**apply** (`steps/apply.rs`; as `rust-gateway apply`, with the outcome kept)
+
+- `When I apply the Apigee config "<directory or edge.json>"`
+- `Given the Apigee config file "<env/test/aliases.json>":` + docstring, then `When I apply the Apigee config files`
+- `Then the apply succeeds` / `fails` / `Then the apply error mentions "<text>"`
+- `Then apply reports "<a line of what was not applied>"`
+
 **validate and convert** (`steps/cli.rs`; run in-process with the commands' own code)
 
 - `Given the inline bundle file "<path under the bundle root>":` + docstring
