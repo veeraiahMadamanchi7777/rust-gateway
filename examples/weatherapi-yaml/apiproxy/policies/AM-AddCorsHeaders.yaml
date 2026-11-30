@@ -1,0 +1,19 @@
+AssignMessage:
+  continueOnError: false
+  enabled: true
+  name: AM-AddCorsHeaders
+  DisplayName: AM-AddCorsHeaders
+  Set:
+    Headers:
+      Header:
+      - name: Access-Control-Allow-Origin
+        _text: '*'
+      - name: Access-Control-Allow-Methods
+        _text: GET, OPTIONS
+      - name: X-Request-Id
+        _text: '{messageid}'
+  IgnoreUnresolvedVariables: true
+  AssignTo:
+    createNew: false
+    transport: http
+    type: response

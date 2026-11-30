@@ -1,0 +1,11 @@
+SharedFlowBundle:
+  revision: 1
+  name: security
+  DisplayName: Security
+  Description: Rate limit and API key check shared by every proxy.
+  Policies:
+    Policy:
+    - SA-Protect
+    - VA-VerifyKey
+  SharedFlows:
+    SharedFlow: default

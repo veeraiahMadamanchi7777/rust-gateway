@@ -1,0 +1,28 @@
+TargetEndpoint:
+  name: default
+  Description: The weather backend, two servers and a fallback.
+  PreFlow:
+    name: PreFlow
+    Request: null
+    Response: null
+  Flows: null
+  PostFlow:
+    name: PostFlow
+    Request: null
+    Response: null
+  HTTPTargetConnection:
+    LoadBalancer:
+      Algorithm: RoundRobin
+      Server:
+      - name: weather-backend-1
+      - name: weather-backend-2
+      - name: weather-backend-dr
+        IsFallback: true
+      MaxFailures: 5
+    Path: /data/2.5
+    Properties:
+      Property:
+      - name: connect.timeout.millis
+        _text: 3000
+      - name: io.timeout.millis
+        _text: 10000

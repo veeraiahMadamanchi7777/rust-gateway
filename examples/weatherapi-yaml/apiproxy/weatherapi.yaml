@@ -1,0 +1,21 @@
+APIProxy:
+  revision: 1
+  name: weatherapi
+  DisplayName: Weather API
+  Description: Current conditions and forecasts, protected by an API key.
+  BasePaths: /v1/weather
+  Policies:
+    Policy:
+    - AM-AddCorsHeaders
+    - AM-DefaultFault
+    - AM-InvalidKey
+    - AM-RemoveApiKey
+    - EV-Location
+    - RF-UnknownResource
+    - SA-RateLimit
+    - VA-VerifyKey
+  ProxyEndpoints:
+    ProxyEndpoint: default
+  TargetEndpoints:
+    TargetEndpoint: default
+  Resources: null

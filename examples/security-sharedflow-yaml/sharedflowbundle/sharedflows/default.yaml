@@ -1,0 +1,6 @@
+SharedFlow:
+  name: default
+  Step:
+  - Name: SA-Protect
+  - Name: VA-VerifyKey
+    Condition: request.verb != "OPTIONS"

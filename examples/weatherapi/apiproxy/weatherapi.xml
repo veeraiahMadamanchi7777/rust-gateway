@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<APIProxy revision="1" name="weatherapi">
+  <DisplayName>Weather API</DisplayName>
+  <Description>Current conditions and forecasts, protected by an API key.</Description>
+  <BasePaths>/v1/weather</BasePaths>
+  <Policies>
+    <Policy>AM-AddCorsHeaders</Policy>
+    <Policy>AM-DefaultFault</Policy>
+    <Policy>AM-InvalidKey</Policy>
+    <Policy>AM-RemoveApiKey</Policy>
+    <Policy>EV-Location</Policy>
+    <Policy>RF-UnknownResource</Policy>
+    <Policy>SA-RateLimit</Policy>
+    <Policy>VA-VerifyKey</Policy>
+  </Policies>
+  <ProxyEndpoints>
+    <ProxyEndpoint>default</ProxyEndpoint>
+  </ProxyEndpoints>
+  <TargetEndpoints>
+    <TargetEndpoint>default</TargetEndpoint>
+  </TargetEndpoints>
+  <Resources/>
+</APIProxy>

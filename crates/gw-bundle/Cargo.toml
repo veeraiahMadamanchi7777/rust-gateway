@@ -10,3 +10,10 @@ workspace = true
 [dependencies]
 gw-core.workspace = true
 gw-expr.workspace = true
+thiserror.workspace = true
+roxmltree = "0.21"
+serde_yaml_ng = "0.10"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }

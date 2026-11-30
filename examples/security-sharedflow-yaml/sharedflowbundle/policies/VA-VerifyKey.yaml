@@ -1,0 +1,7 @@
+VerifyAPIKey:
+  continueOnError: false
+  enabled: true
+  name: VA-VerifyKey
+  DisplayName: VA-VerifyKey
+  APIKey:
+    ref: request.header.x-api-key

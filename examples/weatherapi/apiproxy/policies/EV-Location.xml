@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ExtractVariables continueOnError="false" enabled="true" name="EV-Location">
+  <DisplayName>EV-Location</DisplayName>
+  <Source>request</Source>
+  <URIPath>
+    <Pattern ignoreCase="true">/forecast/{city}</Pattern>
+  </URIPath>
+  <QueryParam name="units">
+    <Pattern ignoreCase="true">{units}</Pattern>
+  </QueryParam>
+  <VariablePrefix>weather</VariablePrefix>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</ExtractVariables>

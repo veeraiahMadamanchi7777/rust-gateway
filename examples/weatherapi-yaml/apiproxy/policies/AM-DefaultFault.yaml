@@ -1,0 +1,15 @@
+AssignMessage:
+  continueOnError: false
+  enabled: true
+  name: AM-DefaultFault
+  DisplayName: AM-DefaultFault
+  Set:
+    Headers:
+      Header:
+        name: X-Fault-Name
+        _text: '{fault.name}'
+  IgnoreUnresolvedVariables: true
+  AssignTo:
+    createNew: false
+    transport: http
+    type: response

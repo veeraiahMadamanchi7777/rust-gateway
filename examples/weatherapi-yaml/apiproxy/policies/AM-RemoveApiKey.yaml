@@ -1,0 +1,14 @@
+AssignMessage:
+  continueOnError: false
+  enabled: true
+  name: AM-RemoveApiKey
+  DisplayName: AM-RemoveApiKey
+  Remove:
+    QueryParams:
+      QueryParam:
+        name: apikey
+  IgnoreUnresolvedVariables: true
+  AssignTo:
+    createNew: false
+    transport: http
+    type: request

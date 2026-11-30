@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/gw-core", "crates/gw-expr", "crates/gw-bundle", "crates/gw-kit"]
+members = ["crates/gw-core", "crates/gw-expr", "crates/gw-bundle", "crates/gw-kit", "crates/gateway"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<SharedFlowBundle revision="1" name="security">
+  <DisplayName>Security</DisplayName>
+  <Description>Rate limit and API key check shared by every proxy.</Description>
+  <Policies>
+    <Policy>SA-Protect</Policy>
+    <Policy>VA-VerifyKey</Policy>
+  </Policies>
+  <SharedFlows>
+    <SharedFlow>default</SharedFlow>
+  </SharedFlows>
+</SharedFlowBundle>

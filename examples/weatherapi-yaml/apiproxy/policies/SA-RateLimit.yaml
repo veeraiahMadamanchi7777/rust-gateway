@@ -1,0 +1,9 @@
+SpikeArrest:
+  continueOnError: false
+  enabled: true
+  name: SA-RateLimit
+  DisplayName: SA-RateLimit
+  Identifier:
+    ref: request.queryparam.apikey
+  Rate: 30ps
+  UseEffectiveCount: true

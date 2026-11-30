@@ -1,0 +1,6 @@
+SpikeArrest:
+  continueOnError: false
+  enabled: true
+  name: SA-Protect
+  DisplayName: SA-Protect
+  Rate: 100ps

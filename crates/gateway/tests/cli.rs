@@ -1,0 +1,110 @@
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+fn example(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples")
+        .join(name)
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn gateway(args: &[&str]) -> (Option<i32>, String) {
+    let Output { status, stdout, .. } = Command::new(env!("CARGO_BIN_EXE_rust-gateway"))
+        .args(args)
+        .output()
+        .expect("the binary runs");
+    (status.code(), String::from_utf8(stdout).unwrap())
+}
+
+#[test]
+fn validate_accepts_every_example_with_exit_code_0() {
+    for name in [
+        "weatherapi",
+        "weatherapi-yaml",
+        "security-sharedflow",
+        "security-sharedflow-yaml",
+    ] {
+        let (code, out) = gateway(&["validate", example(name).to_str().unwrap()]);
+        assert_eq!(code, Some(0), "{name}: {out}");
+        assert!(out.contains("valid"), "{out}");
+    }
+    let (_, out) = gateway(&["validate", example("weatherapi").to_str().unwrap()]);
+    assert!(out.contains("API proxy `weatherapi` revision 1"), "{out}");
+}
+
+#[test]
+fn validate_prints_diagnostics_and_exits_1_for_a_broken_bundle() {
+    let dir = scratch("cli-broken");
+    let dir_arg = dir.to_str().unwrap();
+    gateway(&[
+        "convert",
+        example("weatherapi").to_str().unwrap(),
+        "--to",
+        "xml",
+        "--out",
+        dir_arg,
+    ]);
+    std::fs::remove_file(dir.join("apiproxy/policies/EV-Location.xml")).unwrap();
+
+    let (code, out) = gateway(&["validate", dir_arg]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("apiproxy/proxies/default.xml"), "{out}");
+    assert!(out.contains("Flow[forecast]/Request/Step"), "{out}");
+    assert!(out.contains("EV-Location"), "{out}");
+}
+
+#[test]
+fn validate_exits_1_when_the_path_is_not_a_bundle() {
+    let (code, out) = gateway(&["validate", scratch("cli-empty").to_str().unwrap()]);
+    assert_eq!(code, Some(1));
+    assert!(out.contains("not a bundle"), "{out}");
+}
+
+#[test]
+fn convert_writes_the_yaml_twin_that_is_checked_in() {
+    let out = scratch("cli-convert");
+    let source = example("weatherapi");
+    let args = [
+        "convert",
+        source.to_str().unwrap(),
+        "--to",
+        "yaml",
+        "--out",
+        out.to_str().unwrap(),
+    ];
+    let (code, text) = gateway(&args);
+    assert_eq!(code, Some(0), "{text}");
+    for file in [
+        "weatherapi.yaml",
+        "proxies/default.yaml",
+        "policies/SA-RateLimit.yaml",
+    ] {
+        let written = std::fs::read_to_string(out.join("apiproxy").join(file)).unwrap();
+        let checked_in = example("weatherapi-yaml").join("apiproxy").join(file);
+        assert_eq!(
+            written,
+            std::fs::read_to_string(checked_in).unwrap(),
+            "{file}"
+        );
+    }
+}
+
+#[test]
+fn convert_rejects_an_unknown_format() {
+    let source = example("weatherapi");
+    let (code, _) = gateway(&[
+        "convert",
+        source.to_str().unwrap(),
+        "--to",
+        "json",
+        "--out",
+        "x",
+    ]);
+    assert_eq!(code, Some(2));
+}

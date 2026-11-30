@@ -1,0 +1,16 @@
+AssignMessage:
+  continueOnError: false
+  enabled: true
+  name: AM-InvalidKey
+  DisplayName: AM-InvalidKey
+  Set:
+    StatusCode: 401
+    ReasonPhrase: Unauthorized
+    Payload:
+      contentType: application/json
+      _text: '{"error":"invalid_api_key","message":"Supply a valid key in the apikey query parameter."}'
+  IgnoreUnresolvedVariables: true
+  AssignTo:
+    createNew: false
+    transport: http
+    type: response

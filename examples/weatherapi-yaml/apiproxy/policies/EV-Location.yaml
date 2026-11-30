@@ -1,0 +1,17 @@
+ExtractVariables:
+  continueOnError: false
+  enabled: true
+  name: EV-Location
+  DisplayName: EV-Location
+  Source: request
+  URIPath:
+    Pattern:
+      ignoreCase: true
+      _text: /forecast/{city}
+  QueryParam:
+    name: units
+    Pattern:
+      ignoreCase: true
+      _text: '{units}'
+  VariablePrefix: weather
+  IgnoreUnresolvedVariables: true

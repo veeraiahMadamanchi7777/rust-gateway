@@ -1,0 +1,59 @@
+ProxyEndpoint:
+  name: default
+  Description: Client-facing endpoint of the weather API.
+  FaultRules:
+    FaultRule:
+      name: invalid-key
+      Step:
+        Name: AM-InvalidKey
+      Condition: (fault.name = "InvalidApiKey") or (fault.name = "FailedToResolveAPIKey")
+  DefaultFaultRule:
+    name: default-fault
+    Step:
+      Name: AM-DefaultFault
+    AlwaysEnforce: false
+  PreFlow:
+    name: PreFlow
+    Request:
+      Step:
+      - Name: SA-RateLimit
+      - Name: VA-VerifyKey
+        Condition: request.verb != "OPTIONS"
+      - Name: AM-RemoveApiKey
+    Response: null
+  Flows:
+    Flow:
+    - name: forecast
+      Description: Forecast for a city.
+      Request:
+        Step:
+          Name: EV-Location
+      Response: null
+      Condition: (proxy.pathsuffix MatchesPath "/forecast/*") and (request.verb = "GET")
+    - name: current
+      Description: Current conditions.
+      Request: null
+      Response: null
+      Condition: (proxy.pathsuffix MatchesPath "/current") and (request.verb = "GET")
+    - name: unknown-resource
+      Request:
+        Step:
+          Name: RF-UnknownResource
+      Response: null
+  PostFlow:
+    name: PostFlow
+    Request: null
+    Response:
+      Step:
+        Name: AM-AddCorsHeaders
+  HTTPProxyConnection:
+    BasePath: /v1/weather
+    Properties:
+      Property:
+        name: allow.http10
+        _text: false
+  RouteRule:
+  - name: preflight
+    Condition: request.verb = "OPTIONS"
+  - name: default
+    TargetEndpoint: default

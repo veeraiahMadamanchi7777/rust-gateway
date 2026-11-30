@@ -1,0 +1,13 @@
+RaiseFault:
+  continueOnError: false
+  enabled: true
+  name: RF-UnknownResource
+  DisplayName: RF-UnknownResource
+  FaultResponse:
+    Set:
+      StatusCode: 404
+      ReasonPhrase: Not Found
+      Payload:
+        contentType: application/json
+        _text: '{"error":"unknown_resource","path":"{proxy.pathsuffix}"}'
+  IgnoreUnresolvedVariables: true
