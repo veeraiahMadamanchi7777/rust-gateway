@@ -14,6 +14,11 @@
 //! | `ApiProduct`  | the product name       | [`ApiProduct`]   |
 //! | `AccessToken` | the access token       | [`AccessToken`]  |
 //! | `AccessToken` | `refresh:` + the token | [`RefreshToken`] |
+//! | `AccessToken` | `code:` + the code     | [`AuthorizationCode`] |
+//!
+//! The three token records are read and written with [`tokens`]. JWT
+//! access tokens are not stored (they cannot be revoked); the refresh
+//! token issued with one is, flagged `jwtAccessToken`.
 //!
 //! How a request is authorized: key -> `KeyIndex` -> `App` (the key's
 //! credential is in its `credentials`) -> `Developer` (`developerId`),
@@ -25,11 +30,13 @@ mod keys;
 mod lenient;
 mod product;
 mod token;
+pub mod tokens;
 
 pub use consumer::{App, Attribute, Credential, Developer, KeyIndex, ProductRef};
 pub use keys::{delete_app, find_key, save_app, save_app_with};
 pub use product::{ApiProduct, Operation, OperationConfig, OperationGroup, OperationQuota};
 pub use token::{AccessToken, RefreshToken, REFRESH_PREFIX};
+pub use token::{AuthorizationCode, CODE_PREFIX};
 
 use gw_core::ports::{
     EntityKey, EntityKind, EntityStore, Expected, Scope, StoreError, StoreResult,
