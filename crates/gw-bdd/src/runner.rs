@@ -1,7 +1,8 @@
 //! Runs a directory of feature files. Scenarios tagged `@known-gap`
 //! (a gap listed in `docs/design/STATUS.md`) are run and reported but do
 //! not fail the build; every other scenario must pass, and a step with
-//! no definition counts as a failure.
+//! no definition counts as a failure. A scenario that does not say where
+//! its expected values come from fails the run before anything starts.
 
 use crate::GatewayWorld;
 use cucumber::gherkin::{Feature, Rule, Scenario};
@@ -46,6 +47,12 @@ async fn known_gaps(features: &Path) {
 /// that is not a known gap fails.
 pub async fn run(features: impl AsRef<Path>) {
     let features = features.as_ref();
+    let unsourced = crate::conformance::unsourced(features);
+    if !unsourced.is_empty() {
+        println!("scenarios with no `# Apigee:` reference, `@assumed` or `@gateway-only`");
+        println!("(docs/design/BDD.md):\n  {}", unsourced.join("\n  "));
+        std::process::exit(1);
+    }
     let passed = required(features).await;
     known_gaps(features).await;
     if !passed {

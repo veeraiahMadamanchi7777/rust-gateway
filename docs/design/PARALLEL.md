@@ -24,7 +24,10 @@ Two standing rules come first; read both documents before writing anything:
 - **[BDD.md](BDD.md): behaviour-driven development, always.** Every new behaviour
   starts as a Gherkin scenario in `tests/features/*.feature`, written and failing
   before the code. Use the shared harness and step library in `crates/gw-bdd`; add a
-  step only for a new capability, in a new file.
+  step only for a new capability, in a new file. Every scenario names the Apigee
+  documentation page its expected values come from (`# Apigee: ...`), or is tagged
+  `@assumed` with a reason; the runner refuses a scenario with neither. Record what
+  you cover in [CONFORMANCE.md](CONFORMANCE.md).
 - **[MIGRATION.md](MIGRATION.md): Apigee bundles work unchanged.** A bundle is never
   edited to suit the gateway; features use Apigee's element names, defaults and fault
   names; what is not supported is reported by name; the table of what each policy

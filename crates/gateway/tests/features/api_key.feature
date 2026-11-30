@@ -12,6 +12,8 @@ Feature: API key verification
     And a developer "ada@example.com"
     And an app "weather-app" of developer "ada@example.com" with the API product "weather-basic"
 
+  # Apigee: reference/policies/verify-api-key-policy
+  # Apigee: reference/policies/assign-message-policy#remove
   Scenario: A call with a valid key reaches the backend without the key
     When I send GET /v1/weather/forecast/paris?apikey=${key}&units=metric
     Then the response status is 200
@@ -23,6 +25,7 @@ Feature: API key verification
   # (unknown key), both with status 401:
   # https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/verify-api-key-policy#errorreference
   # The example's FaultRule replaces the body (AM-InvalidKey).
+  # Apigee: reference/policies/verify-api-key-policy#errorreference
   Scenario Outline: A call without a valid key is refused and never reaches the backend
     When I send GET <path>
     Then the response status is 401
@@ -36,6 +39,7 @@ Feature: API key verification
 
   # A revoked key raises ApiKeyNotApproved with status 401 (same page). The
   # example copies the fault name into X-Fault-Name (AM-DefaultFault).
+  # Apigee: reference/policies/verify-api-key-policy#errorreference
   Scenario: A revoked key is refused at once and works again when approved
     Given the key of app "weather-app" of developer "ada@example.com" is revoked
     When I send GET /v1/weather/current?apikey=${key}

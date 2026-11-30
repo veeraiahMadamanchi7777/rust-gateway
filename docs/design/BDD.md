@@ -22,6 +22,27 @@ the build.
 A step that has no definition counts as a failure, so a scenario cannot pass by
 not running.
 
+## Where expected values come from
+
+Every feature is tested against the Apigee documentation. Each scenario says
+where its expected values come from, on the lines directly above it (or above
+its `Rule:` or `Feature:` line, which then covers everything inside):
+
+- `# Apigee: <page>#<section>`: the documentation states the behaviour. The page
+  is given relative to `docs.cloud.google.com/apigee/docs/api-platform/`, for
+  example `# Apigee: reference/policies/quota-policy#errorreference`. Several
+  lines are fine. Read the page in the session; do not cite from memory.
+- `@assumed` plus `# Assumed: <one-line reason>`: the documentation does not
+  state the expectation. Say what was assumed and why.
+- `@gateway-only`: the scenario is about this gateway's own tooling, which has
+  no Apigee counterpart (`migrate-check`, deploy-time refusals).
+
+The runner checks this before anything starts: a scenario with none of the three
+fails the run and is listed by name (`crates/gw-bdd/src/conformance.rs`).
+
+When a scenario pins a documented behaviour, record it in
+[CONFORMANCE.md](CONFORMANCE.md) in the same change.
+
 ## Where files go
 
 | What | Where |

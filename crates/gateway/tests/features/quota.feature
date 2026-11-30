@@ -14,6 +14,7 @@ Feature: Quota from the API product
   # Quota raises QuotaViolation with status 429 and error code
   # policies.ratelimit.QuotaViolation:
   # https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/quota-policy#errorreference
+  # Apigee: reference/policies/quota-policy#errorreference
   Scenario: The call after the last allowed one gets the quota violation fault
     When I send GET /v1/weather/current?apikey=${key} 3 times
     Then the response statuses were "200, 200, 429"
@@ -22,6 +23,7 @@ Feature: Quota from the API product
     And the fault code is "policies.ratelimit.QuotaViolation"
     And the backend received 2 requests
 
+  # Apigee: reference/policies/quota-policy#interval
   Scenario: The count starts again in the next interval
     When I send GET /v1/weather/current?apikey=${key} 3 times
     Then the response status is 429

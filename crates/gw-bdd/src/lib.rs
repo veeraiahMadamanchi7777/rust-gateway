@@ -7,6 +7,7 @@
 //! The step library in [`steps`] covers bundles, consumers, the backend,
 //! requests, responses, the management API, time and migration checks.
 
+mod conformance;
 mod expand;
 mod harness;
 mod inline;
@@ -17,6 +18,7 @@ mod runner;
 pub mod steps;
 mod world;
 
+pub use conformance::{unsourced, unsourced_in};
 pub use cucumber;
 pub use harness::{repo_path, Running, ORG, TOKEN};
 pub use inline::InlineBundle;

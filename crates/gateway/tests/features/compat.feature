@@ -14,6 +14,8 @@ Feature: Apigee-style bundles deploy and run unchanged
       And a developer "ada@example.com"
       And an app "orders-app" of developer "ada@example.com" with the API product "orders-basic"
 
+    # Apigee: reference/policies/extract-variables-policy#uripath
+    # Apigee: reference/policies/assign-message-policy#set
     Scenario: A call with a key reaches the backend with the extracted order id
       When I send GET /orders/v1/orders/42?apikey=${key}
       Then the response status is 200
@@ -25,6 +27,8 @@ Feature: Apigee-style bundles deploy and run unchanged
 
     # FailedToResolveAPIKey, status 401:
     # https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/verify-api-key-policy#errorreference
+    # Apigee: reference/policies/verify-api-key-policy#errorreference
+    # Apigee: fundamentals/fault-handling#faultrules
     Scenario: A call without a key gets the bundle's fault rule response
       When I send GET /orders/v1/orders/42
       Then the response status is 401
@@ -32,6 +36,7 @@ Feature: Apigee-style bundles deploy and run unchanged
       And the response JSON at "fault" is "FailedToResolveAPIKey"
       And the backend received 0 requests
 
+    # Apigee: reference/policies/raise-fault-policy#faultresponse
     Scenario: An unknown resource gets the RaiseFault response
       When I send POST /orders/v1/refunds?apikey=${key}
       Then the response status is 404
@@ -40,6 +45,8 @@ Feature: Apigee-style bundles deploy and run unchanged
     # The product's quota (2 an hour) replaces the policy's 1000 through
     # countRef. QuotaViolation, status 429:
     # https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/quota-policy#errorreference
+    # Apigee: reference/policies/quota-policy#errorreference
+    # Apigee: reference/policies/quota-policy#allow
     Scenario: The API product's quota is enforced
       When I send GET /orders/v1/orders?apikey=${key}
       And the clock advances 1 second
@@ -53,6 +60,7 @@ Feature: Apigee-style bundles deploy and run unchanged
     # so at 30ps the 31st call within a second fails with
     # SpikeArrestViolation, status 429:
     # https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/spike-arrest-policy
+    # Apigee: reference/policies/spike-arrest-policy#useeffectivecount
     Scenario: The 31st call within a second trips the spike arrest
       Given an API product "orders-bulk" for the proxy "orders-v1"
       And an app "bulk-app" of developer "ada@example.com" with the API product "orders-bulk"
@@ -62,6 +70,7 @@ Feature: Apigee-style bundles deploy and run unchanged
       And the backend received 30 requests
 
     @known-gap @gap-quota-distributed-synchronous
+    @gateway-only
     Scenario: orders-v1 is supported in full
       When I run migrate-check on "compat/orders-v1"
       Then the migrate-check exit code is 0
@@ -74,6 +83,7 @@ Feature: Apigee-style bundles deploy and run unchanged
       And a developer "ada@example.com"
       And an app "batch-job" of developer "ada@example.com" with the API product "internal"
 
+    # Apigee: reference/policies/oauthv2-policy#generateresponse
     Scenario: A client gets a token and uses it
       Given the request header "Authorization" is "Basic ${basic}"
       When I send POST /oauth/client_credential/accesstoken?grant_type=client_credentials
@@ -91,6 +101,7 @@ Feature: Apigee-style bundles deploy and run unchanged
     # An unknown token: status 401, error code
     # keymanagement.service.invalid_access_token:
     # https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/oauthv2-policy#errorreference
+    # Apigee: reference/policies/oauthv2-policy#errorreference
     Scenario: A made-up token is refused
       Given the request header "Authorization" is "Bearer made-up"
       When I send GET /oauth/client_credential/whoami
@@ -99,6 +110,8 @@ Feature: Apigee-style bundles deploy and run unchanged
 
   Rule: js-headers (JavaScript with a jsc resource)
 
+    # Apigee: reference/policies/javascript-policy#properties
+    # Apigee: reference/javascript-object-model#context-object-reference
     Scenario: The script sets a request header from flow variables and a property
       Given the Apigee bundle "compat/js-headers" is deployed to "test"
       When I send GET /js/status
@@ -115,6 +128,7 @@ Feature: Apigee-style bundles deploy and run unchanged
       And a developer "ada@example.com"
       And an app "shop" of developer "ada@example.com" with the API product "catalog"
 
+    # Apigee: reference/policies/flow-callout-policy
     Scenario: The shared flow verifies the key and removes it
       Given the request header "x-api-key" is "${key}"
       When I send GET /catalog/v1/items
@@ -122,6 +136,8 @@ Feature: Apigee-style bundles deploy and run unchanged
       And the backend received a request with path "/items"
       And the backend received a request without the header "x-api-key"
 
+    # Apigee: reference/policies/verify-api-key-policy#errorreference
+    # Apigee: reference/policies/flow-callout-policy
     Scenario: The shared flow's fault stops the proxy
       Given the request header "x-api-key" is "wrong"
       When I send GET /catalog/v1/items
@@ -131,6 +147,8 @@ Feature: Apigee-style bundles deploy and run unchanged
 
   Rule: mtls-backend (target SSLInfo)
 
+    @assumed
+    # Assumed: the forwarded URL is the target URL plus the path suffix; TLS to the backend is not exercised (STATUS.md)
     Scenario: The bundle deploys and forwards
       Given the Apigee bundle "compat/mtls-backend" is deployed to "test"
       When I send GET /payments/v1/charges
@@ -138,6 +156,7 @@ Feature: Apigee-style bundles deploy and run unchanged
       And the gateway called the URL "https://payments.internal.example.com/v1/charges"
 
     @known-gap @gap-target-sslinfo
+    @gateway-only
     Scenario: mtls-backend is supported in full
       When I run migrate-check on "compat/mtls-backend"
       Then the migrate-check exit code is 0
@@ -145,6 +164,7 @@ Feature: Apigee-style bundles deploy and run unchanged
   Rule: soap-orders (ExtractVariables XMLPayload)
 
     @known-gap @gap-extractvariables-xmlpayload
+    # Apigee: reference/policies/extract-variables-policy#xmlpayload
     Scenario: A value is extracted from a SOAP body with XPath
       Given the Apigee bundle "compat/soap-orders" is deployed to "test"
       And the request header "Content-Type" is "text/xml"
@@ -157,6 +177,7 @@ Feature: Apigee-style bundles deploy and run unchanged
       Then the response status is 200
       And the backend received a request with header "X-Order-Id" equal to "42"
 
+    @gateway-only
     Scenario: The unsupported element is named
       When I run migrate-check on "compat/soap-orders"
       Then the migration report lists "EV-SoapAction" as "unsupported"

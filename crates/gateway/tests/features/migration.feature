@@ -1,3 +1,5 @@
+# migrate-check and the deploy-time refusal are this gateway's own tooling.
+@gateway-only
 Feature: Apigee bundles work unchanged
   An Apigee bundle is deployed as it is. What this gateway cannot run is
   named before it is put in service, never silently ignored
