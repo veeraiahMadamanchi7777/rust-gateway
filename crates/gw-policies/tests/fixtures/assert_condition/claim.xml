@@ -1,0 +1,4 @@
+<AssertCondition continueOnError="false" enabled="true" name="MyAssertCondition">
+  <DisplayName>Assert My Condition</DisplayName>
+  <Condition>(claimAmount > 0) and (claimAmount LesserThan 1000)</Condition>
+</AssertCondition>

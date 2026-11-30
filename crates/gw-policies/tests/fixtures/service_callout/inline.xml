@@ -1,0 +1,20 @@
+<ServiceCallout name="SC-GetUserData">
+  <Request>
+    <Set>
+      <Headers>
+        <Header name="Accept">application/json</Header>
+      </Headers>
+      <QueryParams>
+        <QueryParam name="w">{request.queryparam.apikey}</QueryParam>
+      </QueryParams>
+      <Verb>POST</Verb>
+      <Payload contentType="application/json">{"message":"my test message"}</Payload>
+    </Set>
+    <IgnoreUnresolvedVariables>false</IgnoreUnresolvedVariables>
+  </Request>
+  <Response>calloutResponse</Response>
+  <Timeout>30000</Timeout>
+  <HTTPTargetConnection>
+    <URL>http://example.com/{resource}</URL>
+  </HTTPTargetConnection>
+</ServiceCallout>

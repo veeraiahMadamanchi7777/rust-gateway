@@ -1,0 +1,8 @@
+<ServiceCallout name="SC-Defaults">
+  <HTTPTargetConnection>
+    <Properties>
+      <Property name="success.codes">2xx, 404</Property>
+    </Properties>
+    <URL>http://example.com/log</URL>
+  </HTTPTargetConnection>
+</ServiceCallout>

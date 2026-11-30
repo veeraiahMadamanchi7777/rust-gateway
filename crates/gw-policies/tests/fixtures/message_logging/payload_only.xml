@@ -1,0 +1,8 @@
+<MessageLogging name="LogPayloadOnly">
+  <Syslog>
+    <Message defaultVariableValue="unknown">id = {request.header.id} key = {request.queryparam.apikey}</Message>
+    <Host>127.0.0.1</Host>
+    <Port>PORT</Port>
+    <PayloadOnly>true</PayloadOnly>
+  </Syslog>
+</MessageLogging>

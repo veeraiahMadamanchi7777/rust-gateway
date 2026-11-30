@@ -1,0 +1,7 @@
+<ServiceCallout name="SC-Variable">
+  <Request clearPayload="false" variable="myRequest"/>
+  <Response>calloutResponse</Response>
+  <HTTPTargetConnection>
+    <URL>http://example.com/base</URL>
+  </HTTPTargetConnection>
+</ServiceCallout>

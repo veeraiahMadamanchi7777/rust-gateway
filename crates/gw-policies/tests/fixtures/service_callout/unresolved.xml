@@ -1,0 +1,12 @@
+<ServiceCallout name="SC-Unresolved">
+  <Request>
+    <Set>
+      <Headers>
+        <Header name="X-Id">{no.such.variable}</Header>
+      </Headers>
+    </Set>
+  </Request>
+  <HTTPTargetConnection>
+    <URL>http://example.com</URL>
+  </HTTPTargetConnection>
+</ServiceCallout>

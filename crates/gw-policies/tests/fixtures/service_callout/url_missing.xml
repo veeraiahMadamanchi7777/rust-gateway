@@ -1,0 +1,3 @@
+<ServiceCallout name="SC-NoUrl">
+  <HTTPTargetConnection/>
+</ServiceCallout>
