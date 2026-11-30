@@ -1,0 +1,126 @@
+//! Builds a `Deployment` from a spec, the policy registry and the ports.
+
+use super::compile;
+use super::compiled::{CompiledProxy, CompiledStep};
+use super::policies::PolicySet;
+use super::{Deployment, Environment};
+use crate::engine::invoker::EnvInvoker;
+use crate::error::DeployError;
+use crate::observe::NoObserver;
+use crate::router::Router;
+use crate::spec::{DeploymentSpec, EnvironmentSpec};
+use crate::target::{load_servers, TargetContext};
+use gw_bundle::SharedFlowBundle;
+use gw_core::ports::{CacheStore, Clock, CounterStore, EntityStore, HttpClient};
+use gw_core::{FlowObserver, PolicyRegistry, Services};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Weak};
+
+/// The adapters chosen at start-up.
+#[derive(Clone)]
+pub struct Ports {
+    pub entities: Arc<dyn EntityStore>,
+    pub counters: Arc<dyn CounterStore>,
+    pub cache: Arc<dyn CacheStore>,
+    pub clock: Arc<dyn Clock>,
+    pub http: Arc<dyn HttpClient>,
+}
+
+pub struct DeploymentBuilder {
+    registry: PolicyRegistry,
+    ports: Ports,
+    observer: Arc<dyn FlowObserver>,
+}
+
+impl DeploymentBuilder {
+    pub fn new(registry: PolicyRegistry, ports: Ports) -> Self {
+        DeploymentBuilder {
+            registry,
+            ports,
+            observer: Arc::new(NoObserver),
+        }
+    }
+
+    /// The observer every deployment built from now on reports to.
+    pub fn with_observer(mut self, observer: Arc<dyn FlowObserver>) -> Self {
+        self.observer = observer;
+        self
+    }
+
+    /// Builds every policy once. Any error fails the whole deployment.
+    /// Must run inside a tokio runtime: health monitors start here.
+    pub async fn build(&self, spec: &DeploymentSpec) -> Result<Deployment, DeployError> {
+        let mut environments = BTreeMap::new();
+        for env in &spec.environments {
+            let built = self.environment(&spec.organization, env).await?;
+            environments.insert(env.name.clone(), built);
+        }
+        Ok(Deployment {
+            organization: spec.organization.clone(),
+            router: Router::build(&spec.env_groups, &environments)?,
+            environments,
+        })
+    }
+
+    async fn environment(
+        &self,
+        org: &str,
+        spec: &EnvironmentSpec,
+    ) -> Result<Arc<Environment>, DeployError> {
+        let servers = load_servers(self.ports.entities.as_ref(), org, &spec.name).await?;
+        let targets = TargetContext {
+            servers: &servers,
+            http: self.ports.http.clone(),
+        };
+        let mut proxies = Vec::new();
+        for proxy in &spec.proxies {
+            proxies.push(Arc::new(self.proxy(proxy, &targets)?));
+        }
+        let mut shared_flows = BTreeMap::new();
+        for bundle in &spec.shared_flows {
+            shared_flows.insert(bundle.name.clone(), self.shared_flow(bundle)?);
+        }
+        Ok(Arc::new_cyclic(|env| Environment {
+            organization: org.to_string(),
+            name: spec.name.clone(),
+            services: Arc::new(self.services(org, &spec.name, env.clone())),
+            proxies,
+            shared_flows,
+            hooks: spec.flow_hooks.clone(),
+            observer: self.observer.clone(),
+        }))
+    }
+
+    fn proxy(
+        &self,
+        proxy: &gw_bundle::ApiProxy,
+        targets: &TargetContext,
+    ) -> Result<CompiledProxy, DeployError> {
+        let bundle = format!("proxy {}", proxy.name);
+        let set = PolicySet::build(&bundle, &proxy.policies, &self.registry)?;
+        compile::proxy(proxy, &set, targets)
+    }
+
+    fn shared_flow(&self, bundle: &SharedFlowBundle) -> Result<Vec<CompiledStep>, DeployError> {
+        let label = format!("shared flow {}", bundle.name);
+        let set = PolicySet::build(&label, &bundle.policies, &self.registry)?;
+        let mut steps = Vec::new();
+        for flow in &bundle.flows {
+            steps.extend(set.steps(&flow.steps)?);
+        }
+        Ok(steps)
+    }
+
+    fn services(&self, org: &str, env: &str, environment: Weak<Environment>) -> Services {
+        Services {
+            organization: org.to_string(),
+            environment: env.to_string(),
+            entities: self.ports.entities.clone(),
+            counters: self.ports.counters.clone(),
+            cache: self.ports.cache.clone(),
+            clock: self.ports.clock.clone(),
+            http: self.ports.http.clone(),
+            flows: Arc::new(EnvInvoker(environment)),
+        }
+    }
+}

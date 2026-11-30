@@ -1,0 +1,32 @@
+[package]
+name = "gw-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gw-core.workspace = true
+gw-expr.workspace = true
+gw-bundle.workspace = true
+gw-kit.workspace = true
+arc-swap = "1"
+async-trait = "0.1"
+bytes = "1"
+http = "1"
+http-body-util = "0.1"
+httpdate = "1"
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "ring", "tls12", "webpki-roots"] }
+hyper = { version = "1", features = ["http1", "http2", "server", "client"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto", "client-legacy", "http1", "http2"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+rcgen = "0.13"
