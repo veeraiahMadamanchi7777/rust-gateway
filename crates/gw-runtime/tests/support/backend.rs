@@ -75,8 +75,12 @@ fn header(request: &Request<Incoming>, name: &str) -> String {
     value.unwrap_or_default().to_string()
 }
 
-/// `/status/NNN` anywhere in the path answers with that status.
-fn status_for(path: &str) -> u16 {
+/// `/status/NNN` anywhere in the path answers with that status, and
+/// `/only/NAME` with 500 on every backend but the one of that name.
+fn status_for(path: &str, name: &str) -> u16 {
+    if let Some(only) = path.split("/only/").nth(1) {
+        return if only == name { 200 } else { 500 };
+    }
     let wanted = path.split("/status/").nth(1);
     wanted.and_then(|s| s.parse().ok()).unwrap_or(200)
 }
@@ -89,7 +93,7 @@ async fn answer(
     hits.fetch_add(1, Ordering::SeqCst);
     let uri = request.uri().to_string();
     let response = Response::builder()
-        .status(status_for(request.uri().path()))
+        .status(status_for(request.uri().path(), &name))
         .header("x-backend", &name)
         .header("x-seen-uri", uri)
         .header("x-seen-marks", header(&request, "x-marks"))

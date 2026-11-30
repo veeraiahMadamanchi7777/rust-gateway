@@ -90,3 +90,25 @@ impl Gw {
         self.handle.swap(deployment);
     }
 }
+
+/// A gateway serving one proxy at `/lb` whose target is `endpoint`, with
+/// target servers `(name, port)` in the store.
+pub async fn start_balanced(endpoint: gw_bundle::TargetEndpoint, servers: &[(&str, u16)]) -> Gw {
+    let store = Arc::new(MemStore::default());
+    for (name, port) in servers {
+        store.add_server(name, *port);
+    }
+    let proxy = super::build::proxy("lb", "/lb").target(endpoint).build();
+    start_with(spec(vec![proxy]), store, None).await
+}
+
+impl Gw {
+    /// The bodies of `count` GET requests to `path`, in order.
+    pub async fn bodies(&self, path: &str, count: usize) -> Vec<String> {
+        let mut bodies = Vec::new();
+        for _ in 0..count {
+            bodies.push(self.get(path).await.body);
+        }
+        bodies
+    }
+}

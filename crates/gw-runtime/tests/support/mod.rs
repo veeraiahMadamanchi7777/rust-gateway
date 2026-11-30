@@ -7,9 +7,11 @@ pub mod build;
 pub mod client;
 pub mod fakes;
 pub mod harness;
+pub mod lb;
 pub mod policies;
 
 pub use backend::{dead_port, Backend};
 pub use build::*;
 pub use client::{call, Reply};
-pub use harness::{spec, start, start_with, Gw};
+pub use lb::*;
+pub use harness::{spec, start, start_balanced, start_with, Gw};
