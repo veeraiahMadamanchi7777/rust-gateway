@@ -1020,9 +1020,11 @@ dependencies = [
  "gw-core",
  "gw-policies",
  "gw-runtime",
+ "gw-store",
  "gw-testkit",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 
