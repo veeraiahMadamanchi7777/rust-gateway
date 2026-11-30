@@ -5,3 +5,11 @@ pub mod extension;
 pub mod mediation;
 pub mod security;
 pub mod traffic;
+
+/// Register every policy of every category.
+pub fn register_all(registry: &mut gw_core::PolicyRegistry) {
+    traffic::register(registry);
+    security::register(registry);
+    mediation::register(registry);
+    extension::register(registry);
+}

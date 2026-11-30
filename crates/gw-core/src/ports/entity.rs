@@ -18,6 +18,10 @@ pub enum EntityKind {
     App,
     Credential,
     AccessToken,
+    /// An environment of the organization (Apigee `Environment`).
+    Environment,
+    /// An environment attached to an environment group.
+    EnvGroupAttachment,
 }
 
 /// Where a record lives inside an organization.

@@ -150,3 +150,15 @@ async fn a_snapshot_that_fails_to_build_leaves_the_old_one_in_service() {
         (200, 404)
     );
 }
+
+#[tokio::test]
+async fn environment_and_attachment_changes_rebuild() {
+    for kind in [EntityKind::Environment, EntityKind::EnvGroupAttachment] {
+        let fixture = Fixture::start(spec(vec![proxy("a", "/a").build()])).await;
+        *fixture.loader.spec.lock().unwrap() = spec(vec![proxy("b", "/b").build()]);
+
+        fixture.feed.publish(put(kind, "x"));
+
+        assert!(fixture.status_becomes("/b", 200).await, "{kind:?}");
+    }
+}

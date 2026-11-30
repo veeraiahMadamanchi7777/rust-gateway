@@ -3,6 +3,7 @@
 
 mod dir;
 mod memory;
+mod pack;
 mod root;
 mod zip;
 
@@ -13,6 +14,7 @@ use std::path::Path;
 pub use self::zip::ZipSource;
 pub use dir::DirSource;
 pub use memory::MemorySource;
+pub use pack::{zip_bundle, zip_directory};
 
 /// Which of Apigee's two bundle layouts a bundle follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

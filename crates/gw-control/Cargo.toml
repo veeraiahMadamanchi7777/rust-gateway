@@ -1,0 +1,21 @@
+[package]
+name = "gw-control"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gw-core.workspace = true
+gw-bundle.workspace = true
+gw-runtime = { path = "../gw-runtime" }
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+gw-testkit.workspace = true
+gw-policies = { path = "../gw-policies" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

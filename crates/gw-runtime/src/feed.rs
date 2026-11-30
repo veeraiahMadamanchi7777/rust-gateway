@@ -42,6 +42,8 @@ fn affects_snapshot(change: &Change) -> bool {
             | FlowHook
             | Reference
             | EnvGroup
+            | EnvGroupAttachment
+            | Environment
     )
 }
 

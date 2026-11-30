@@ -628,6 +628,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "gw-control"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "gw-bundle",
+ "gw-core",
+ "gw-policies",
+ "gw-runtime",
+ "gw-testkit",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "gw-core"
 version = "0.1.0"
 dependencies = [
