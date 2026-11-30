@@ -147,10 +147,10 @@ async fn a_required_scope_must_be_among_the_token_scopes() {
         ("InsufficientScope", "steps.oauth.v2.InsufficientScope", 403)
     );
 
-    let form = "grant_type=password&username=ada&password=pw&scope=read%20write";
-    let issued = issue(&world, "oauth_v2/generate.xml", form).await;
+    // One of the listed scopes is enough.
+    let config = crate::common::fixture("oauth_v2/verify_scope.xml").replace("write", "read");
     let mut ctx = bearer(&world, field(&issued, "access_token"), "/forecast");
-    run(&fixture_policy("oauth_v2/verify_scope.xml"), &mut ctx)
+    run(&crate::common::policy(&config), &mut ctx)
         .await
         .unwrap();
 }

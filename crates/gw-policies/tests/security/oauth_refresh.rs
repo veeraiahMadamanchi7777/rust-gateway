@@ -54,8 +54,8 @@ async fn a_refresh_token_is_exchanged_for_a_new_access_token() {
         .execute(&mut ctx)
         .await
         .unwrap_err();
-    assert_eq!(f.code, "keymanagement.service.invalid_refresh_token");
-    assert_eq!(f.status, 401);
+    assert_eq!(f.code, "steps.oauth.v2.InvalidRequest");
+    assert_eq!(f.status, 400);
     let body = json!({"ErrorCode": "invalid_request", "Error": "Invalid Refresh Token"});
     assert_eq!(error_body(&f), body);
 }
@@ -74,8 +74,10 @@ async fn an_expired_refresh_token_is_rejected() {
         .execute(&mut ctx)
         .await
         .unwrap_err();
-    assert_eq!(f.code, "keymanagement.service.refresh_token_expired");
-    assert_eq!(f.status, 401);
+    assert_eq!(f.code, "steps.oauth.v2.InvalidRequest");
+    assert_eq!(f.status, 400);
+    let body = json!({"ErrorCode": "InvalidRequest", "Error": "Refresh Token expired"});
+    assert_eq!(error_body(&f), body);
 }
 
 #[tokio::test]

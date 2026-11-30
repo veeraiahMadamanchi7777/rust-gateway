@@ -1,14 +1,17 @@
-//! RefreshAccessToken: exchanges a refresh token for a new access token
-//! and a new refresh token; the old pair stops working.
+//! RefreshAccessToken: exchanges a refresh token for a new access token.
+//! The refresh token is replaced too, unless `<ReuseRefreshToken>` keeps
+//! it until it expires.
 
-use super::client::{authenticate, parameter};
+use super::client::authenticate;
 use super::config::OAuthConfig;
-use super::faults::{self, denied, refuse, required, Refusal};
-use super::issue::{issue, now_millis, report, Grant};
-use gw_core::ports::{EntityKind, StoreResult};
-use gw_core::{Fault, MessageContext, Services};
-use gw_kit::entities::{self, RefreshToken, REFRESH_PREFIX};
-use gw_kit::store_fault;
+use super::faults::{
+    self, invalid, invalid_refresh_token, refresh_token_expired, refuse, required, Refusal,
+};
+use super::generate::requested_scope;
+use super::issue::{issue, now_millis, Grant};
+use super::{params, report, Outcome};
+use gw_core::{MessageContext, Services};
+use gw_kit::entities::{tokens, RefreshToken};
 
 /// The refresh token of the request, as a stored and still usable record.
 async fn presented(
@@ -16,65 +19,71 @@ async fn presented(
     services: &Services,
     config: &OAuthConfig,
     client_id: &str,
-) -> StoreResult<Result<RefreshToken, Refusal>> {
+) -> Outcome<RefreshToken> {
     let location = &config.locations.refresh_token;
-    let Some(token) = parameter(ctx, location, "refresh_token") else {
+    let Some(token) = params::parameter(ctx, location, "refresh_token") else {
         return Ok(Err(match location {
             Some(variable) => refuse(faults::FAILED_TO_RESOLVE_REFRESH_TOKEN, variable),
             None => required("refresh_token"),
         }));
     };
-    let name = format!("{REFRESH_PREFIX}{token}");
-    let record = entities::load::<RefreshToken>(services, EntityKind::AccessToken, &name).await?;
+    let record = tokens::refresh(services, &token).await?;
     let usable = |r: &RefreshToken| r.client_id == client_id && r.status == "approved";
     let Some(record) = record.filter(usable) else {
-        return Ok(Err(denied(faults::INVALID_REFRESH_TOKEN)));
+        return Ok(Err(invalid_refresh_token()));
     };
-    let expired = record.expires_at > 0 && record.expires_at <= now_millis(services);
-    Ok(match expired {
-        true => Err(denied(faults::REFRESH_TOKEN_EXPIRED)),
+    if record.expires_at > 0 && record.expires_at <= now_millis(services) {
+        return Ok(Err(refresh_token_expired()));
+    }
+    // A refresh token whose access token was revoked cannot refresh it.
+    let access = tokens::access(services, &record.access_token).await?;
+    Ok(match access.is_some_and(|a| a.status != "approved") {
+        true => Err(invalid_refresh_token()),
         false => Ok(record),
     })
 }
 
-pub async fn execute(config: &OAuthConfig, ctx: &mut MessageContext) -> Result<(), Fault> {
-    let services = ctx.services()?;
-    let unavailable = |e| store_fault(&config.name, e);
-    let refused = |ctx: &mut MessageContext, refusal: Refusal| {
-        refusal.into_fault(ctx, &config.name, config.generate_response)
+/// The scopes of the new token: those of the old one, or the subset
+/// the request asks for.
+fn scope(
+    ctx: &MessageContext,
+    config: &OAuthConfig,
+    old: &RefreshToken,
+) -> Result<String, Refusal> {
+    let Some(requested) = requested_scope(ctx, config) else {
+        return Ok(old.scope.clone());
     };
-    let consumer = match authenticate(ctx, &services, config).await? {
-        Ok(consumer) => consumer,
-        Err(refusal) => return Err(refused(ctx, refusal)),
-    };
+    let held: Vec<&str> = old.scope.split_whitespace().collect();
+    match requested.split_whitespace().all(|s| held.contains(&s)) {
+        true => Ok(requested),
+        false => Err(invalid("Invalid Scope")),
+    }
+}
+
+pub async fn run(
+    config: &OAuthConfig,
+    ctx: &mut MessageContext,
+    services: &Services,
+) -> Outcome<()> {
+    let consumer = attempt!(authenticate(ctx, services, config).await?);
     let client_id = consumer.credential.consumer_key.clone();
-    let found = presented(ctx, &services, config, &client_id)
-        .await
-        .map_err(unavailable)?;
-    let old = match found {
-        Ok(old) => old,
-        Err(refusal) => return Err(refused(ctx, refusal)),
-    };
+    let old = attempt!(presented(ctx, services, config, &client_id).await?);
     let grant = Grant {
         grant_type: "refresh_token".into(),
-        scope: old.scope.clone(),
+        scope: attempt!(scope(ctx, config, &old)),
         end_user: old.end_user.clone(),
         attributes: old.attributes.clone(),
         with_refresh_token: true,
         refresh_count: old.refresh_count + 1,
+        reuse: config.reuse_refresh_token.then(|| old.clone()),
     };
-    let issued = issue(ctx, &services, config, &client_id, grant)
-        .await
-        .map_err(unavailable)?;
-    // The old pair is used up.
-    let kind = EntityKind::AccessToken;
-    let old_refresh = format!("{REFRESH_PREFIX}{}", old.refresh_token);
-    entities::delete(&services, kind, &old_refresh)
-        .await
-        .map_err(unavailable)?;
-    entities::delete(&services, kind, &old.access_token)
-        .await
-        .map_err(unavailable)?;
-    report(ctx, config, &consumer, &issued);
-    Ok(())
+    let issued = attempt!(issue(ctx, services, config, &consumer, grant).await?);
+    // The old access token is used up, and so is the old refresh token
+    // unless it is reused.
+    tokens::delete_access(services, &old.access_token).await?;
+    if !config.reuse_refresh_token {
+        tokens::delete_refresh(services, &old.refresh_token).await?;
+    }
+    report::report(ctx, config, &consumer, &issued);
+    Ok(Ok(()))
 }

@@ -1,0 +1,58 @@
+//! What the OAuth policies read from their configuration (OAuthV2 and
+//! the token information policies). Update the entry in the same change
+//! that makes a policy read something new.
+//!
+//! Not read, so reported: OAuthV2 `GenerateErrorResponse`,
+//! `CacheExpiryInSeconds` (tokens are read from the store on every
+//! call; there is no token cache) and `GenerateResponse/Format`.
+
+use super::PolicySupport;
+
+pub const POLICIES: &[PolicySupport] = &[PolicySupport {
+    kind: "OAuthV2",
+    reads: &[
+        "Operation",
+        "ExpiresIn",
+        "ExpiresIn@ref",
+        "RefreshTokenExpiresIn",
+        "RefreshTokenExpiresIn@ref",
+        "SupportedGrantTypes",
+        "GrantType",
+        "GenerateResponse",
+        "GenerateResponse@enabled",
+        "Attributes",
+        "Attribute",
+        "Attribute@name",
+        "Attribute@ref",
+        "Attribute@display",
+        "Scope",
+        "AccessTokenPrefix",
+        "ClientId",
+        "UserName",
+        "PassWord",
+        "RefreshToken",
+        "AccessToken",
+        "AppEndUser",
+        "Code",
+        "RedirectUri",
+        "ResponseType",
+        "State",
+        "ReuseRefreshToken",
+        "RFCCompliantRequestResponse",
+        "ExternalAuthorization",
+        "StoreToken",
+        "ExternalAccessToken",
+        "ExternalRefreshToken",
+        "ExternalAuthorizationCode",
+        "Tokens",
+        "Token",
+        "Token@type",
+        "Token@cascade",
+        "Algorithm",
+        "SecretKey",
+        "PrivateKey",
+        "PublicKey",
+        "Value",
+        "Value@ref",
+    ],
+}];
