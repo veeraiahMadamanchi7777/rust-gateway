@@ -98,18 +98,25 @@ impl CounterStore for Unused {
     }
 }
 
+/// Keeps entries with the time-to-live they were stored with.
+#[derive(Default)]
+pub struct MemCache(pub Mutex<BTreeMap<String, (Vec<u8>, Duration)>>);
+
 #[async_trait]
-impl CacheStore for Unused {
-    async fn get(&self, _: &str) -> StoreResult<Option<Vec<u8>>> {
-        Ok(None)
+impl CacheStore for MemCache {
+    async fn get(&self, key: &str) -> StoreResult<Option<Vec<u8>>> {
+        Ok(self.0.lock().unwrap().get(key).map(|(v, _)| v.clone()))
     }
-    async fn put(&self, _: &str, _: Vec<u8>, _: Duration) -> StoreResult<()> {
+    async fn put(&self, key: &str, value: Vec<u8>, ttl: Duration) -> StoreResult<()> {
+        self.0.lock().unwrap().insert(key.to_string(), (value, ttl));
         Ok(())
     }
-    async fn remove(&self, _: &str) -> StoreResult<()> {
+    async fn remove(&self, key: &str) -> StoreResult<()> {
+        self.0.lock().unwrap().remove(key);
         Ok(())
     }
-    async fn remove_prefix(&self, _: &str) -> StoreResult<()> {
+    async fn remove_prefix(&self, prefix: &str) -> StoreResult<()> {
+        self.0.lock().unwrap().retain(|k, _| !k.starts_with(prefix));
         Ok(())
     }
 }
@@ -127,6 +134,7 @@ pub struct Fakes {
     pub entities: Arc<MemEntities>,
     pub http: Arc<FakeHttp>,
     pub flows: Arc<FakeFlows>,
+    pub cache: Arc<MemCache>,
     pub clock: Arc<FixedClock>,
 }
 
@@ -136,12 +144,31 @@ impl Default for Fakes {
             entities: Arc::default(),
             http: Arc::default(),
             flows: Arc::default(),
+            cache: Arc::default(),
             clock: Arc::new(FixedClock(Mutex::new(SystemTime::UNIX_EPOCH))),
         }
     }
 }
 
 impl Fakes {
+    /// Store a record body under org `acme`.
+    pub fn seed(&self, scope: Scope, kind: EntityKind, name: &str, body: serde_json::Value) {
+        let key = EntityKey::new("acme", scope, kind, name);
+        let record = Record {
+            key: key.clone(),
+            version: 1,
+            body,
+        };
+        self.entities.0.lock().unwrap().insert(key.path(), record);
+    }
+
+    /// The body of a stored record.
+    pub fn stored(&self, scope: Scope, kind: EntityKind, name: &str) -> Option<serde_json::Value> {
+        let key = EntityKey::new("acme", scope, kind, name);
+        let all = self.entities.0.lock().unwrap();
+        all.get(&key.path()).map(|r| r.body.clone())
+    }
+
     pub fn advance(&self, by: Duration) {
         *self.clock.0.lock().unwrap() += by;
     }
@@ -153,7 +180,7 @@ impl Fakes {
             environment: "test".into(),
             entities: self.entities.clone(),
             counters: Arc::new(Unused),
-            cache: Arc::new(Unused),
+            cache: self.cache.clone(),
             clock: self.clock.clone(),
             http: self.http.clone(),
             flows: self.flows.clone(),

@@ -27,3 +27,7 @@ pub use variable_writer::set_variable;
 mod conversion_io;
 
 pub use conversion_io::{ConversionIo, IoError};
+
+mod value_source;
+
+pub use value_source::ValueSource;

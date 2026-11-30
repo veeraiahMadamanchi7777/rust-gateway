@@ -1,0 +1,4 @@
+<AccessEntity name="GetWidget">
+  <EntityType value="widget"/>
+  <EntityIdentifier ref="x" type="appid"/>
+</AccessEntity>

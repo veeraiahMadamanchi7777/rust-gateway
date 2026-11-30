@@ -1,0 +1,22 @@
+<KeyValueMapOperations name="SeedKVM" mapIdentifier="seeded">
+  <InitialEntries>
+    <Entry>
+      <Key>
+        <Parameter>k1</Parameter>
+      </Key>
+      <Value>v1</Value>
+      <Value>v2</Value>
+    </Entry>
+    <Entry>
+      <Key>
+        <Parameter>k2</Parameter>
+      </Key>
+      <Value>v3</Value>
+    </Entry>
+  </InitialEntries>
+  <Get assignTo="first" index="1">
+    <Key>
+      <Parameter>k1</Parameter>
+    </Key>
+  </Get>
+</KeyValueMapOperations>

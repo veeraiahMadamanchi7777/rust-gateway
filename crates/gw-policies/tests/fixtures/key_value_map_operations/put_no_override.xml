@@ -1,0 +1,14 @@
+<KeyValueMapOperations name="putOnce" mapIdentifier="FooKVM">
+  <Put override="false">
+    <Key>
+      <Parameter>FooKey_1</Parameter>
+    </Key>
+    <Value>changed</Value>
+  </Put>
+  <Put override="false">
+    <Key>
+      <Parameter>FooKey_2</Parameter>
+    </Key>
+    <Value>new</Value>
+  </Put>
+</KeyValueMapOperations>

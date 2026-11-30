@@ -1,0 +1,12 @@
+<KeyValueMapOperations name="NoKey" mapIdentifier="FooKVM">
+  <InitialEntries>
+    <Entry>
+      <Value>v1</Value>
+    </Entry>
+  </InitialEntries>
+  <Get assignTo="value">
+    <Key>
+      <Parameter>k</Parameter>
+    </Key>
+  </Get>
+</KeyValueMapOperations>
