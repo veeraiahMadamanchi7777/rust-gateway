@@ -1,4 +1,5 @@
-use super::yaml::{is_attribute_key, ATTRS_KEY, TEXT_KEY};
+use super::raw::parse_fragment;
+use super::yaml::{is_attribute_key, ATTRS_KEY, RAW_KEY, TEXT_KEY};
 use super::ElementError;
 use gw_core::Element;
 use serde_yaml_ng::Value;
@@ -37,6 +38,8 @@ fn element(name: String, body: &Value) -> Res<Element> {
 fn apply_key(el: &mut Element, key: String, value: &Value) -> Res<()> {
     if key == TEXT_KEY {
         el.text = scalar_text(&key, value)?.trim().to_string();
+    } else if key == RAW_KEY {
+        raw_content(el, value)?;
     } else if key == ATTRS_KEY {
         extra_attributes(el, value)?;
     } else if is_attribute_key(&key) && is_scalar(value) {
@@ -49,6 +52,17 @@ fn apply_key(el: &mut Element, key: String, value: &Value) -> Res<()> {
     } else {
         el.children.push(element(key, value)?);
     }
+    Ok(())
+}
+
+/// `_raw`: the element's text and children are read from the content.
+fn raw_content(el: &mut Element, value: &Value) -> Res<()> {
+    let raw = scalar_text(RAW_KEY, value)?.trim().to_string();
+    let content = parse_fragment(&raw)
+        .map_err(|e| problem(RAW_KEY, &format!("must be well-formed XML content: {e}")))?;
+    el.text = content.text;
+    el.children = content.children;
+    el.raw = Some(raw);
     Ok(())
 }
 
