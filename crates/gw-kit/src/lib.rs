@@ -25,12 +25,6 @@ mod assign_variable;
 
 pub use assign_variable::{assign_variable, variable_text};
 
-/// Set to true by a policy that has put a complete response in
-/// `ctx.response` (a ResponseCache hit, a CORS preflight answer). The
-/// runtime then skips the rest of the request flow and the target, and
-/// continues with the response flow.
-pub const SKIP_TO_RESPONSE: &str = "gateway.skip_to_response";
-
 mod json_path;
 mod source_message;
 
@@ -40,3 +34,7 @@ pub use source_message::source_message;
 mod text_encoding;
 
 pub use text_encoding::{decode_bytes, encode_bytes, normalize_name};
+
+mod flow_signals;
+
+pub use flow_signals::SKIP_TO_RESPONSE;
