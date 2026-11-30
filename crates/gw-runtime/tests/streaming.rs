@@ -71,7 +71,10 @@ async fn gateway(port: u16, streaming: &str) -> Gw {
 
 async fn arrives(signal: &mut mpsc::Receiver<()>) -> bool {
     let wait = Duration::from_millis(400);
-    matches!(tokio::time::timeout(wait, signal.recv()).await, Ok(Some(())))
+    matches!(
+        tokio::time::timeout(wait, signal.recv()).await,
+        Ok(Some(()))
+    )
 }
 
 #[tokio::test]
@@ -108,5 +111,8 @@ async fn without_streaming_the_backend_sees_the_request_only_once_it_is_complete
     assert!(arrives(&mut first_seen).await, "the request never arrived");
     finish.send(()).await.unwrap();
     let whole = read_until(&mut client, "late").await;
-    assert!(whole.contains("earlylate"), "buffered into one body: {whole}");
+    assert!(
+        whole.contains("earlylate"),
+        "buffered into one body: {whole}"
+    );
 }

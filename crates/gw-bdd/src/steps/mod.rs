@@ -14,6 +14,7 @@ pub mod management;
 pub mod migration;
 pub mod requests;
 pub mod responses;
+pub mod shutdown;
 pub mod stalled_backend;
 pub mod time;
 pub mod tls_backend;

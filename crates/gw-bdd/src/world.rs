@@ -37,6 +37,10 @@ pub struct GatewayWorld {
     kept: Vec<Box<dyn std::any::Any + Send>>,
     /// The test CA and TLS backend of a TLS scenario.
     pub tls: crate::tls_fixture::TlsFixture,
+    /// How long the last shutdown took, and whether the request in
+    /// flight during it got no response.
+    pub shutdown_took: Option<std::time::Duration>,
+    pub in_flight_cut_off: bool,
 }
 
 impl std::fmt::Debug for GatewayWorld {

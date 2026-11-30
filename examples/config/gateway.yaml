@@ -29,3 +29,7 @@ env_groups:
     environments: [test]
 
 access_log: true
+
+# On SIGTERM or SIGINT: stop accepting, let requests in flight finish for
+# up to this long, then close. Default 30.
+shutdown_grace_seconds: 30

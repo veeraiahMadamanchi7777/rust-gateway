@@ -112,6 +112,13 @@ impl Instance {
         })
     }
 
+    /// Stop accepting traffic, let the requests in flight finish for up
+    /// to `grace`, then close what is left and stop the background work.
+    pub async fn shutdown(&self, grace: std::time::Duration) {
+        self.server.shutdown_gracefully(grace).await;
+        self.tasks.iter().for_each(JoinHandle::abort);
+    }
+
     pub fn stop(self) {
         self.server.shutdown();
         self.tasks.iter().for_each(JoinHandle::abort);

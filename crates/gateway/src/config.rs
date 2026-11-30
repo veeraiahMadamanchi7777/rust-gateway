@@ -26,6 +26,14 @@ pub struct GatewayConfig {
     /// Write one access log line per request to standard output.
     #[serde(default)]
     pub access_log: bool,
+    /// On SIGTERM or SIGINT, how long requests in flight may take to
+    /// finish before their connections are closed.
+    #[serde(default = "default_grace")]
+    pub shutdown_grace_seconds: u64,
+}
+
+fn default_grace() -> u64 {
+    30
 }
 
 #[derive(Debug, Clone, Deserialize)]
