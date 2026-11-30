@@ -1,0 +1,4 @@
+<Javascript name="JS-Source-Wins" timeLimit="200">
+  <ResourceURL>jsc://my-code.js</ResourceURL>
+  <Source>context.setVariable("ran", "source");</Source>
+</Javascript>

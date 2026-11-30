@@ -7,6 +7,9 @@ mod medext_support;
 mod assert_condition;
 #[path = "extension/flow_callout.rs"]
 mod flow_callout;
+#[cfg(feature = "javascript")]
+#[path = "extension/javascript.rs"]
+mod javascript;
 #[path = "extension/message_logging.rs"]
 mod message_logging;
 #[path = "extension/service_callout.rs"]

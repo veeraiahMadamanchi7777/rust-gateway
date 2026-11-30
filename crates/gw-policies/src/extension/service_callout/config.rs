@@ -20,8 +20,8 @@ impl Connection {
             return Err(reader.error("LocalTargetConnection", problem));
         }
         let Some(connection) = reader.child("HTTPTargetConnection") else {
-            let problem = "ConnectionInfoMissing: the policy needs an <HTTPTargetConnection>";
-            return Err(ConfigError::new_in(reader, problem));
+            let problem = "ConnectionInfoMissing: is required";
+            return Err(reader.error("HTTPTargetConnection", problem));
         };
         let url = connection
             .template("URL")?
@@ -56,17 +56,5 @@ impl Connection {
                     .all(|(p, s)| p == 'x' || p == s)
         };
         self.success_codes.iter().any(matches)
-    }
-}
-
-/// Config errors that are about the policy as a whole.
-trait PolicyError {
-    fn new_in(reader: ElementReader<'_>, problem: &str) -> ConfigError;
-}
-
-impl PolicyError for ConfigError {
-    fn new_in(reader: ElementReader<'_>, problem: &str) -> ConfigError {
-        let located = reader.error("HTTPTargetConnection", "");
-        ConfigError::new(&located.policy, problem)
     }
 }

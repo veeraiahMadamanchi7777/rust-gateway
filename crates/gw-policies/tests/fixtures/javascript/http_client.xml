@@ -1,0 +1,3 @@
+<Javascript name="JS-HttpClient" timeLimit="200">
+  <Source>httpClient.get("http://example.com");</Source>
+</Javascript>

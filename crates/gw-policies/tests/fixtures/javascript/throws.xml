@@ -1,0 +1,6 @@
+<Javascript name="JS-Throws" timeLimit="200">
+  <Source>
+context.setVariable("before", true);
+undefinedFunction();
+  </Source>
+</Javascript>
