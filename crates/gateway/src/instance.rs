@@ -90,10 +90,13 @@ impl Instance {
         let progress = FeedProgress::new(subscriber.applied());
         let counted = progress.count(stores.feed.subscribe().await.map_err(text)?);
         let mut tasks = vec![counted, tokio::spawn(subscriber.follow(changes))];
+        let kvm_changes = stores.feed.subscribe().await.map_err(text)?;
+        tasks.push(crate::kvm_feed::follow(kvm_changes, stores.cache.clone()));
         let traffic = bind(config.traffic.listen, "traffic").await?;
         let server = gw_runtime::serve(traffic, gateway, tls(config)?);
         let token = config.admin_token()?;
         let state = MgmtState::new(&config.organization, entities, blobs, &token);
+        let state = state.with_cache(stores.cache.clone());
         let state = state.with_deploy_check(Arc::new(BuildCheck::new(loader, builder)));
         let management = bind(config.management.listen, "management").await?;
         let management_addr = management.local_addr().map_err(text)?;

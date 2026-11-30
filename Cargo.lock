@@ -876,6 +876,7 @@ dependencies = [
  "gw-bundle",
  "gw-control",
  "gw-core",
+ "gw-kit",
  "gw-mgmt",
  "gw-policies",
  "gw-runtime",

@@ -54,7 +54,11 @@ impl PageQuery {
         default: usize,
         max: usize,
     ) -> (Vec<T>, Option<String>) {
-        let size = self.page_size.filter(|s| *s > 0).unwrap_or(default).min(max);
+        let size = self
+            .page_size
+            .filter(|s| *s > 0)
+            .unwrap_or(default)
+            .min(max);
         let start = match &self.page_token {
             Some(token) if !token.is_empty() => items.iter().position(|i| &name(i) == token),
             _ => Some(0),

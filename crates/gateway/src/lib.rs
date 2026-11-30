@@ -7,6 +7,7 @@ pub mod client;
 pub mod config;
 pub mod deploy;
 pub mod instance;
+pub mod kvm_feed;
 pub mod migrate;
 pub mod progress;
 pub mod wiring;
