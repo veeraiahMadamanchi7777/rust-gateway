@@ -18,6 +18,7 @@ path = "src/main.rs"
 [features]
 default = ["redis"]
 redis = ["gw-store/redis"]
+javascript = ["gw-policies/javascript"]
 
 [dependencies]
 gw-bundle.workspace = true

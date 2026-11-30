@@ -1,4 +1,5 @@
-use gw_bundle::{load_bundle, validate, Bundle, BundleKind};
+use gw_bundle::{default_rules, load_bundle, validate_with, Bundle, BundleKind, SupportedPolicies};
+use gw_core::PolicyRegistry;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -17,7 +18,11 @@ pub fn run(args: &Args) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let found = validate(&bundle);
+    let mut registry = PolicyRegistry::default();
+    gw_policies::register_all(&mut registry);
+    let mut rules = default_rules();
+    rules.push(Box::new(SupportedPolicies::new(&registry)));
+    let found = validate_with(&bundle, &rules);
     for diagnostic in &found {
         println!("error: {diagnostic}");
     }

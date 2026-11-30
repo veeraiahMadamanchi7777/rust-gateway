@@ -108,3 +108,18 @@ fn convert_rejects_an_unknown_format() {
     ]);
     assert_eq!(code, Some(2));
 }
+
+#[test]
+fn validate_reports_a_policy_kind_the_gateway_does_not_have() {
+    let dir = scratch("unknown-kind");
+    let copy = dir.join("apiproxy");
+    std::fs::create_dir_all(copy.join("policies")).unwrap();
+    std::fs::create_dir_all(copy.join("proxies")).unwrap();
+    let write = |path: &str, text: &str| std::fs::write(copy.join(path), text).unwrap();
+    write("p.xml", "<APIProxy name=\"p\" revision=\"1\"/>");
+    write("policies/X.xml", "<NoSuchPolicy name=\"X\"/>");
+    write("proxies/default.xml", "<ProxyEndpoint name=\"default\"><PreFlow><Request><Step><Name>X</Name></Step></Request></PreFlow><HTTPProxyConnection><BasePath>/p</BasePath></HTTPProxyConnection><RouteRule name=\"r\"/></ProxyEndpoint>");
+    let (code, out) = gateway(&["validate", dir.to_str().unwrap()]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("NoSuchPolicy"), "{out}");
+}

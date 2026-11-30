@@ -1,1 +1,115 @@
 # rust-gateway
+
+An API gateway in Rust that runs Apigee API proxies as they are. It loads
+Apigee bundles (`apiproxy/`, `sharedflowbundle/`, in XML or an equivalent
+YAML), runs them with Apigee's flow order, fault rules, target load
+balancing, shared flows and flow hooks, and is managed through Apigee's
+management REST API paths, so existing build tooling can import and deploy
+to it. Configuration lives in files on one instance, or in Redis when
+several instances share it.
+
+Design: [docs/design/DESIGN.md](docs/design/DESIGN.md). What is done, what
+was verified against Apigee, and the known gaps:
+[docs/design/STATUS.md](docs/design/STATUS.md).
+
+## Build
+
+```sh
+cargo build --release                       # target/release/rust-gateway
+cargo build --release --features javascript # with the JavaScript policy (QuickJS)
+cargo test --workspace                      # the end-to-end tests use redis-server if installed
+./scripts/check-sizes.sh                    # the project's file and function size rules
+```
+
+## Run
+
+```sh
+export GW_ADMIN_TOKEN=change-me
+rust-gateway run --config examples/config/gateway.yaml
+```
+
+[`examples/config/gateway.yaml`](examples/config/gateway.yaml) sets the
+traffic and management listeners (TLS optional), the organization, the
+data directory, the stores (`file` for one instance, `redis` for several),
+the admin token, and the environments and environment groups to create at
+first start. Every instance loads its deployment from the stores before it
+accepts traffic and follows the change feed afterwards: deployments, flow
+hooks, target servers and environment groups take effect without a
+restart, and API keys, apps and products are read live by the policies.
+
+## Deploy a bundle
+
+```sh
+rust-gateway validate examples/weatherapi           # checks the bundle and its policy kinds
+rust-gateway deploy examples/weatherapi --env test \
+  --url http://127.0.0.1:9080 --org acme            # import a new revision and deploy it
+```
+
+`deploy` takes a bundle directory or zip. The same calls work from any
+tool that can be pointed at another API host:
+
+```sh
+curl -H "Authorization: Bearer $GW_ADMIN_TOKEN" -F file=@weatherapi.zip \
+  "http://127.0.0.1:9080/v1/organizations/acme/apis?action=import&name=weatherapi"
+curl -X POST -H "Authorization: Bearer $GW_ADMIN_TOKEN" \
+  "http://127.0.0.1:9080/v1/organizations/acme/environments/test/apis/weatherapi/revisions/1/deployments?override=true"
+```
+
+A revision is trial-built before it is deployed, so one that cannot run
+(a missing target server, a bad policy) is refused with the reason and the
+revision in service keeps serving.
+
+Environment and organization configuration in the Apigee Maven config
+plugin's multi-file layout (`org/apiProducts.json`, `org/developers.json`,
+`org/developerApps.json`, `org/kvms.json`, `env/<env>/targetServers.json`,
+`env/<env>/kvms.json`, `env/<env>/flowhooks.json`, `api/<proxy>/kvms.json`)
+is loaded with:
+
+```sh
+rust-gateway apply examples/config/apigee --url http://127.0.0.1:9080 --org acme
+```
+
+## Management API
+
+Under `/v1/organizations/{org}`, with `Authorization: Bearer <admin token>`:
+`apis` and `sharedflows` (import, list, revisions), deployments, `environments`,
+`environments/{env}/targetservers`, `envgroups` and their `attachments`,
+`environments/{env}/flowhooks/{hook}`, `keyvaluemaps` and their `entries` at
+organization, environment and proxy scope, `apiproducts`, `developers`,
+`developers/{d}/apps` and their `keys` (create, approve, revoke, products).
+Errors use Google's `{"error": {"code", "message", "status"}}` shape.
+
+## Policies
+
+| Category | Policies |
+|---|---|
+| Traffic | Quota, SpikeArrest, ResponseCache, PopulateCache, LookupCache, InvalidateCache, ResetQuota |
+| Security | VerifyAPIKey, OAuthV2, BasicAuthentication, AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC, JSONThreatProtection, RegularExpressionProtection |
+| Mediation | AssignMessage, ExtractVariables, RaiseFault, KeyValueMapOperations, AccessEntity, JSONToXML, XMLToJSON |
+| Extension | ServiceCallout, FlowCallout, MessageLogging, AssertCondition, JavaScript (feature `javascript`) |
+
+Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
+
+- Quota ignores `Distributed` and `Synchronous`; its rolling window is approximate;
+  ResetQuota cannot reset product-based quotas.
+- OAuthV2 has no authorization code or implicit grant, `InvalidateToken`,
+  `ValidateToken` or JWT access tokens. JWT policies handle signed tokens only (no JWE).
+- `XMLPayload` is not supported by RegularExpressionProtection or ExtractVariables.
+- AccessEntity loads developers, apps, API products and consumer keys only.
+- ServiceCallout does not support `LocalTargetConnection`, `SSLInfo` or `LoadBalancer`.
+- MessageLogging has no Syslog over TLS and no Cloud Logging.
+- JavaScript's `httpClient` and `crypto` objects are unfinished.
+- Targets: the connect timeout is not per target, HTTPS to backends is untested and
+  `SSLInfo` beyond `enabled` is ignored. Shutdown is not graceful.
+- `convert` leaves stale files in its output directory.
+
+## Layout
+
+```
+crates/gw-core      contracts and ports         crates/gw-policies  the policies
+crates/gw-expr      conditions, templates       crates/gw-runtime   the request path
+crates/gw-bundle    bundles                     crates/gw-control   records, snapshot loader
+crates/gw-kit       shared building blocks      crates/gw-mgmt      management API
+crates/gw-store     memory, file, Redis         crates/gateway      the binary, e2e tests
+crates/gw-testkit   test helpers                examples/           bundles and config
+```

@@ -2,6 +2,7 @@
 
 | File | What it is |
 |---|---|
+| [STATUS.md](STATUS.md) | What is built, what was verified against Apigee and what was assumed, and the known gaps. |
 | [DESIGN.md](DESIGN.md) | The design and build plan: rules for file size and reuse, design patterns, the reusable kit, crate layout, order of work. |
 | [walkthrough.mp4](walkthrough.mp4) | Two-minute video of the design (1080p, on-screen captions, no audio). |
 | [walkthrough.html](walkthrough.html) | The same walkthrough as an animated page with play, seek and chapter controls. Open it in a browser. |
