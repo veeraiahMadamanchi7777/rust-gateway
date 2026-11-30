@@ -11,7 +11,9 @@ mod paging;
 mod path;
 mod records;
 pub mod resources;
+mod roles;
 mod state;
+mod token_hash;
 
 pub use error::{ApiError, ApiResult};
 pub use state::{DeployCheck, MgmtState};
@@ -39,6 +41,7 @@ pub fn router(state: MgmtState) -> Router {
         .merge(developers::routes())
         .merge(apps::routes())
         .merge(app_keys::routes())
+        .merge(tokens::routes())
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth::require_token,

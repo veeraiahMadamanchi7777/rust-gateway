@@ -179,6 +179,12 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the management API status is <n>`
 - `Then the management API JSON at "<path>" is "<value>"`
 
+**Management tokens** (`steps/mgmt_tokens.rs`; calls with a token other than the admin token)
+
+- `When I call the management API <VERB> <path> with the token "<token>"` (`... and body:` + JSON docstring)
+- `Then the management API token is kept as "<name>"` (the `token` field of the last reply; then `${name}`)
+- `When I deploy the Apigee bundle "<path>" to "<env>" with the token "<token>"`
+
 **A second process** (`steps/second_process.rs`; another gateway on the same data directory)
 
 - `Given a second gateway process on the same data directory`

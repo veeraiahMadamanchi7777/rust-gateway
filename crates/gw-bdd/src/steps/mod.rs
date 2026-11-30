@@ -9,6 +9,7 @@ pub mod bundles;
 pub mod consumers;
 pub mod inline;
 pub mod management;
+pub mod mgmt_tokens;
 pub mod migration;
 pub mod reload;
 pub mod requests;
