@@ -1,0 +1,135 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}</style></head><body><title>Gateway vs Apigee Metrics</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+/* Layout: one column; a row of small charts (one per metric, each on its own scale), then inputs and a table. */
+:root {
+  --bg: #F6F7F9; --surface: #ffffff; --ink: #191919; --muted: #5c5c5c; --rule: #D9DDE3;
+  --rust: #257de0; --apigee: #f47230; --note-bg: #FBF0D9; --note-ink: #6B4700;
+  --display: 'Space Grotesk', Inter, system-ui, sans-serif; --body: Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #101010; --surface: #191919; --ink: #efefef; --muted: #a6a6a6; --rule: #333333;
+  --rust: #338ced; --apigee: #e76624; --note-bg: #3A2E12; --note-ink: #F0C36A; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #101010; --surface: #191919; --ink: #efefef; --muted: #a6a6a6; --rule: #333333;
+  --rust: #338ced; --apigee: #e76624; --note-bg: #3A2E12; --note-ink: #F0C36A; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--body); padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+h1 { font: 600 30px/1.2 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--display); margin: 0; }
+p { margin: 0; max-width: 70ch; }
+.muted { color: var(--muted); font-size: 14px; }
+.note { background: var(--note-bg); color: var(--note-ink); border-radius: 8px; padding: 12px 14px; font-size: 15px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.sw.rust, .bar.rust { background: var(--rust); }
+.sw.apigee, .bar.apigee { background: var(--apigee);
+  background-image: repeating-linear-gradient(45deg, transparent 0 5px, rgba(255,255,255,.28) 5px 7px); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card h3 { margin: 0; font: 600 16px/1.3 var(--body); }
+.card .dir { font-size: 13px; color: var(--muted); }
+.row { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bar { height: 18px; border-radius: 0 4px 4px 0; min-width: 2px; transition: width .25s ease; }
+.val { color: var(--ink); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ratio { font-size: 14px; color: var(--ink); }
+form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+input { font: 400 15px var(--body); padding: 9px 10px; min-height: 44px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+input:focus-visible { outline: 3px solid var(--rust); outline-offset: 1px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+th:first-child, td:first-child { text-align: left; }
+th { font-size: 13px; color: var(--muted); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+</style>
+<main>
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <h1>Rust gateway vs Apigee: an example view</h1>
+    <p>The Rust gateway figures are from one 20-second load test of a pass-through proxy in this session. The Apigee figures are <b>example values, not measurements</b>. Replace them with numbers from your own Apigee environment using the fields below.</p>
+    <p class="note">Do not quote the Apigee column. Nothing here was measured on Apigee, and the two columns did not run on the same hardware.</p>
+    <div class="legend" aria-label="Legend">
+      <span><i class="sw rust"></i>Rust gateway (measured here)</span>
+      <span><i class="sw apigee"></i>Apigee (example values, editable)</span>
+    </div>
+  </section>
+
+  <section class="grid" id="charts" aria-label="One chart per metric, each on its own scale"></section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>Your Apigee numbers</h2>
+    <p class="muted">Type your own measurements; the charts and table update as you type.</p>
+    <form id="inputs" onsubmit="return false"></form>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>Table view</h2>
+    <div class="scroll"><table id="table"></table></div>
+    <p class="muted">Rust gateway test: release build, 4 shared CPU cores (load tool, backend and gateway on one machine), 100 connections, HTTP/1.1 keep-alive, nginx backend returning a 38-byte JSON body, access log off. Latency was measured at full load, so it is the worst case, not typical. One run, not an average.</p>
+  </section>
+</main>
+<script>
+// better: +1 means higher is better, -1 means lower is better.
+const METRICS = [
+  { id: 'rps', name: 'Throughput', unit: 'req/s', better: 1, rust: 39341, apigee: 1750 },
+  { id: 'p50', name: 'Latency p50', unit: 'ms', better: -1, rust: 2.49, apigee: 10 },
+  { id: 'p99', name: 'Latency p99', unit: 'ms', better: -1, rust: 4.64, apigee: 30 },
+  { id: 'mem', name: 'Memory in use', unit: 'MB', better: -1, rust: 25, apigee: 1024 },
+  { id: 'cpu', name: 'CPU cores used', unit: 'cores', better: -1, rust: 2.51, apigee: 2 },
+];
+const fmt = (v) => v >= 100 ? Math.round(v).toLocaleString('en-US') : String(Math.round(v * 100) / 100);
+const charts = document.getElementById('charts'), inputs = document.getElementById('inputs'), table = document.getElementById('table');
+
+function ratioText(m) {
+  if (!(m.apigee > 0) || !(m.rust > 0)) return 'Enter a value above zero to compare.';
+  const r = m.better === 1 ? m.rust / m.apigee : m.apigee / m.rust;
+  const word = m.better === 1 ? 'higher' : 'lower';
+  if (r >= 1) return 'Rust gateway is ' + fmt(r) + '× ' + word + ' with these values.';
+  return 'Apigee is ' + fmt(1 / r) + '× ' + word + ' with these values.';
+}
+
+function barRow(label, cls, value, max, unit) {
+  const row = document.createElement('div'); row.className = 'row';
+  const name = document.createElement('span'); name.textContent = label;
+  const track = document.createElement('div'); track.className = 'track';
+  const bar = document.createElement('div'); bar.className = 'bar ' + cls;
+  bar.style.width = (max > 0 ? Math.max(0, value) / max * 72 : 0) + '%';
+  bar.title = label + ': ' + fmt(value) + ' ' + unit;
+  const val = document.createElement('span'); val.className = 'val'; val.textContent = fmt(value) + ' ' + unit;
+  track.append(bar, val); row.append(name, track); return row;
+}
+
+function render() {
+  charts.textContent = '';
+  for (const m of METRICS) {
+    const card = document.createElement('article'); card.className = 'card';
+    const h = document.createElement('h3'); h.textContent = m.name;
+    const dir = document.createElement('div'); dir.className = 'dir'; dir.textContent = m.better === 1 ? 'Higher is better' : 'Lower is better';
+    const max = Math.max(m.rust, m.apigee, 0);
+    const ratio = document.createElement('div'); ratio.className = 'ratio'; ratio.textContent = ratioText(m);
+    card.append(h, dir, barRow('Rust', 'rust', m.rust, max, m.unit), barRow('Apigee', 'apigee', m.apigee, max, m.unit), ratio);
+    charts.append(card);
+  }
+  table.innerHTML = '<tr><th>Metric</th><th>Rust gateway (measured)</th><th>Apigee (example)</th></tr>';
+  for (const m of METRICS) {
+    const tr = document.createElement('tr');
+    for (const text of [m.name + ' (' + m.unit + ')', fmt(m.rust), fmt(m.apigee)]) { const td = document.createElement('td'); td.textContent = text; tr.append(td); }
+    table.append(tr);
+  }
+}
+
+for (const m of METRICS) {
+  const label = document.createElement('label'); label.textContent = 'Apigee ' + m.name.toLowerCase() + ' (' + m.unit + ')';
+  const input = document.createElement('input'); input.type = 'number'; input.min = '0'; input.step = 'any'; input.id = 'apigee-' + m.id; input.value = m.apigee;
+  input.addEventListener('input', () => { m.apigee = parseFloat(input.value) || 0; render(); });
+  label.append(input); inputs.append(label);
+}
+render();
+</script>
+</body></html>

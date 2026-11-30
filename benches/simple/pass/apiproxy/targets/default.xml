@@ -1,0 +1,3 @@
+<TargetEndpoint name="default">
+  <HTTPTargetConnection><URL>http://127.0.0.1:9000</URL></HTTPTargetConnection>
+</TargetEndpoint>

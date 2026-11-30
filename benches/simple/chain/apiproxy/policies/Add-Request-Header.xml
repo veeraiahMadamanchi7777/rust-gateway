@@ -1,0 +1,1 @@
+<AssignMessage name="Add-Request-Header"><Set><Headers><Header name="X-City">{req.city}</Header></Headers></Set><AssignTo createNew="false" type="request"/></AssignMessage>

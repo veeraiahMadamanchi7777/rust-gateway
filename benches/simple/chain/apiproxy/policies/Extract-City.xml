@@ -1,0 +1,1 @@
+<ExtractVariables name="Extract-City"><URIPath><Pattern ignoreCase="true">/forecast/{city}</Pattern></URIPath><VariablePrefix>req</VariablePrefix></ExtractVariables>

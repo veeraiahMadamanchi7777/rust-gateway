@@ -1,0 +1,1 @@
+<AssignMessage name="Add-Response-Header"><Set><Headers><Header name="X-Gateway">rust-gateway</Header></Headers></Set><AssignTo createNew="false" type="response"/></AssignMessage>
