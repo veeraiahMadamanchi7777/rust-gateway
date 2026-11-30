@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<APIProxy revision="1" name="data-manager">
+    <DisplayName>data-manager</DisplayName>
+    <Description>The proxy the ServiceCallout reference calls locally.</Description>
+    <CreatedAt>1717430400000</CreatedAt>
+    <LastModifiedAt>1717430400000</LastModifiedAt>
+    <BasePaths>/data-manager</BasePaths>
+    <Policies/>
+    <ProxyEndpoints>
+        <ProxyEndpoint>default</ProxyEndpoint>
+    </ProxyEndpoints>
+    <Resources/>
+    <TargetEndpoints>
+        <TargetEndpoint>default</TargetEndpoint>
+    </TargetEndpoints>
+</APIProxy>

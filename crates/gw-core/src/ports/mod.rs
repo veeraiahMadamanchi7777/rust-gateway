@@ -26,5 +26,5 @@ pub use counter_store::CounterStore;
 pub use entity::{EntityKey, EntityKind, Record, Scope};
 pub use entity_store::{EntityStore, Expected};
 pub use error::{StoreError, StoreResult};
-pub use flow_invoker::FlowInvoker;
+pub use flow_invoker::{FlowInvoker, LocalProxy};
 pub use http_client::{HttpClient, HttpError, OutboundRequest};

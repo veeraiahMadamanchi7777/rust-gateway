@@ -88,6 +88,31 @@ impl LocalTarget {
     }
 }
 
+impl LocalTarget {
+    /// A policy's call to another proxy (ServiceCallout): `request.path`
+    /// is what follows the proxy's base path or the `<Path>`.
+    pub(crate) async fn call(
+        &self,
+        env: &Arc<Environment>,
+        mut request: gw_core::Message,
+    ) -> Result<gw_core::Message, Fault> {
+        let suffix = std::mem::take(&mut request.path);
+        let resolved = self.resolve(env, &suffix);
+        let (matched, path) = resolved.ok_or_else(|| not_found("proxy"))?;
+        request.path = path;
+        let client = ClientInfo {
+            ip: "127.0.0.1".to_string(),
+            scheme: "http".to_string(),
+            ..ClientInfo::default()
+        };
+        let handled = chained(matched, request, client).await;
+        if let Some(after) = handled.after {
+            after.run().await;
+        }
+        Ok(handled.response)
+    }
+}
+
 /// Boxed because a chained proxy may itself chain to another.
 fn chained(
     matched: Matched,

@@ -14,5 +14,7 @@ mod javascript;
 mod message_logging;
 #[path = "extension/service_callout.rs"]
 mod service_callout;
+#[path = "extension/service_callout_balancer.rs"]
+mod service_callout_balancer;
 #[path = "extension/service_callout_faults.rs"]
 mod service_callout_faults;

@@ -46,6 +46,8 @@ impl EntityStore for MemEntities {
 pub struct FakeHttp {
     pub sent: Mutex<Vec<OutboundRequest>>,
     pub reply: Mutex<Result<Message, HttpError>>,
+    /// Calls to a URL containing one of these cannot connect.
+    pub down: Mutex<Vec<String>>,
 }
 
 impl Default for FakeHttp {
@@ -53,6 +55,7 @@ impl Default for FakeHttp {
         FakeHttp {
             sent: Mutex::default(),
             reply: Mutex::new(Ok(Message::response(200))),
+            down: Mutex::default(),
         }
     }
 }
@@ -60,8 +63,13 @@ impl Default for FakeHttp {
 #[async_trait]
 impl HttpClient for FakeHttp {
     async fn send(&self, request: OutboundRequest) -> Result<Message, HttpError> {
+        let down = self.down.lock().unwrap().clone();
+        let refused = down.iter().any(|part| request.url.contains(part));
         self.sent.lock().unwrap().push(request);
-        self.reply.lock().unwrap().clone()
+        match refused {
+            true => Err(HttpError::Connect("connection refused".into())),
+            false => self.reply.lock().unwrap().clone(),
+        }
     }
 }
 

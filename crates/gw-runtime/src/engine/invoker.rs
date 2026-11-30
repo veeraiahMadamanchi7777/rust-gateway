@@ -65,4 +65,22 @@ impl FlowInvoker for EnvInvoker {
         };
         env.run_shared_flow(shared_flow, ctx).await
     }
+
+    async fn call_proxy(
+        &self,
+        target: &gw_core::ports::LocalProxy,
+        request: gw_core::Message,
+    ) -> Result<gw_core::Message, Fault> {
+        use crate::target::LocalTarget;
+        use gw_core::ports::LocalProxy;
+        let Some(env) = self.0.upgrade() else {
+            let message = "the deployment was replaced";
+            return Err(Fault::new("Undeployed", "flow.Undeployed", 503, message));
+        };
+        let local = match target.clone() {
+            LocalProxy::Named { proxy, endpoint } => LocalTarget::Proxy { proxy, endpoint },
+            LocalProxy::Path(path) => LocalTarget::Path(path),
+        };
+        local.call(&env, request).await
+    }
 }
