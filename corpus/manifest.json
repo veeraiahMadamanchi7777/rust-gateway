@@ -365,7 +365,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-CustomPolicy-EncryptedJWT",
    "commit": "424d98f87d6eaa05828bd9aea0d2b324d5075a29",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
@@ -373,7 +373,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-CustomPolicy-RsaCrypto",
    "commit": "25d8104d8db25a5ec786040133384f4faded4542",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
@@ -485,7 +485,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-Java-GoogleUrlSigner",
    "commit": "e8530b84385185b724ed7510c71808d288ea7b46",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
@@ -493,7 +493,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-Java-SAML-AuthnRequest",
    "commit": "6be018ee56f0f7681711fa5e638baeedac71a91b",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
@@ -525,7 +525,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-Java-WsSec-RsaEncryption",
    "commit": "69f9de7fbf242fe9a829d5201ba98cfdf2a8a887",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
@@ -533,7 +533,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-Java-WsSec-Signature-2",
    "commit": "ea5009d2d605205e7c0dfd6b857d4baab60950a8",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
@@ -549,7 +549,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-Java-XMLDSIG",
    "commit": "f6af6fc0e3ad7e549d7b26ec411fc0afb6865a4d",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
@@ -589,7 +589,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-OAuth-CC-and-JWT",
    "commit": "e475549d96ee7a09f973cfd3967972b88bbc405e",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
@@ -661,7 +661,7 @@
    "repository": "https://github.com/DinoChiesa/Apigee-SAML-IDP-for-Firebase",
    "commit": "4e8164b303c8bca5e1b2a82a4e73781215005da5",
    "licence": "Apache-2.0",
-   "status": "included",
+   "status": "found, not included: every bundle holds a secret",
    "bundles_found": 1,
    "bundles_included": 0
   },
