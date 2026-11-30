@@ -124,10 +124,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "gw-model"
+name = "gw-core"
+version = "0.1.0"
+
+[[package]]
+name = "gw-expr"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "gw-core",
  "hex",
  "md-5",
  "rand",

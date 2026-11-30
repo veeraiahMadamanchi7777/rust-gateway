@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/gw-model"]
+members = ["crates/gw-core", "crates/gw-expr"]
 
 [workspace.package]
 version = "0.1.0"
@@ -8,7 +8,13 @@ edition = "2021"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-gw-model = { path = "crates/gw-model" }
+gw-core = { path = "crates/gw-core" }
+gw-expr = { path = "crates/gw-expr" }
 anyhow = "1"
 thiserror = "2"
 regex = "1"
+
+# Small functions and small files are a project rule; see scripts/check-sizes.sh.
+[workspace.lints.clippy]
+too_many_lines = "deny"
+cognitive_complexity = "deny"
