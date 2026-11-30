@@ -30,3 +30,9 @@ pub use assign_variable::{assign_variable, variable_text};
 /// runtime then skips the rest of the request flow and the target, and
 /// continues with the response flow.
 pub const SKIP_TO_RESPONSE: &str = "gateway.skip_to_response";
+
+mod json_path;
+mod source_message;
+
+pub use json_path::JsonPath;
+pub use source_message::source_message;

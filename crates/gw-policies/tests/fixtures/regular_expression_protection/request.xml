@@ -1,0 +1,24 @@
+<RegularExpressionProtection name="REP-1">
+  <Source>request</Source>
+  <URIPath>
+    <Pattern>\.\./</Pattern>
+  </URIPath>
+  <QueryParam name="query">
+    <Pattern>[\s]*(?i)((delete)|(exec)|(drop\s*table)|(insert)|(shutdown)|(update)|(\bor\b))</Pattern>
+  </QueryParam>
+  <Header name="X-Comment">
+    <Pattern>&lt;\s*script\b[^&gt;]*&gt;</Pattern>
+  </Header>
+  <FormParam name="note">
+    <Pattern>(?i)javascript:</Pattern>
+  </FormParam>
+  <Variable name="extracted.user">
+    <Pattern>[^a-z0-9]</Pattern>
+  </Variable>
+  <JSONPayload>
+    <JSONPath>
+      <Expression>$.store.book[*].author</Expression>
+      <Pattern>(?i)drop\s+table</Pattern>
+    </JSONPath>
+  </JSONPayload>
+</RegularExpressionProtection>
