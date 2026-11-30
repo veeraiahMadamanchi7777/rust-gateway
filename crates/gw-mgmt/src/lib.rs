@@ -7,6 +7,7 @@ mod auth;
 mod error;
 mod ids;
 mod operation;
+mod paging;
 mod path;
 mod records;
 pub mod resources;
