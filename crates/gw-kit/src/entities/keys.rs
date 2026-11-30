@@ -1,7 +1,7 @@
 //! Finding an app by consumer key, through the `Credential` index records.
 
 use super::{delete_from, key, load_from, save_to, App, Credential, KeyIndex};
-use gw_core::ports::{EntityKind, EntityStore, StoreResult};
+use gw_core::ports::{EntityKind, EntityStore, Expected, StoreError, StoreResult};
 
 /// The app that holds `consumer_key`, and that key's credential.
 pub async fn find_key(
@@ -23,8 +23,23 @@ pub async fn find_key(
 /// Write an app and keep the key index in step: every key of the app
 /// is indexed, and keys it no longer has are dropped from the index.
 pub async fn save_app(store: &dyn EntityStore, org: &str, app: &App) -> StoreResult<()> {
+    save_app_with(store, org, app, Expected::Any)
+        .await
+        .map(|_| ())
+}
+
+/// As [`save_app`], writing the app only if it is as `expected`; returns
+/// the app record's new version.
+pub async fn save_app_with(
+    store: &dyn EntityStore,
+    org: &str,
+    app: &App,
+    expected: Expected,
+) -> StoreResult<u64> {
     let before = load_from::<App>(store, org, EntityKind::App, &app.app_id).await?;
-    save_to(store, org, EntityKind::App, &app.app_id, app).await?;
+    let body = serde_json::to_value(app).map_err(|e| StoreError::Invalid(e.to_string()))?;
+    let app_key = key(org, EntityKind::App, &app.app_id);
+    let version = store.put(&app_key, body, expected).await?;
     for credential in &app.credentials {
         let index = KeyIndex {
             consumer_key: credential.consumer_key.clone(),
@@ -43,7 +58,7 @@ pub async fn save_app(store: &dyn EntityStore, org: &str, app: &App) -> StoreRes
     for credential in gone.filter(|c| app.credential(&c.consumer_key).is_none()) {
         delete_from(store, org, EntityKind::Credential, &credential.consumer_key).await?;
     }
-    Ok(())
+    Ok(version)
 }
 
 /// Delete an app and the index records of its keys.

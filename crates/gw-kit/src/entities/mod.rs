@@ -27,7 +27,7 @@ mod product;
 mod token;
 
 pub use consumer::{App, Attribute, Credential, Developer, KeyIndex, ProductRef};
-pub use keys::{delete_app, find_key, save_app};
+pub use keys::{delete_app, find_key, save_app, save_app_with};
 pub use product::{ApiProduct, Operation, OperationConfig, OperationGroup, OperationQuota};
 pub use token::{AccessToken, RefreshToken, REFRESH_PREFIX};
 
