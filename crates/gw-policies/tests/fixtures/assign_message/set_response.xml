@@ -1,0 +1,8 @@
+<AssignMessage name="AM-set-response">
+  <Set>
+    <Payload contentType="text/plain">42</Payload>
+    <StatusCode>{code}</StatusCode>
+    <ReasonPhrase>Created</ReasonPhrase>
+  </Set>
+  <AssignTo>response</AssignTo>
+</AssignMessage>

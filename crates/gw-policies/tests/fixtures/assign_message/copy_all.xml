@@ -1,0 +1,5 @@
+<AssignMessage name="AM-copy-all">
+  <AssignTo>response</AssignTo>
+  <Remove/>
+  <Copy source="secondResponse"/>
+</AssignMessage>

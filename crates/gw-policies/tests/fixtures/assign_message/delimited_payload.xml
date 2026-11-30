@@ -1,0 +1,5 @@
+<AssignMessage name="AM-delimited">
+  <Set>
+    <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"name":"foo", "type":"@request.queryparam.apikey#"}</Payload>
+  </Set>
+</AssignMessage>

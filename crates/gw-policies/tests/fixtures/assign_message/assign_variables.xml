@@ -1,0 +1,33 @@
+<AssignMessage name="AM-vars">
+  <AssignVariable>
+    <Name>myvar</Name>
+    <Value>42</Value>
+  </AssignVariable>
+  <AssignVariable>
+    <Name>agent</Name>
+    <Ref>request.header.user-agent</Ref>
+    <Value>ErrorOnCopy</Value>
+  </AssignVariable>
+  <AssignVariable>
+    <Name>fallback</Name>
+    <Ref>request.header.not-there</Ref>
+    <Value>ErrorOnCopy</Value>
+  </AssignVariable>
+  <AssignVariable>
+    <Name>greeting</Name>
+    <Template>{system.lang}-{toUpperCase(myvar)}-{agent}</Template>
+  </AssignVariable>
+  <AssignVariable>
+    <Name>from.template.variable</Name>
+    <Template ref="tpl"/>
+  </AssignVariable>
+  <AssignVariable>
+    <Name>settings</Name>
+    <ResourceURL>jsc://settings.json</ResourceURL>
+  </AssignVariable>
+  <Set>
+    <Headers>
+      <Header name="X-Greeting">{greeting}</Header>
+    </Headers>
+  </Set>
+</AssignMessage>

@@ -24,3 +24,4 @@ rquickjs = { version = "0.9", optional = true }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt", "net", "io-util", "fs", "time"] }
+async-trait = "0.1"

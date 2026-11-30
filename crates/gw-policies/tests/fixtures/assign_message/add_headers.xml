@@ -1,0 +1,12 @@
+<AssignMessage name="AM-add-headers">
+  <Add>
+    <Headers>
+      <Header name="Accept">text/xml</Header>
+      <Header name="X-Key">{request.queryparam.apikey}</Header>
+    </Headers>
+    <QueryParams>
+      <QueryParam name="lang">en</QueryParam>
+    </QueryParams>
+  </Add>
+  <AssignTo>request</AssignTo>
+</AssignMessage>

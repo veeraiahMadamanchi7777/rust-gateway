@@ -1,0 +1,6 @@
+<AssignMessage name="AM-missing-target">
+  <AssignTo createNew="false">notThere</AssignTo>
+  <Set>
+    <Verb>GET</Verb>
+  </Set>
+</AssignMessage>

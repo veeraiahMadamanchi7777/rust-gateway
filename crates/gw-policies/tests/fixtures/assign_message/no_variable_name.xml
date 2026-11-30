@@ -1,0 +1,5 @@
+<AssignMessage name="AM-bad">
+  <AssignVariable>
+    <Value>42</Value>
+  </AssignVariable>
+</AssignMessage>

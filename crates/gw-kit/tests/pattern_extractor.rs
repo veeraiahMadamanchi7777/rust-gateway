@@ -6,8 +6,8 @@ fn pairs(found: Option<Vec<(String, String)>>) -> Vec<(String, String)> {
 
 #[test]
 fn a_path_pattern_captures_one_segment_per_name() {
-    let p = PatternExtractor::new("/accounts/{id}/orders/{order}", false, PatternStyle::Path)
-        .unwrap();
+    let p =
+        PatternExtractor::new("/accounts/{id}/orders/{order}", false, PatternStyle::Path).unwrap();
     let found = pairs(p.extract("/accounts/12/orders/abc"));
     assert_eq!(
         found,

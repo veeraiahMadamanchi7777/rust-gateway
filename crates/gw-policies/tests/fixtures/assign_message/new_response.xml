@@ -1,0 +1,6 @@
+<AssignMessage name="AM-new-response">
+  <AssignTo createNew="true" type="response">partner.response</AssignTo>
+  <Set>
+    <Payload contentType="text/plain">hi</Payload>
+  </Set>
+</AssignMessage>

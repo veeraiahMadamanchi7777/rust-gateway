@@ -28,7 +28,12 @@ pub fn render_strict(template: &Template, vars: &dyn Variables) -> Result<String
     };
     let text = template.render(&tracking);
     let has_default = |name: &String| template.source().contains(&format!("{{{name}:"));
-    match tracking.missing.into_inner().into_iter().find(|n| !has_default(n)) {
+    match tracking
+        .missing
+        .into_inner()
+        .into_iter()
+        .find(|n| !has_default(n))
+    {
         Some(name) => Err(name),
         None => Ok(text),
     }
