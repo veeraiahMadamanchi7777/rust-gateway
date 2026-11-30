@@ -1,0 +1,19 @@
+services:
+  redis:
+    image: redis:7-bookworm
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  gateway:
+    build: .
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      GW_ADMIN_TOKEN: ${GW_ADMIN_TOKEN:?set GW_ADMIN_TOKEN}
+    volumes:
+      - ./deploy/gateway.yaml:/etc/gateway/gateway.yaml:ro
+    ports:
+      - "127.0.0.1::8080"

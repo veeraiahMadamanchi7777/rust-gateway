@@ -1,0 +1,6 @@
+organization: acme
+traffic: {listen: "0.0.0.0:8080"}
+management: {listen: "127.0.0.1:9080", admin_token_env: GW_ADMIN_TOKEN}
+store: {records: redis, hot: redis, redis_url: "redis://redis:6379"}
+environments: [test]
+env_groups: [{name: default, hostnames: [localhost], environments: [test]}]
