@@ -12,6 +12,8 @@ mod http;
 mod mock_backend;
 mod script;
 mod services;
+mod test_ca;
+mod tls_backend;
 
 pub use clock::FakeClock;
 pub use context::{request, ContextBuilder};
@@ -19,3 +21,5 @@ pub use flows::FakeFlowInvoker;
 pub use http::FakeHttpClient;
 pub use mock_backend::MockBackend;
 pub use services::TestServices;
+pub use test_ca::{Issued, TestCa};
+pub use tls_backend::{TlsBackend, TlsBackendOptions, TlsSeen};

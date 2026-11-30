@@ -7,8 +7,8 @@ use http_body_util::LengthLimitError;
 use std::error::Error;
 use tokio_rustls::rustls;
 
-/// The TLS error anywhere under `error`, including one wrapped in an
-/// I/O error (which does not show it as its source).
+/// The TLS error anywhere under `error`. An I/O error does not show
+/// what it wraps as its source, so its inner error is followed instead.
 fn tls_error(error: &(dyn Error + 'static)) -> Option<String> {
     let mut current = Some(error);
     while let Some(error) = current {
@@ -16,11 +16,10 @@ fn tls_error(error: &(dyn Error + 'static)) -> Option<String> {
             return Some(tls.to_string());
         }
         let io = error.downcast_ref::<std::io::Error>();
-        let inner = io.and_then(|io| io.get_ref());
-        if let Some(tls) = inner.and_then(|inner| inner.downcast_ref::<rustls::Error>()) {
-            return Some(tls.to_string());
-        }
-        current = error.source();
+        current = match io.and_then(|io| io.get_ref()) {
+            Some(inner) => Some(inner),
+            None => error.source(),
+        };
     }
     None
 }

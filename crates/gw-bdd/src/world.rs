@@ -35,6 +35,8 @@ pub struct GatewayWorld {
     pub backend_reply: Option<Message>,
     /// Things a step started that must live as long as the scenario.
     kept: Vec<Box<dyn std::any::Any + Send>>,
+    /// The test CA and TLS backend of a TLS scenario.
+    pub tls: crate::tls_fixture::TlsFixture,
 }
 
 impl std::fmt::Debug for GatewayWorld {

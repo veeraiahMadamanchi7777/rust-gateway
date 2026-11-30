@@ -21,6 +21,9 @@ pub struct Instance {
     pub management: SocketAddr,
     /// How far this instance has followed the change feed.
     pub progress: FeedProgress,
+    /// The record store, for tests that write records the management
+    /// API does not serve yet.
+    pub entities: Arc<dyn gw_core::ports::EntityStore>,
     server: ServerHandle,
     tasks: Vec<JoinHandle<()>>,
 }
@@ -93,6 +96,7 @@ impl Instance {
         let traffic = bind(config.traffic.listen, "traffic").await?;
         let server = gw_runtime::serve(traffic, gateway, tls(config)?);
         let token = config.admin_token()?;
+        let records = entities.clone();
         let state = MgmtState::new(&config.organization, entities, blobs, &token);
         let state = state.with_deploy_check(Arc::new(BuildCheck::new(loader, builder)));
         let management = bind(config.management.listen, "management").await?;
@@ -102,6 +106,7 @@ impl Instance {
             traffic: server.addr,
             management: management_addr,
             progress,
+            entities: records,
             server,
             tasks,
         })
