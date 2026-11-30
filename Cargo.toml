@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/gw-core", "crates/gw-expr"]
+members = ["crates/gw-core", "crates/gw-expr", "crates/gw-bundle", "crates/gw-kit"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +10,8 @@ license = "Apache-2.0"
 [workspace.dependencies]
 gw-core = { path = "crates/gw-core" }
 gw-expr = { path = "crates/gw-expr" }
+gw-bundle = { path = "crates/gw-bundle" }
+gw-kit = { path = "crates/gw-kit" }
 anyhow = "1"
 thiserror = "2"
 regex = "1"

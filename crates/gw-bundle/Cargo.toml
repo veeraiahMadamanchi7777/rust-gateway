@@ -1,0 +1,12 @@
+[package]
+name = "gw-bundle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gw-core.workspace = true
+gw-expr.workspace = true

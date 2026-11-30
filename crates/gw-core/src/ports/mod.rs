@@ -15,6 +15,8 @@ mod counter_store;
 mod entity;
 mod entity_store;
 mod error;
+mod flow_invoker;
+mod http_client;
 
 pub use blob_store::BlobStore;
 pub use cache_store::CacheStore;
@@ -24,3 +26,5 @@ pub use counter_store::CounterStore;
 pub use entity::{EntityKey, EntityKind, Record, Scope};
 pub use entity_store::{EntityStore, Expected};
 pub use error::{StoreError, StoreResult};
+pub use flow_invoker::FlowInvoker;
+pub use http_client::{HttpClient, HttpError, OutboundRequest};
