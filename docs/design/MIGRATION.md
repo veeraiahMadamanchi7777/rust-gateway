@@ -36,7 +36,10 @@ build at this gateway and it works, or is told exactly what does not.
      `async`, an empty `Properties` or `FaultRules`, descriptor metadata,
      `VirtualHost` (hosts come from environment groups, as on Apigee X),
      `AssignTo@transport`.
-5. **YAML is a mirror.** The YAML form is a one-to-one rendering of the XML
+5. **A `<Payload>` is sent as written.** The content of a `<Payload>` belongs to the message: the
+   XML loader keeps its inner text exactly (`Element::raw`: whitespace, sibling order, comments,
+   CDATA), YAML carries it as `_raw`, and `convert` writes it back unchanged.
+6. **YAML is a mirror.** The YAML form is a one-to-one rendering of the XML
    (`rust-gateway convert`). A feature is designed in XML first; YAML never has
    a feature the XML lacks.
 
