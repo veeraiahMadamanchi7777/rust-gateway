@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<APIProxy revision="1" name="oauth-token">
+    <DisplayName>oauth-token</DisplayName>
+    <Description/>
+    <CreatedAt>1717430400000</CreatedAt>
+    <LastModifiedAt>1717430400000</LastModifiedAt>
+    <BasePaths>/oauth/client_credential</BasePaths>
+    <Policies>
+        <Policy>OAuth-v20-1</Policy>
+        <Policy>OAuth-v20-Verify</Policy>
+        <Policy>AM-Whoami</Policy>
+    </Policies>
+    <ProxyEndpoints>
+        <ProxyEndpoint>default</ProxyEndpoint>
+    </ProxyEndpoints>
+    <Resources>
+    </Resources>
+    <TargetEndpoints>
+    </TargetEndpoints>
+</APIProxy>

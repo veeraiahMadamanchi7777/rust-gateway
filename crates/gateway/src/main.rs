@@ -5,7 +5,7 @@ mod run;
 mod validate;
 
 use clap::{Parser, Subcommand};
-use gateway::{apply, deploy};
+use gateway::{apply, deploy, migrate};
 use std::process::ExitCode;
 
 #[derive(Parser)]
@@ -31,6 +31,9 @@ enum Command {
     Deploy(deploy::Args),
     /// Load Apigee-style configuration files through the management API.
     Apply(apply::Args),
+    /// Report what in an Apigee bundle this gateway supports; exits 1
+    /// when something in it would not work unchanged.
+    MigrateCheck(migrate::Args),
 }
 
 fn finish(outcome: Result<(), String>) -> ExitCode {
@@ -52,5 +55,6 @@ fn main() -> ExitCode {
         Command::Run(args) => finish(runtime.block_on(run::run(&args))),
         Command::Deploy(args) => finish(runtime.block_on(deploy::run(&args))),
         Command::Apply(args) => finish(runtime.block_on(apply::run(&args))),
+        Command::MigrateCheck(args) => migrate::run(&args),
     }
 }

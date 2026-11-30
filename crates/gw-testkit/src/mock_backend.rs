@@ -7,11 +7,13 @@ use hyper::{Request, Response};
 use hyper_util::rt::TokioIo;
 use std::convert::Infallible;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 
 type Shared = Arc<Script<Message, Message>>;
+type Delay = Arc<Mutex<Duration>>;
 
 /// A real HTTP/1.1 server on a random local port, standing in for a
 /// backend. It answers from a script (queued responses in order, then
@@ -20,6 +22,7 @@ type Shared = Arc<Script<Message, Message>>;
 pub struct MockBackend {
     addr: SocketAddr,
     script: Shared,
+    delay: Delay,
     server: JoinHandle<()>,
 }
 
@@ -30,10 +33,12 @@ impl MockBackend {
             .expect("bind a local port");
         let addr = listener.local_addr().expect("local address");
         let script: Shared = Arc::new(Script::new(Message::response(200)));
-        let server = tokio::spawn(accept(listener, script.clone()));
+        let delay = Delay::default();
+        let server = tokio::spawn(accept(listener, script.clone(), delay.clone()));
         MockBackend {
             addr,
             script,
+            delay,
             server,
         }
     }
@@ -57,6 +62,11 @@ impl MockBackend {
         self.script.set_fallback(response);
     }
 
+    /// Wait this long before answering each request from now on.
+    pub fn set_delay(&self, delay: Duration) {
+        *self.delay.lock().unwrap_or_else(|e| e.into_inner()) = delay;
+    }
+
     /// Every request received so far, oldest first. Query parameters are
     /// kept as sent, without percent-decoding.
     pub fn requests(&self) -> Vec<Message> {
@@ -74,11 +84,11 @@ impl Drop for MockBackend {
     }
 }
 
-async fn accept(listener: TcpListener, script: Shared) {
+async fn accept(listener: TcpListener, script: Shared, delay: Delay) {
     while let Ok((stream, _)) = listener.accept().await {
-        let script = script.clone();
+        let (script, delay) = (script.clone(), delay.clone());
         tokio::spawn(async move {
-            let service = service_fn(move |request| handle(request, script.clone()));
+            let service = service_fn(move |request| handle(request, script.clone(), delay.clone()));
             let connection = hyper::server::conn::http1::Builder::new();
             let _ = connection
                 .serve_connection(TokioIo::new(stream), service)
@@ -90,6 +100,7 @@ async fn accept(listener: TcpListener, script: Shared) {
 async fn handle(
     request: Request<Incoming>,
     script: Shared,
+    delay: Delay,
 ) -> Result<Response<Full<Bytes>>, Infallible> {
     let (head, body) = request.into_parts();
     let mut received = Message::request(head.method.as_str(), head.uri.path());
@@ -101,7 +112,12 @@ async fn handle(
     if let Ok(collected) = body.collect().await {
         received.body = collected.to_bytes().to_vec();
     }
-    Ok(to_response(script.answer(received)))
+    let answer = script.answer(received);
+    let wait = *delay.lock().unwrap_or_else(|e| e.into_inner());
+    if !wait.is_zero() {
+        tokio::time::sleep(wait).await;
+    }
+    Ok(to_response(answer))
 }
 
 fn parse_query(query: &str) -> Vec<(String, String)> {

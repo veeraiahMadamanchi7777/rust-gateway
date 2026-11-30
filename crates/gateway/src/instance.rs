@@ -3,13 +3,13 @@
 
 use crate::bootstrap;
 use crate::config::GatewayConfig;
+use crate::progress::FeedProgress;
+use crate::wiring::Wiring;
 use gw_control::{BuildCheck, StoreLoader};
-use gw_core::ports::SystemClock;
 use gw_core::PolicyRegistry;
 use gw_mgmt::MgmtState;
 use gw_runtime::{
-    observe::StdoutSink, AccessLog, DeploymentBuilder, FeedSubscriber, Gateway, HyperClient, Ports,
-    ServerHandle,
+    observe::StdoutSink, AccessLog, DeploymentBuilder, FeedSubscriber, Gateway, Ports, ServerHandle,
 };
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -19,19 +19,21 @@ use tokio::task::JoinHandle;
 pub struct Instance {
     pub traffic: SocketAddr,
     pub management: SocketAddr,
+    /// How far this instance has followed the change feed.
+    pub progress: FeedProgress,
     server: ServerHandle,
     tasks: Vec<JoinHandle<()>>,
 }
 
-fn builder(config: &GatewayConfig, stores: &gw_store::Stores) -> DeploymentBuilder {
+fn builder(config: &GatewayConfig, stores: &gw_store::Stores, wiring: Wiring) -> DeploymentBuilder {
     let mut registry = PolicyRegistry::default();
     gw_policies::register_all(&mut registry);
     let ports = Ports {
         entities: stores.entities.clone(),
         counters: stores.counters.clone(),
         cache: stores.cache.clone(),
-        clock: Arc::new(SystemClock),
-        http: Arc::new(HyperClient::new()),
+        clock: wiring.clock,
+        http: wiring.http,
     };
     let builder = DeploymentBuilder::new(registry, ports);
     match config.access_log {
@@ -63,11 +65,14 @@ async fn bind(addr: std::net::SocketAddr, what: &str) -> Result<TcpListener, Str
 impl Instance {
     /// Load the first snapshot, then accept traffic and management calls.
     pub async fn start(config: &GatewayConfig) -> Result<Instance, String> {
-        let stores = config
-            .store
-            .build(Arc::new(SystemClock))
-            .await
-            .map_err(text)?;
+        Instance::start_with(config, Wiring::default()).await
+    }
+
+    /// As [`start`](Self::start), with the clock and the outbound HTTP
+    /// client chosen by the caller.
+    pub async fn start_with(config: &GatewayConfig, wiring: Wiring) -> Result<Instance, String> {
+        let clock = wiring.clock.clone();
+        let stores = config.store.build(clock).await.map_err(text)?;
         bootstrap::apply(config, stores.entities.as_ref())
             .await
             .map_err(text)?;
@@ -77,12 +82,14 @@ impl Instance {
             entities.clone(),
             blobs.clone(),
         ));
-        let builder = Arc::new(builder(config, &stores));
+        let builder = Arc::new(builder(config, &stores, wiring));
         let changes = stores.feed.subscribe().await.map_err(text)?;
         let subscriber = FeedSubscriber::bootstrap(loader.clone(), builder.clone());
         let subscriber = subscriber.await.map_err(text)?;
         let gateway = Arc::new(Gateway::new(subscriber.handle()));
-        let mut tasks = vec![tokio::spawn(subscriber.follow(changes))];
+        let progress = FeedProgress::new(subscriber.applied());
+        let counted = progress.count(stores.feed.subscribe().await.map_err(text)?);
+        let mut tasks = vec![counted, tokio::spawn(subscriber.follow(changes))];
         let traffic = bind(config.traffic.listen, "traffic").await?;
         let server = gw_runtime::serve(traffic, gateway, tls(config)?);
         let token = config.admin_token()?;
@@ -94,6 +101,7 @@ impl Instance {
         Ok(Instance {
             traffic: server.addr,
             management: management_addr,
+            progress,
             server,
             tasks,
         })

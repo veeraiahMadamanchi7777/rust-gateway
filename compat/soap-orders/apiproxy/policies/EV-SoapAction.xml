@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ExtractVariables async="false" continueOnError="false" enabled="true" name="EV-SoapAction">
+    <DisplayName>EV-SoapAction</DisplayName>
+    <Properties/>
+    <Source clearPayload="false">request</Source>
+    <XMLPayload stopPayloadProcessing="false">
+        <Namespaces>
+            <Namespace prefix="soap">http://schemas.xmlsoap.org/soap/envelope/</Namespace>
+        </Namespaces>
+        <Variable name="orderId" type="string">
+            <XPath>/soap:Envelope/soap:Body/GetOrder/OrderId</XPath>
+        </Variable>
+    </XMLPayload>
+    <VariablePrefix>soap</VariablePrefix>
+</ExtractVariables>

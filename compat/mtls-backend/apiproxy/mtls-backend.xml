@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<APIProxy revision="1" name="mtls-backend">
+    <DisplayName>mtls-backend</DisplayName>
+    <Description/>
+    <CreatedAt>1717430400000</CreatedAt>
+    <LastModifiedAt>1717430400000</LastModifiedAt>
+    <BasePaths>/payments/v1</BasePaths>
+    <Policies>
+    </Policies>
+    <ProxyEndpoints>
+        <ProxyEndpoint>default</ProxyEndpoint>
+    </ProxyEndpoints>
+    <Resources>
+    </Resources>
+    <TargetEndpoints>
+        <TargetEndpoint>default</TargetEndpoint>
+    </TargetEndpoints>
+</APIProxy>

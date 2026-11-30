@@ -19,10 +19,26 @@ rewrite, so the branches merge cleanly.
 
 ## Rules for every session
 
-1. **Test first.** Write one failing test, then just enough code to pass it, then the
-   next. Tests go in the crate's `tests/` directory and exercise public interfaces only.
-   Expected values (fault names, variable names, flow order) come from the Apigee
-   documentation at `docs.cloud.google.com/apigee/docs`, not from the code.
+Two standing rules come first; read both documents before writing anything:
+
+- **[BDD.md](BDD.md): behaviour-driven development, always.** Every new behaviour
+  starts as a Gherkin scenario in `tests/features/*.feature`, written and failing
+  before the code. Use the shared harness and step library in `crates/gw-bdd`; add a
+  step only for a new capability, in a new file.
+- **[MIGRATION.md](MIGRATION.md): Apigee bundles work unchanged.** A bundle is never
+  edited to suit the gateway; features use Apigee's element names, defaults and fault
+  names; what is not supported is reported by name; the table of what each policy
+  reads (`crates/gw-policies/src/supported/`) is updated with the policy.
+
+Shared files for these rules (`crates/gw-bdd/src/steps/mod.rs`, the `supported/`
+tables, `docs/design/BDD.md`'s catalogue): only add lines.
+
+1. **Test first.** Scenario first (above), then unit tests for the small pieces: one
+   failing test, then just enough code to pass it, then the next. Tests go in the
+   crate's `tests/` directory and exercise public interfaces only. Expected values
+   (fault names, variable names, flow order) come from the Apigee documentation at
+   `docs.cloud.google.com/apigee/docs`, not from the code, and are cited above the
+   scenario.
 2. **Size limits.** No file over 200 lines, no function over 40.
    `./scripts/check-sizes.sh` must pass before every commit.
 3. **Reuse.** Anything two files need goes into `gw-kit` as its own small file. Read

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<SharedFlowBundle revision="1" name="sf-security">
+    <DisplayName>sf-security</DisplayName>
+    <Description/>
+    <CreatedAt>1717430400000</CreatedAt>
+    <LastModifiedAt>1717430400000</LastModifiedAt>
+    <Policies>
+        <Policy>Verify-API-Key-1</Policy>
+        <Policy>AM-RemoveKey</Policy>
+    </Policies>
+    <Resources/>
+    <SharedFlows>
+        <SharedFlow>default</SharedFlow>
+    </SharedFlows>
+    <subType>SharedFlow</subType>
+</SharedFlowBundle>

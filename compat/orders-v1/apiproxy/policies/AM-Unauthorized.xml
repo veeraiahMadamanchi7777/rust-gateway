@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<AssignMessage async="false" continueOnError="false" enabled="true" name="AM-Unauthorized">
+    <DisplayName>AM-Unauthorized</DisplayName>
+    <Properties/>
+    <Set>
+        <Headers>
+            <Header name="WWW-Authenticate">ApiKey realm="orders"</Header>
+        </Headers>
+        <Payload contentType="application/json">{"error":"unauthorized","fault":"{fault.name}"}</Payload>
+        <StatusCode>401</StatusCode>
+        <ReasonPhrase>Unauthorized</ReasonPhrase>
+    </Set>
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <AssignTo createNew="false" transport="http" type="response"/>
+</AssignMessage>

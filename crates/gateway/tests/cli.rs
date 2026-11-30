@@ -123,3 +123,31 @@ fn validate_reports_a_policy_kind_the_gateway_does_not_have() {
     assert_eq!(code, Some(1), "{out}");
     assert!(out.contains("NoSuchPolicy"), "{out}");
 }
+
+fn compat(name: &str) -> String {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../compat");
+    dir.join(name).to_str().unwrap().to_string()
+}
+
+#[test]
+fn migrate_check_exits_0_for_a_bundle_that_works_unchanged() {
+    let (code, out) = gateway(&["migrate-check", &compat("js-headers")]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("This bundle works unchanged."), "{out}");
+}
+
+#[test]
+fn migrate_check_names_what_is_not_supported_and_exits_1() {
+    let (code, out) = gateway(&["migrate-check", &compat("mtls-backend")]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("HTTPTargetConnection/SSLInfo"), "{out}");
+    assert!(out.contains("1 partially supported"), "{out}");
+}
+
+#[test]
+fn validate_warns_about_elements_the_gateway_does_not_act_on() {
+    let (code, out) = gateway(&["validate", &compat("orders-v1")]);
+    assert_eq!(code, Some(0), "a warning is not an error: {out}");
+    assert!(out.contains("warning:"), "{out}");
+    assert!(out.contains("Quota/Distributed"), "{out}");
+}

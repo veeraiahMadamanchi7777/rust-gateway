@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<APIProxy revision="1" name="js-headers">
+    <DisplayName>js-headers</DisplayName>
+    <Description/>
+    <CreatedAt>1717430400000</CreatedAt>
+    <LastModifiedAt>1717430400000</LastModifiedAt>
+    <BasePaths>/js</BasePaths>
+    <Policies>
+        <Policy>JS-Script</Policy>
+    </Policies>
+    <ProxyEndpoints>
+        <ProxyEndpoint>default</ProxyEndpoint>
+    </ProxyEndpoints>
+    <Resources>
+        <Resource>jsc://JS-Script.js</Resource>
+    </Resources>
+    <TargetEndpoints>
+        <TargetEndpoint>default</TargetEndpoint>
+    </TargetEndpoints>
+</APIProxy>

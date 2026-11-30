@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<AssignMessage async="false" continueOnError="false" enabled="true" name="AM-SetHeaders">
+    <DisplayName>AM-SetHeaders</DisplayName>
+    <Properties/>
+    <Set>
+        <Headers>
+            <Header name="X-Order-Id">{order.orderId}</Header>
+            <Header name="X-Client-App">{verifyapikey.Verify-API-Key-1.developer.app.name}</Header>
+        </Headers>
+    </Set>
+    <Remove>
+        <QueryParams>
+            <QueryParam name="apikey"/>
+        </QueryParams>
+    </Remove>
+    <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+    <AssignTo createNew="false" transport="http" type="request"/>
+</AssignMessage>

@@ -1,0 +1,217 @@
+# Behaviour-driven development
+
+A standing rule for every session: **every new behaviour starts as a Gherkin
+scenario, written and seen failing before the code.** The scenarios are the
+specification; `cargo test --workspace` runs them, and a failing scenario fails
+the build.
+
+## The workflow
+
+1. **Scenario first.** Write the behaviour as `Given / When / Then` in a
+   `.feature` file, using the steps in the catalogue below.
+2. **Take the expected values from Apigee.** Fault names, error codes, statuses,
+   variable names and flow order come from the Apigee documentation
+   (`docs.cloud.google.com/apigee/docs`), never from the code. Cite the page in a
+   comment above the scenario.
+3. **See it fail** for the right reason: `cargo test -p <crate> --test bdd`.
+4. **Implement** just enough to pass (unit tests in `tests/` still apply for the
+   small pieces).
+5. **See it pass**, then run the finishing checks: `cargo test --workspace`,
+   `cargo fmt --check`, `./scripts/check-sizes.sh`.
+
+A step that has no definition counts as a failure, so a scenario cannot pass by
+not running.
+
+## Where files go
+
+| What | Where |
+|---|---|
+| Scenarios | `crates/<crate>/tests/features/<topic>.feature` |
+| The runner (once per crate) | `crates/<crate>/tests/bdd.rs` |
+| The harness and the step library | `crates/gw-bdd` (dev-only) |
+| Apigee-style bundles used as input | `compat/` (see `MIGRATION.md`), `examples/` |
+
+To give a crate scenarios, add to its `Cargo.toml`:
+
+```toml
+[[test]]
+name = "bdd"
+harness = false
+
+[dev-dependencies]
+gw-bdd = { path = "../gw-bdd" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+```
+
+and this `tests/bdd.rs`:
+
+```rust
+#[tokio::main]
+async fn main() {
+    gw_bdd::run(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/features")).await;
+}
+```
+
+`crates/gateway/tests/features/` holds the worked examples: `api_key.feature`
+and `quota.feature` (converted from the end-to-end tests), `migration.feature`
+and `compat.feature`.
+
+## What a scenario runs against
+
+Each scenario gets its own `GatewayWorld` (`crates/gw-bdd/src/world.rs`),
+started on first use:
+
+- **The real gateway**, wired by `gateway::Instance` exactly as
+  `rust-gateway run` wires it, on random ports, with file stores in a temporary
+  directory, organization `acme`, environment `test` (others are created when a
+  step names them) in the environment group `default`.
+- **A mock backend.** Every call the gateway makes to a real host
+  (`https://orders.internal.example.com/...`, as an unchanged Apigee bundle
+  names it) is sent to it, so bundles need no edited URL. Calls to a loopback
+  address are left alone, so a scenario may run more backends of its own.
+- **A clock that stands still.** It starts at the real time and moves only with
+  `the clock advances ...`, so quota, spike arrest and expiry scenarios are
+  exact. Two requests in one scenario happen in the same instant.
+- **Management calls wait.** After a change through the management API or a
+  deployment, the step returns only when the gateway serves the change. No
+  sleeps, no retries.
+
+`${name}` in step text, tables and docstrings is replaced by values the
+scenario has set: `${key}`, `${secret}`, `${basic}` (and `${<app>.key}` ...)
+after an app is created, `${backend}`, `${backend.port}`, and anything kept with
+`the response JSON at ... is kept as ...`. Apigee's own `{variable}` templates
+are left alone.
+
+## Step catalogue
+
+Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
+
+**Bundles** (`steps/bundles.rs`, `steps/inline.rs`)
+
+- `Given the Apigee bundle "<path>" is deployed to "<env>"` (a directory or zip;
+  proxy or shared flow)
+- `When I deploy the Apigee bundle "<path>" to "<env>"` (outcome kept, not asserted)
+- `Given the Apigee config directory "<path>" is applied` (as `rust-gateway apply`)
+- `Given this policy XML:` + docstring. Also `this Apigee XML:`, `this proxy
+  XML:`, `this proxy endpoint XML:`, `this target endpoint XML:`, `this shared
+  flow XML:`. The file is placed by its root element.
+- `Given the resource file "<jsc/name.js>":` + docstring
+- `Given a proxy "<name>" with base path "<path>" that runs "<P1, P2>" on the request`
+  (`... and "<P3>" on the response`): a pass-through proxy around inline policies
+- `Given the inline bundle is deployed to "<env>"` / `When I deploy the inline bundle to "<env>"`
+- `Then the deployment succeeds` / `is refused` / `Then the deployment error mentions "<text>"`
+
+**Consumers** (`steps/consumers.rs`, through the management API)
+
+- `Given an API product "<name>" for the proxy "<proxy>"`
+- `Given an API product "<name>" for the proxy "<proxy>" with a quota of <n> per <n> <unit>`
+- `Given a developer "<email>"`
+- `Given an app "<name>" of developer "<email>" with the API product "<product>"`
+  (sets `${key}`, `${secret}`, `${basic}`)
+- `Given the key of app "<name>" of developer "<email>" is revoked` / `approved`
+
+**Backend** (`steps/backend.rs`, `steps/backend_received.rs`)
+
+- `Given the backend responds with status <n>`
+- `Given the backend responds with the header "<name>" set to "<value>"`
+- `Given the backend responds with the headers:` + table
+- `Given the backend responds with the body:` + docstring
+- `Given the backend responds with status <n> and the body:` + docstring
+- `Given the backend is down`
+- `Given the backend takes <n> ms to respond`
+- `Given the target server "<name>" in "<env>" points at the backend`
+- `Then the backend received <n> request(s)`
+- `Then the backend received a <VERB> request`
+- `Then the backend received a request with path "<path>"`
+- `Then the backend received a request with header "<name>" equal to "<value>"`
+- `Then the backend received a request without the header "<name>"`
+- `Then the backend received a request with query parameter "<name>" equal to "<value>"`
+- `Then the backend received a request without the query parameter "<name>"`
+- `Then the backend received a request with the body:` + docstring
+- `Then the gateway called the URL "<url>"` (as the bundle named it)
+
+**Requests** (`steps/requests.rs`)
+
+- `Given the request header "<name>" is "<value>"` (stays for later requests)
+- `Given the request body is:` + docstring (stays for later requests)
+- `When I send <VERB> <path>`
+- `When I send <VERB> <path> with headers:` + table `| name | value |`
+- `When I send <VERB> <path> with body:` + docstring
+- `When I send <VERB> <path> <n> times`
+
+**Responses** (`steps/responses.rs`)
+
+- `Then the response status is <n>`
+- `Then the response statuses were "200, 200, 429"` (every response so far)
+- `Then the response header "<name>" is "<value>"` / `is present` / `is absent`
+- `Then the response body is:` + docstring / `is "<text>"` / `contains "<text>"`
+- `Then the response JSON at "<a.b[0].c>" is "<value>"`
+- `Then the fault name is "<QuotaViolation>"` (last part of `fault.detail.errorcode`)
+- `Then the fault code is "<policies.ratelimit.QuotaViolation>"`
+- `Then the fault string is "<text>"`
+- `Given the response JSON at "<path>" is kept as "<name>"` (then `${name}`)
+
+**Management API** (`steps/management.rs`; paths relative to `/v1/organizations/acme`)
+
+- `When I call the management API <VERB> <path>`
+- `When I call the management API <VERB> <path> with body:` + JSON docstring
+- `Then the management API status is <n>`
+- `Then the management API JSON at "<path>" is "<value>"`
+
+**Time** (`steps/time.rs`)
+
+- `Given the clock advances <n> second(s)` (also `minute`, `hour`, `day`)
+
+**Migration** (`steps/migration.rs`)
+
+- `When I run migrate-check on "<path>"` / `on the inline bundle`
+- `Then the migration report lists "<policy name or file>" as "<supported | partially supported | unsupported>"`
+- `Then the migration report mentions "<text>"`
+- `Then the migrate-check exit code is <n>`
+
+A string holding double quotes is written in single quotes:
+`'ApiKey realm="orders"'`.
+
+## Adding a step
+
+Most work needs only a new `.feature` file. Add a step only for a genuinely new
+capability (a new kind of input or a new thing to observe), and then:
+
+1. Put it in a **new file** in `crates/gw-bdd/src/steps/`, one small file per
+   group, and add one `pub mod` line to `steps/mod.rs` (add lines only, so
+   parallel branches merge).
+2. Write it as a function with `#[given]`, `#[when]` or `#[then]` from
+   `cucumber`; Cucumber finds it by itself. A step used after both `Given` and
+   `When` carries both attributes. Do not name the function like one of its
+   parameters.
+3. Keep it generic: values come from the step text, a table or a docstring, and
+   go through `world.expand(..)`, `world.docstring(step)` or `world.pairs(step)`.
+   State lives in `GatewayWorld`; add a field with a default rather than a global.
+4. Add it to the catalogue above in the same change.
+
+Never change the meaning of an existing step: other sessions' scenarios use it.
+
+## Naming
+
+- One feature per file, named for the behaviour: `quota.feature`,
+  `spike_arrest.feature`.
+- Scenario titles state the outcome: "The call after the last allowed one gets
+  the quota violation fault", not "Test quota".
+- Inline policies use Apigee's usual names (`Quota-1`, `AM-SetHeaders`,
+  `Verify-API-Key-1`) and Apigee's XML exactly as its tooling writes it.
+
+## Known gaps
+
+A scenario for behaviour Apigee has and the gateway lacks, where the gap is
+listed in `STATUS.md`, is tagged `@known-gap` plus a tag naming the gap
+(`@gap-target-sslinfo`). The runner runs these separately and reports them
+without failing the build. The session that closes the gap removes the tags;
+it never edits the bundle or weakens the scenario. Do not use `@known-gap` for
+new work: new scenarios must pass.
+
+## Running
+
+```sh
+cargo test --workspace                 # everything, scenarios included
+cargo test -p gateway --test bdd       # one crate's scenarios, with full output
+```

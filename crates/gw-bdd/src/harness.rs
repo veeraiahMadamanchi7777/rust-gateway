@@ -1,0 +1,143 @@
+//! One gateway wired as `rust-gateway run` wires it (`gateway::Instance`),
+//! on random ports with file stores in a temporary directory, plus the
+//! mock backend, the scenario's clock and helpers that drive both ports
+//! over real HTTP.
+
+use crate::reply::Reply;
+use crate::reroute::Reroute;
+use gateway::client::{MgmtClient, Target};
+use gateway::{GatewayConfig, Instance, Wiring};
+use gw_store::StoreConfig;
+use gw_testkit::{FakeClock, MockBackend};
+use reqwest::Method;
+use serde_json::{json, Value};
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::SystemTime;
+
+pub const ORG: &str = "acme";
+pub const TOKEN: &str = "bdd-admin-token";
+
+/// A path written in a feature file, relative to the repository root.
+pub fn repo_path(relative: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(relative)
+}
+
+pub struct Running {
+    pub instance: Instance,
+    pub mgmt: MgmtClient,
+    pub backend: MockBackend,
+    /// Starts at the real time and moves only when a step moves it.
+    pub clock: Arc<FakeClock>,
+    pub route: Arc<Reroute>,
+    pub dir: tempfile::TempDir,
+    http: reqwest::Client,
+}
+
+fn config(dir: &Path) -> GatewayConfig {
+    let yaml = format!(
+        "organization: {ORG}\ntraffic: {{listen: '127.0.0.1:0'}}\n\
+         management: {{listen: '127.0.0.1:0', admin_token: {TOKEN}}}\n\
+         environments: [test]\n\
+         env_groups: [{{name: default, hostnames: [127.0.0.1, localhost], environments: [test]}}]\n"
+    );
+    let mut config = GatewayConfig::parse(&yaml).expect("the harness configuration");
+    config.store = StoreConfig::file(dir.join("data"));
+    config
+}
+
+/// A local address nothing listens on.
+async fn dead_address() -> SocketAddr {
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await;
+    listener
+        .expect("a local port")
+        .local_addr()
+        .expect("its address")
+}
+
+impl Running {
+    pub async fn start() -> Running {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let backend = MockBackend::start().await;
+        let clock = Arc::new(FakeClock::at(SystemTime::now()));
+        let route = Arc::new(Reroute::new(backend.addr(), dead_address().await));
+        let wiring = Wiring {
+            clock: clock.clone(),
+            http: route.clone(),
+        };
+        let started = Instance::start_with(&config(dir.path()), wiring).await;
+        let instance = started.expect("the gateway starts");
+        let mgmt = MgmtClient::new(&target(&instance));
+        Running {
+            instance,
+            mgmt,
+            backend,
+            clock,
+            route,
+            dir,
+            http: reqwest::Client::new(),
+        }
+    }
+
+    pub fn target(&self) -> Target {
+        target(&self.instance)
+    }
+
+    /// A management call, relative to `/v1/organizations/acme`. After a
+    /// change, waits until the gateway serves it.
+    pub async fn admin(&self, method: Method, path: &str, body: Option<&Value>) -> (u16, Value) {
+        let changes = method != Method::GET;
+        let reply = self.mgmt.call(method, path, body).await;
+        if changes {
+            self.instance.progress.settle().await;
+        }
+        reply.expect("the management API answers")
+    }
+
+    /// Create `env` and attach it to the default environment group, when
+    /// it is not there yet.
+    pub async fn ensure_environment(&self, env: &str) {
+        let (status, _) = self
+            .admin(Method::GET, &format!("/environments/{env}"), None)
+            .await;
+        if status == 200 {
+            return;
+        }
+        let body = json!({"name": env});
+        self.admin(Method::POST, "/environments", Some(&body)).await;
+        let attach = json!({"environment": env});
+        let path = "/envgroups/default/attachments";
+        self.admin(Method::POST, path, Some(&attach)).await;
+    }
+
+    /// A call to the traffic port.
+    pub async fn send(
+        &self,
+        verb: &str,
+        path: &str,
+        headers: &[(String, String)],
+        body: Option<&str>,
+    ) -> Reply {
+        let method = Method::from_bytes(verb.as_bytes()).expect("an HTTP verb");
+        let url = format!("http://{}{path}", self.instance.traffic);
+        let mut request = self.http.request(method, url);
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        if let Some(body) = body {
+            request = request.body(body.to_string());
+        }
+        Reply::read(request.send().await.expect("the gateway answers")).await
+    }
+}
+
+fn target(instance: &Instance) -> Target {
+    Target {
+        url: format!("http://{}", instance.management),
+        org: ORG.into(),
+        token: TOKEN.into(),
+    }
+}

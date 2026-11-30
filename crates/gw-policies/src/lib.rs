@@ -4,6 +4,7 @@
 pub mod extension;
 pub mod mediation;
 pub mod security;
+pub mod supported;
 pub mod traffic;
 
 /// Register every policy of every category.

@@ -26,6 +26,9 @@ pub fn run(args: &Args) -> ExitCode {
     for diagnostic in &found {
         println!("error: {diagnostic}");
     }
+    for warning in gateway::migrate::warnings(&bundle) {
+        println!("warning: {warning}");
+    }
     if found.is_empty() {
         println!("{}: valid", summary(&bundle));
         ExitCode::SUCCESS

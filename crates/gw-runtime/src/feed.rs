@@ -5,6 +5,7 @@ use crate::deployment::{DeploymentBuilder, DeploymentHandle};
 use crate::spec::DeploymentSpec;
 use async_trait::async_trait;
 use gw_core::ports::{Change, ChangeFeed, ChangeStream, EntityKind, StoreResult};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -53,6 +54,7 @@ pub struct FeedSubscriber {
     handle: Arc<DeploymentHandle>,
     spec: DeploymentSpec,
     last_error: Arc<Mutex<Option<String>>>,
+    applied: Arc<AtomicU64>,
 }
 
 impl FeedSubscriber {
@@ -73,6 +75,7 @@ impl FeedSubscriber {
             handle: Arc::new(DeploymentHandle::new(deployment)),
             spec,
             last_error: Arc::default(),
+            applied: Arc::default(),
         })
     }
 
@@ -84,6 +87,13 @@ impl FeedSubscriber {
     /// the failure stays in service.
     pub fn last_error(&self) -> Arc<Mutex<Option<String>>> {
         self.last_error.clone()
+    }
+
+    /// How many changes `follow` has finished handling, whether or not
+    /// they affected the snapshot. Tests wait on it to know a change made
+    /// through the management API is in service.
+    pub fn applied(&self) -> Arc<AtomicU64> {
+        self.applied.clone()
     }
 
     /// Apply one change: reload, rebuild, swap. `Resync` reloads everything.
@@ -116,6 +126,7 @@ impl FeedSubscriber {
         while let Some(change) = changes.next().await {
             let outcome = self.on_change(&change).await;
             *self.last_error.lock().unwrap() = outcome.err().map(|e| e.to_string());
+            self.applied.fetch_add(1, Ordering::SeqCst);
         }
     }
 }

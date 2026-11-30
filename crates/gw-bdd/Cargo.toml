@@ -1,0 +1,24 @@
+[package]
+name = "gw-bdd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Dev-only: the shared Cucumber harness and step library (see docs/design/BDD.md)."
+
+[lints]
+workspace = true
+
+[dependencies]
+gateway = { path = "../gateway" }
+gw-bundle.workspace = true
+gw-core.workspace = true
+gw-store.workspace = true
+gw-testkit.workspace = true
+gw-runtime = { path = "../gw-runtime" }
+async-trait = "0.1"
+base64 = "0.22"
+cucumber = "0.23"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time"] }

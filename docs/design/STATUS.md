@@ -17,7 +17,8 @@ every session.
 | `gw-runtime` | Listener, router, flow engine, fault rules, targets, shared flows, flow hooks, observers, `FeedSubscriber`. |
 | `gw-control` | Control-plane records, `StoreLoader` (the store-backed `SnapshotLoader`) and `BuildCheck`. |
 | `gw-mgmt` | The management REST API (axum). |
-| `gateway` | `rust-gateway validate / convert / run / deploy / apply`; the end-to-end tests. |
+| `gateway` | `rust-gateway validate / convert / run / deploy / apply / migrate-check`; the end-to-end tests; the behaviour scenarios (`tests/features`). |
+| `gw-bdd` | Dev-only: the Cucumber harness (`GatewayWorld`) and the shared step library. See `BDD.md`. |
 
 ## Contract additions (integration session)
 
@@ -106,3 +107,29 @@ Found in this session:
 - KVM entries written through the management API bypass the KeyValueMapOperations read
   cache, so a policy may serve a cached value until its `ExpiryTimeInSecs` passes.
 - Management API lists are not paged, and `expand` / `count` / `startKey` are ignored.
+
+## BDD foundation session
+
+- Rules for all further work: `BDD.md` (scenario first) and `MIGRATION.md` (Apigee
+  bundles unchanged). `compat/` holds Apigee-style bundles deployed unchanged by
+  `crates/gateway/tests/features/compat.feature`.
+- Contract additions: `gateway::Wiring` and `Instance::start_with` (clock and outbound
+  HTTP client chosen by the caller); `Instance::progress` (`FeedProgress::settle`);
+  `gw_runtime::FeedSubscriber::applied()`; `gw_testkit::MockBackend::set_delay`;
+  `gw_policies::supported` (what each policy reads); `gateway::migrate`.
+- `validate` and `deploy` now print a warning for each element the gateway does not
+  act on.
+- `@known-gap` scenarios (remove the tags when the gap is closed):
+  `@gap-quota-distributed-synchronous` (Quota `Distributed`, `Synchronous`),
+  `@gap-target-sslinfo` (target `SSLInfo`, and the `keepalive.timeout.millis`
+  property), `@gap-extractvariables-xmlpayload` (ExtractVariables `XMLPayload`).
+- Found by `migrate-check` while building the tables (not acted on, so reported):
+  ExtractVariables `IgnoreUnresolvedVariables`; `CacheLookupTimeoutInSeconds`
+  (checked, never applied); a disabled Syslog `SSLInfo` block; GenerateJWT / VerifyJWT
+  options such as `CriticalHeaders`, `KnownHeaders`, `IgnoreIssuedAt`, `MaxLifespan`;
+  OAuthV2 `ExternalAuthorization`, `StoreToken`, `ReuseRefreshToken`,
+  `RFCCompliantRequestResponse`; AccessControl `IgnoreTrueClientIPHeader`;
+  AssignMessage `Set/Version`, `AssignVariable/PropertySetRef`; MessageLogging
+  `BufferMessage` and file rotation; ServiceCallout properties other than
+  `success.codes` are accepted without a report.
+- The table matches by element name, not full path (see `MIGRATION.md`).

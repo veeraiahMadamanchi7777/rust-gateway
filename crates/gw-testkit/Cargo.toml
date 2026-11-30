@@ -11,7 +11,7 @@ workspace = true
 gw-core.workspace = true
 gw-store.workspace = true
 async-trait = "0.1"
-tokio = { version = "1", features = ["net", "rt", "sync", "macros"] }
+tokio = { version = "1", features = ["net", "rt", "sync", "macros", "time"] }
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"

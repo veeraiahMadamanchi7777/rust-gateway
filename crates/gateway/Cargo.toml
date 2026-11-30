@@ -36,6 +36,12 @@ serde_yaml_ng = "0.10"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs"] }
 
+[[test]]
+name = "bdd"
+harness = false
+
 [dev-dependencies]
+gw-bdd = { path = "../gw-bdd" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 gw-testkit.workspace = true
 tempfile = "3"

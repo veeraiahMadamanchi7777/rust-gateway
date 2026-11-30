@@ -8,6 +8,10 @@ management REST API paths, so existing build tooling can import and deploy
 to it. Configuration lives in files on one instance, or in Redis when
 several instances share it.
 
+Two rules hold for all work on it: behaviour-driven development
+([docs/design/BDD.md](docs/design/BDD.md)) and Apigee bundles working
+unchanged ([docs/design/MIGRATION.md](docs/design/MIGRATION.md)).
+
 Design: [docs/design/DESIGN.md](docs/design/DESIGN.md). What is done, what
 was verified against Apigee, and the known gaps:
 [docs/design/STATUS.md](docs/design/STATUS.md).
@@ -40,6 +44,7 @@ restart, and API keys, apps and products are read live by the policies.
 ## Deploy a bundle
 
 ```sh
+rust-gateway migrate-check path/to/apigee-bundle    # what in an Apigee bundle is supported
 rust-gateway validate examples/weatherapi           # checks the bundle and its policy kinds
 rust-gateway deploy examples/weatherapi --env test \
   --url http://127.0.0.1:9080 --org acme            # import a new revision and deploy it
@@ -112,4 +117,5 @@ crates/gw-bundle    bundles                     crates/gw-control   records, sna
 crates/gw-kit       shared building blocks      crates/gw-mgmt      management API
 crates/gw-store     memory, file, Redis         crates/gateway      the binary, e2e tests
 crates/gw-testkit   test helpers                examples/           bundles and config
+crates/gw-bdd       Cucumber harness and steps  compat/             Apigee-style bundles
 ```

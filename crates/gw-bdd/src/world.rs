@@ -1,0 +1,98 @@
+//! What one scenario holds: the running gateway (started on first use),
+//! the request being prepared, the last responses, the inline bundle and
+//! the `${name}` values steps have set.
+
+use crate::expand::expand;
+use crate::harness::Running;
+use crate::inline::InlineBundle;
+use crate::reply::Reply;
+use cucumber::gherkin::Step;
+use gateway::migrate::Report;
+use gw_core::Message;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+#[derive(cucumber::World, Default)]
+pub struct GatewayWorld {
+    running: Option<Running>,
+    /// Values for `${name}` placeholders.
+    pub vars: BTreeMap<String, String>,
+    /// Headers and body for the requests that follow.
+    pub headers: Vec<(String, String)>,
+    pub body: Option<String>,
+    /// The last response from the traffic port.
+    pub response: Option<Reply>,
+    /// The status of every response of the scenario, in order.
+    pub statuses: Vec<u16>,
+    /// The last reply from the management API.
+    pub management: Option<(u16, Value)>,
+    pub inline: InlineBundle,
+    /// The last deployment: the revision, or why it was refused.
+    pub deployment: Option<Result<String, String>>,
+    /// The last `migrate-check` report.
+    pub report: Option<Report>,
+    /// What the backend answers once its queue is empty.
+    pub backend_reply: Option<Message>,
+}
+
+impl std::fmt::Debug for GatewayWorld {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GatewayWorld")
+            .field("vars", &self.vars)
+            .field("response", &self.response)
+            .field("statuses", &self.statuses)
+            .field("management", &self.management)
+            .field("deployment", &self.deployment)
+            .finish_non_exhaustive()
+    }
+}
+
+impl GatewayWorld {
+    /// The scenario's gateway and mock backend, started on first use.
+    pub async fn gw(&mut self) -> &Running {
+        if self.running.is_none() {
+            let running = Running::start().await;
+            self.vars.insert("backend".into(), running.backend.url());
+            let port = running.backend.addr().port().to_string();
+            self.vars.insert("backend.port".into(), port);
+            self.running = Some(running);
+        }
+        self.running.as_ref().expect("just started")
+    }
+
+    /// `text` with the scenario's `${name}` values filled in.
+    pub fn expand(&self, text: &str) -> String {
+        expand(text, &self.vars)
+    }
+
+    /// The step's docstring, expanded.
+    pub fn docstring(&self, step: &Step) -> String {
+        let text = step.docstring.as_ref().expect("the step needs a docstring");
+        self.expand(text.trim_matches('\n'))
+    }
+
+    /// The step's two-column table as pairs, expanded. A first row of
+    /// `name | value` is taken as a heading.
+    pub fn pairs(&self, step: &Step) -> Vec<(String, String)> {
+        let table = step.table.as_ref().expect("the step needs a table");
+        let rows = table.rows.iter().filter(|row| row[0] != "name");
+        rows.map(|row| (self.expand(&row[0]), self.expand(&row[1])))
+            .collect()
+    }
+
+    pub fn last_response(&self) -> &Reply {
+        self.response.as_ref().expect("no request was sent yet")
+    }
+
+    /// Send a request with the prepared headers and body and keep the reply.
+    pub async fn send(&mut self, verb: &str, path: &str) {
+        let (path, headers, body) = (self.expand(path), self.headers.clone(), self.body.clone());
+        let reply = self
+            .gw()
+            .await
+            .send(verb, &path, &headers, body.as_deref())
+            .await;
+        self.statuses.push(reply.status);
+        self.response = Some(reply);
+    }
+}

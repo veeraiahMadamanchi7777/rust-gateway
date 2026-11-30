@@ -54,6 +54,11 @@ pub async fn deploy(args: &Args) -> Result<String, String> {
 }
 
 pub async fn run(args: &Args) -> Result<(), String> {
+    if let Ok(bundle) = gw_bundle::load_bundle(&args.path) {
+        for warning in crate::migrate::warnings(&bundle) {
+            println!("warning: {warning}");
+        }
+    }
     let rev = deploy(args).await?;
     println!("deployed revision {rev} to {}", args.env);
     Ok(())

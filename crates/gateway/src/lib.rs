@@ -7,6 +7,10 @@ pub mod client;
 pub mod config;
 pub mod deploy;
 pub mod instance;
+pub mod migrate;
+pub mod progress;
+pub mod wiring;
 
 pub use config::GatewayConfig;
 pub use instance::Instance;
+pub use wiring::Wiring;

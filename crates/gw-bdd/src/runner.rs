@@ -1,0 +1,54 @@
+//! Runs a directory of feature files. Scenarios tagged `@known-gap`
+//! (a gap listed in `docs/design/STATUS.md`) are run and reported but do
+//! not fail the build; every other scenario must pass, and a step with
+//! no definition counts as a failure.
+
+use crate::GatewayWorld;
+use cucumber::gherkin::{Feature, Rule, Scenario};
+use cucumber::{writer::Stats, World};
+use std::path::Path;
+
+pub const KNOWN_GAP: &str = "known-gap";
+
+fn is_known_gap(feature: &Feature, rule: Option<&Rule>, scenario: &Scenario) -> bool {
+    let tagged = |tags: &[String]| tags.iter().any(|tag| tag.starts_with(KNOWN_GAP));
+    tagged(&scenario.tags) || tagged(&feature.tags) || rule.is_some_and(|r| tagged(&r.tags))
+}
+
+/// The scenarios that must pass; true when all did.
+async fn required(features: &Path) -> bool {
+    let cucumber = GatewayWorld::cucumber()
+        .with_default_cli()
+        .max_concurrent_scenarios(8)
+        .fail_on_skipped();
+    let done = cucumber
+        .filter_run(features, |f, r, s| !is_known_gap(f, r, s))
+        .await;
+    !done.execution_has_failed()
+}
+
+/// The `@known-gap` scenarios, which may fail.
+async fn known_gaps(features: &Path) {
+    let cucumber = GatewayWorld::cucumber()
+        .with_default_cli()
+        .max_concurrent_scenarios(8)
+        .fail_on_skipped();
+    println!("\n@known-gap scenarios (reported, not required to pass):");
+    let done = cucumber.filter_run(features, is_known_gap).await;
+    let (passed, failed) = (done.passed_steps(), done.failed_steps());
+    println!("@known-gap: {failed} scenario(s) still failing");
+    if failed == 0 && passed > 0 {
+        println!("@known-gap: every tagged scenario passes; remove the tags");
+    }
+}
+
+/// Run every feature under `features`; exits non-zero when a scenario
+/// that is not a known gap fails.
+pub async fn run(features: impl AsRef<Path>) {
+    let features = features.as_ref();
+    let passed = required(features).await;
+    known_gaps(features).await;
+    if !passed {
+        std::process::exit(1);
+    }
+}
