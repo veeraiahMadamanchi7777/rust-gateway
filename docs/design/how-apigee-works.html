@@ -1,0 +1,320 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}</style></head><body><title>How Apigee Works</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one 16:9 stage (1280x720 units, scaled to fit) with playback controls under it. */
+:root {
+  --bg: #EEF1F5; --stage: #F7F8FA; --ink: #1B2430; --muted: #4A5361; --line: #5B6676;
+  --card: #FFFFFF; --card-border: #C5CBD4; --accent: #1F5FBF; --accent-soft: #E3EDFB;
+  --hot: #B4500B; --hot-soft: #FCEBDD; --ok: #1B6E4B;
+  --display: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --body: Inter, system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F141B; --stage: #151B24; --ink: #E8ECF2; --muted: #A9B3C1; --line: #8A96A8;
+  --card: #1D2531; --card-border: #3A4658; --accent: #7FB0F5; --accent-soft: #1C2F4D;
+  --hot: #F2A268; --hot-soft: #3D2817; --ok: #6FCF9F; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0F141B; --stage: #151B24; --ink: #E8ECF2; --muted: #A9B3C1; --line: #8A96A8;
+  --card: #1D2531; --card-border: #3A4658; --accent: #7FB0F5; --accent-soft: #1C2F4D;
+  --hot: #F2A268; --hot-soft: #3D2817; --ok: #6FCF9F; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); padding-block: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--stage);
+  border: 1px solid var(--card-border); border-radius: 12px; }
+.stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+.scene { position: absolute; inset: 0; opacity: 0; }
+.scene h2 { position: absolute; left: 64px; top: 44px; margin: 0; font: 600 40px/48px var(--display); }
+.scene .num { position: absolute; left: 64px; top: 22px; font: 500 14px/20px var(--mono); color: var(--accent); letter-spacing: .08em; }
+.el { position: absolute; box-sizing: border-box; }
+.box { display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px 12px;
+  background: var(--card); border: 2px solid var(--card-border); border-radius: 10px; font-size: 16px; line-height: 21px; color: var(--muted); }
+.box b { display: block; color: var(--ink); font-size: 18px; line-height: 24px; }
+.box.mono b { font-family: var(--mono); font-size: 16px; }
+.box.accent { background: var(--accent-soft); border-color: var(--accent); }
+.box.on { background: var(--accent); border-color: var(--accent); color: var(--stage); }
+.box.on b { color: var(--stage); }
+.box.hot { background: var(--hot-soft); border-color: var(--hot); }
+.lbl { font-size: 16px; line-height: 22px; color: var(--muted); }
+.lbl.strong { font: 600 18px/24px var(--display); color: var(--ink); }
+.code { font: 500 17px/28px var(--mono); white-space: pre; background: var(--card); border: 2px solid var(--card-border);
+  border-radius: 10px; padding: 16px 20px; color: var(--ink); }
+.dot { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--hot);
+  box-shadow: 0 0 0 5px var(--hot-soft); }
+.cap { left: 140px; width: 1000px; top: 596px; text-align: center; font-size: 25px; line-height: 34px; color: var(--ink); text-wrap: balance; }
+svg.wires { position: absolute; inset: 0; width: 1280px; height: 720px; overflow: visible; }
+svg.wires line { stroke: var(--line); stroke-width: 2.5; fill: none; }
+svg.wires marker path { fill: var(--line); }
+.foot { position: absolute; left: 64px; right: 64px; bottom: 16px; display: flex; justify-content: space-between;
+  font-size: 13px; color: var(--muted); }
+.bar { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--accent); width: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.controls button { font: 600 14px/20px var(--body); padding: 10px 16px; min-height: 44px; border-radius: 8px;
+  border: 1px solid var(--card-border); background: var(--card); color: var(--ink); cursor: pointer; }
+.controls button:focus-visible, .controls input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.controls input[type=range] { flex: 1 1 220px; min-width: 0; accent-color: var(--accent); }
+.controls .time { font: 500 13px/20px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.chapters { display: flex; flex-wrap: wrap; gap: 8px; }
+.chapters button { font: 400 13px/18px var(--body); padding: 8px 12px; min-height: 40px; border-radius: 999px;
+  border: 1px solid var(--card-border); background: transparent; color: var(--muted); cursor: pointer; }
+.chapters button[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+body.render { padding: 0; } body.render .wrap { max-width: none; gap: 0; }
+body.render .frame { border: 0; border-radius: 0; width: 1280px; height: 720px; }
+body.render .controls, body.render .chapters { display: none; }
+</style>
+<div class="wrap">
+  <div class="frame" id="frame"><div class="stage" id="stage"></div></div>
+  <div class="controls">
+    <button id="play" type="button">Pause</button>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the walkthrough">
+    <span class="time" id="time">0:00 / 0:00</span>
+  </div>
+  <div class="chapters" id="chapters"></div>
+</div>
+<script>
+// Scene builders. All coordinates are on the 1280x720 stage; times are seconds within the scene.
+const B = (x, y, w, h, title, sub, at, o = {}) => ({ k: 'box', x, y, w, h, title, sub, at, ...o });
+const A = (x1, y1, x2, y2, at) => ({ k: 'arrow', x1, y1, x2, y2, at });
+const L = (x, y, text, at, o = {}) => ({ k: 'lbl', x, y, text, at, ...o });
+const C = (text, at, out) => ({ k: 'cap', text, at, out });
+const CODE = (x, y, w, text, at) => ({ k: 'code', x, y, w, text, at });
+const DOT = (pts) => ({ k: 'dot', pts });
+
+const flowX = [190, 332, 474, 616, 758, 900];
+const flowNames = ['PreFlow', 'Conditional flow', 'PostFlow', 'PreFlow', 'Conditional flow', 'PostFlow'];
+const flowBoxes = [
+  ...flowX.map((x, i) => B(x, 230, 130, 64, flowNames[i], '', 0.3, { hl: [[1.5 + i, 2.5 + i]] })),
+  ...flowX.map((x, i) => B(x, 400, 130, 64, flowNames[5 - i], '', 0.3, { hl: [[15 - i, 16 - i]] })),
+];
+
+const SCENES = [
+  { title: 'What Apigee is', dur: 13, els: [
+    B(80, 300, 220, 110, 'Client apps', 'Mobile, web, partners', 0),
+    B(530, 270, 220, 170, 'Apigee', 'API proxies run here', 0, { cls: 'accent' }),
+    B(980, 300, 220, 110, 'Backend services', 'Your real APIs', 0),
+    A(300, 355, 528, 355, 1), A(750, 355, 978, 355, 2),
+    B(530, 150, 220, 70, 'API provider', 'configures and publishes', 5.5), A(640, 220, 640, 268, 6),
+    C('Apps never call your backends directly. They call an API proxy, and the proxy calls the backend.', 0.5, 5.2),
+    C('The API provider decides what each proxy checks, limits, transforms and logs.', 5.5, 13),
+  ]},
+  { title: 'How it is organized', dur: 16, els: [
+    B(64, 160, 1152, 400, '', '', 0, { dim: 0 }), L(88, 172, 'Organization', 0, { cls: 'strong' }),
+    B(100, 230, 330, 130, 'Environment group', 'hostnames: api.example.com', 1.5, { cls: 'accent', hl: [[6, 10]] }),
+    A(430, 265, 518, 265, 3), A(430, 325, 518, 325, 3),
+    B(520, 230, 300, 60, 'Environment: test', '', 3), B(520, 300, 300, 60, 'Environment: prod', '', 3, { hl: [[10, 16]] }),
+    A(820, 330, 908, 330, 4.5),
+    B(910, 230, 270, 130, 'API proxy', 'a revision deployed to an environment', 4.5, { hl: [[10, 16]] }),
+    B(100, 420, 250, 90, 'API products', '', 11.5), B(370, 420, 250, 90, 'Developers and apps', '', 12),
+    B(640, 420, 250, 90, 'Shared flows', '', 12.5), B(910, 420, 270, 90, 'KVMs, target servers', 'per environment', 13),
+    C('An organization holds everything. Environments are where proxies run.', 0.5, 5.8),
+    C('Hostnames belong to environment groups, which route each request to an environment.', 6, 10.8),
+    C('A proxy is deployed as a numbered revision. Products, apps and shared flows sit beside it.', 11, 16),
+  ]},
+  { title: 'Two planes', dur: 17, els: [
+    B(64, 150, 1152, 110, '', '', 0), L(88, 160, 'Management plane (run by Google)', 0, { cls: 'strong' }),
+    B(380, 185, 200, 60, 'UI', '', 0.6), B(600, 185, 240, 60, 'Management API', '', 0.9), B(860, 185, 220, 60, 'Analytics', '', 1.2),
+    B(64, 330, 1152, 240, '', '', 2), L(88, 340, 'Runtime plane (all API traffic)', 2, { cls: 'strong' }),
+    B(100, 390, 190, 76, 'Ingress', 'routes by hostname', 3, { hl: [[10, 11.5]] }),
+    B(320, 390, 220, 76, 'Message processor', 'runs the policies', 3.4, { cls: 'accent', hl: [[11.5, 17]] }),
+    B(570, 390, 190, 76, 'Synchronizer', 'fetches config', 3.8, { hl: [[5.5, 9.5]] }),
+    B(790, 390, 190, 76, 'Cassandra', 'keys, tokens, KVMs', 4.2), B(1010, 390, 170, 76, 'Redis', 'rate-limit counts', 4.6),
+    B(320, 482, 220, 68, 'MART', 'admin for runtime data', 5), B(570, 482, 190, 68, 'UDCA', 'sends analytics up', 5.2, { hl: [[13.5, 17]] }),
+    A(665, 262, 665, 388, 5.5), L(680, 290, 'configuration down', 5.5),
+    C('The management plane is where you configure. The runtime plane is where requests are served.', 0.5, 5.3),
+    C('The synchronizer pulls proxy configuration down to the message processors.', 5.5, 9.8),
+    C('Ingress routes each call to a message processor, which runs the proxy. Analytics data flows back up.', 10, 17),
+  ]},
+  { title: 'An API proxy bundle', dur: 15, els: [
+    CODE(64, 170, 430, 'apiproxy/\n  weatherapi.xml\n  proxies/default.xml\n  targets/default.xml\n  policies/Verify-API-Key-1.xml\n  policies/Spike-Arrest-1.xml\n  resources/jsc/set-headers.js', 0.3),
+    B(580, 170, 300, 90, 'ProxyEndpoint', 'client side: base path, flows, routes', 4, { cls: 'accent' }),
+    B(916, 170, 300, 90, 'TargetEndpoint', 'backend side: flows, URL, balancing', 5),
+    B(580, 290, 300, 90, 'Policies', 'one XML file each', 6.5), B(916, 290, 300, 90, 'Resources', 'scripts the policies load', 7.5),
+    A(880, 215, 914, 215, 5),
+    L(580, 420, 'A flow attaches a policy by name:', 9, { cls: 'strong' }),
+    CODE(580, 452, 596, '<Step>\n  <Name>Verify-API-Key-1</Name>\n</Step>', 9.3),
+    C('A proxy is a folder of XML files, zipped and deployed as one unit.', 0.5, 4),
+    C('The proxy endpoint faces the client. The target endpoint faces the backend.', 4.2, 9),
+    C('Policies are separate files. Flows attach them as steps, in order.', 9.2, 15),
+  ]},
+  { title: 'A request through the flows', dur: 20, els: [
+    L(190, 190, 'Proxy endpoint', 0, { cls: 'strong' }), L(616, 190, 'Target endpoint', 0, { cls: 'strong' }),
+    B(30, 230, 130, 234, 'Client', '', 0), B(1066, 230, 150, 234, 'Backend', '', 0, { hl: [[7.5, 9.5]] }),
+    ...flowBoxes,
+    DOT([[1, 160, 312], [2, 255, 312], [3, 397, 312], [4, 539, 312], [5, 681, 312], [6, 823, 312], [7, 965, 312], [8, 1085, 312],
+      [9.5, 1085, 384], [10.5, 965, 384], [11.5, 823, 384], [12.5, 681, 384], [13.5, 539, 384], [14.5, 397, 384], [15.5, 255, 384], [16.5, 95, 384], [20, 95, 384]]),
+    C('Request: proxy PreFlow, one conditional flow, PostFlow. Then the same three on the target side.', 0.5, 8.5),
+    C('Response: back through the target flows, then the proxy flows.', 8.8, 16),
+    C('PreFlow and PostFlow always run. Only the first conditional flow whose condition is true runs.', 16.3, 20),
+  ]},
+  { title: 'Policies do the work', dur: 15, els: [
+    B(64, 180, 270, 150, 'Traffic management', 'SpikeArrest, Quota, ResponseCache', 0.5),
+    B(358, 180, 270, 150, 'Security', 'VerifyAPIKey, OAuthV2, VerifyJWT, CORS', 1.5),
+    B(652, 180, 270, 150, 'Mediation', 'AssignMessage, ExtractVariables, RaiseFault', 2.5),
+    B(946, 180, 270, 150, 'Extension', 'JavaScript, ServiceCallout, MessageLogging', 3.5),
+    L(64, 380, 'A step can carry a condition:', 7, { cls: 'strong' }),
+    CODE(64, 412, 700, '<Step>\n  <Condition>request.verb = "POST"</Condition>\n  <Name>JSON-Threat-Protection-1</Name>\n</Step>', 7.3),
+    B(820, 412, 396, 132, 'Flow variables', 'request.header.x, proxy.pathsuffix, response.status.code …', 10.5, { cls: 'accent' }),
+    C('Policies come in four categories. Each does one job and is configured in XML, with no code.', 0.5, 6.8),
+    C('Conditions and policies read and write flow variables, which carry the state of one request.', 7, 15),
+  ]},
+  { title: 'When something fails', dur: 14, els: [
+    B(64, 200, 240, 60, 'Step 1', 'passes', 0), B(64, 272, 240, 60, 'Step 2', 'raises a fault', 0.8, { cls: 'hot' }),
+    B(64, 344, 240, 60, 'Step 3', 'skipped', 1.4, { dim: 1 }), B(64, 416, 240, 60, 'Step 4', 'skipped', 1.4, { dim: 1 }),
+    A(304, 302, 428, 302, 2.5),
+    B(430, 200, 300, 60, 'FaultRule A', '', 3), B(430, 272, 300, 60, 'FaultRule B', '', 3, { hl: [[6.5, 14]] }), B(430, 344, 300, 60, 'FaultRule C', '', 3),
+    L(430, 420, 'Proxy endpoint: checked bottom to top', 4), L(430, 448, 'Target endpoint: checked top to bottom', 4.6),
+    A(730, 302, 854, 302, 7.5), B(856, 200, 360, 76, 'DefaultFaultRule', 'if none matched, or AlwaysEnforce', 8.5),
+    B(856, 300, 360, 104, 'Error response', '{"fault":{"faultstring":…}}', 10, { cls: 'accent' }),
+    C('A failed policy stops the flow and puts the proxy in an error state.', 0.5, 3.8),
+    C('The first FaultRule whose condition is true runs. The search direction depends on the endpoint.', 4, 9.5),
+    C('The client receives the error response those rules shaped.', 9.8, 14),
+  ]},
+  { title: 'Who may call: products, apps, keys', dur: 16, els: [
+    B(64, 250, 200, 100, 'Developer', 'registers', 0.5), A(264, 300, 300, 300, 1.5),
+    B(302, 250, 200, 100, 'App', 'gets credentials', 1.7), A(502, 300, 538, 300, 2.7),
+    B(540, 250, 200, 100, 'API key', 'sent with each call', 2.9, { cls: 'hot' }), A(740, 300, 776, 300, 3.9),
+    B(778, 250, 200, 100, 'API product', 'a bundle of operations', 4.1, { cls: 'accent', hl: [[6, 11]] }), A(978, 300, 1014, 300, 5.1),
+    B(1016, 250, 200, 100, 'Operation', 'proxy + path + method + quota', 5.3, { hl: [[6, 11]] }),
+    B(302, 420, 676, 80, 'VerifyAPIKey policy', 'key → app → product → is this proxy, path and method allowed?', 11, { hl: [[11.5, 16]] }),
+    C('Keys are issued for API products, not for individual APIs.', 0.5, 5.8),
+    C('A product lists operations: which proxy, which paths, which methods, and how much quota.', 6, 10.8),
+    C('At run time, VerifyAPIKey walks that chain and rejects calls the product does not cover.', 11, 16),
+  ]},
+  { title: 'Reaching the backend', dur: 14, els: [
+    B(64, 280, 240, 110, 'Target endpoint', '', 0), A(304, 335, 388, 335, 0.8),
+    B(390, 260, 280, 150, 'LoadBalancer', 'RoundRobin, Weighted or LeastConnections', 1, { cls: 'accent' }),
+    A(670, 300, 898, 220, 2.5), A(670, 335, 898, 335, 2.5), A(670, 370, 898, 450, 2.5),
+    B(900, 180, 316, 80, 'Target server 1', '', 2.7, { hl: [[3.5, 6]] }),
+    B(900, 295, 316, 80, 'Target server 2', 'removed after MaxFailures', 2.9, { hl: [[6, 9]], dim: 0 }),
+    B(900, 410, 316, 80, 'Fallback server', 'used when all others are out', 3.1),
+    B(390, 460, 280, 80, 'HealthMonitor', 'TCP or HTTP checks', 9.5, { hl: [[10, 14]] }),
+    C('Target servers are named per environment, so the same proxy points at different backends in test and prod.', 0.5, 5.8),
+    C('A server that keeps failing is taken out of rotation, and the call is retried on another.', 6, 9.3),
+    C('A health monitor puts it back when it responds again.', 9.5, 14),
+  ]},
+  { title: 'Shared flows and flow hooks', dur: 13, els: [
+    B(64, 300, 190, 90, 'Pre-proxy hook', '', 1, { cls: 'accent', hl: [[5.5, 9]] }), A(254, 345, 288, 345, 1.5),
+    B(290, 300, 190, 90, 'Proxy request', '', 1.5), A(480, 345, 514, 345, 2),
+    B(516, 300, 190, 90, 'Pre-target hook', '', 2, { cls: 'accent' }), A(706, 345, 740, 345, 2.5),
+    B(742, 300, 150, 90, 'Backend', '', 2.5), A(892, 345, 926, 345, 3),
+    B(928, 300, 288, 90, 'Post-target, post-proxy hooks', '', 3, { cls: 'accent' }),
+    B(64, 170, 420, 80, 'Shared flow', 'a reusable sequence of policies', 0.3, { hl: [[5.5, 13]] }),
+    A(160, 250, 160, 298, 5.5),
+    B(516, 440, 700, 80, 'FlowCallout policy', 'calls a shared flow from inside any proxy', 9.5),
+    C('A shared flow is a set of policies written once and reused by many proxies.', 0.5, 5.3),
+    C('Attached to a flow hook, it runs for every proxy in the environment, for example a security check.', 5.5, 13),
+  ]},
+  { title: 'How our Rust gateway maps to it', dur: 14, els: [
+    L(64, 160, 'Apigee', 0, { cls: 'strong' }), L(700, 160, 'Rust gateway', 0, { cls: 'strong' }),
+    B(64, 200, 500, 56, 'Message processor', '', 0.5), A(564, 228, 698, 228, 0.8), B(700, 200, 516, 56, 'gw-runtime + gw-policies', '', 0.9, { cls: 'mono' }),
+    B(64, 268, 500, 56, 'Management plane', '', 1.7), A(564, 296, 698, 296, 2), B(700, 268, 516, 56, 'gw-mgmt', '', 2.1, { cls: 'mono' }),
+    B(64, 336, 500, 56, 'Synchronizer', '', 2.9), A(564, 364, 698, 364, 3.2), B(700, 336, 516, 56, 'ChangeFeed', 'built as a trait', 3.3, { cls: 'mono' }),
+    B(64, 404, 500, 56, 'Cassandra', '', 4.1), A(564, 432, 698, 432, 4.4), B(700, 404, 516, 56, 'EntityStore', 'built as a trait', 4.5, { cls: 'mono' }),
+    B(64, 472, 500, 56, 'Redis', '', 5.3), A(564, 500, 698, 500, 5.6), B(700, 472, 516, 56, 'CounterStore', 'built as a trait', 5.7, { cls: 'mono' }),
+    C('Each Apigee component has a counterpart in the Rust design, and the proxy bundle format is the same.', 0.5, 8),
+    C('Built so far: conditions, templates and the storage contracts. The runtime is still to come.', 8.3, 14),
+  ]},
+];
+
+// Build the DOM once.
+const stage = document.getElementById('stage');
+let t0 = 0;
+SCENES.forEach((s, i) => {
+  s.start = t0; t0 += s.dur;
+  const el = document.createElement('section');
+  el.className = 'scene';
+  const svg = '<svg class="wires" aria-hidden="true"><defs><marker id="h' + i + '" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z"/></marker></defs></svg>';
+  el.innerHTML = '<div class="num">' + String(i + 1).padStart(2, '0') + ' / ' + String(SCENES.length).padStart(2, '0') + '</div><h2></h2>' + svg;
+  el.querySelector('h2').textContent = s.title;
+  const wires = el.querySelector('svg');
+  s.els.forEach((d) => {
+    if (d.k === 'arrow') {
+      const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      [['x1', d.x1], ['y1', d.y1], ['x2', d.x2], ['y2', d.y2]].forEach(([a, v]) => ln.setAttribute(a, v));
+      ln.setAttribute('marker-end', 'url(#h' + i + ')');
+      wires.appendChild(ln); d.node = ln; return;
+    }
+    const n = document.createElement('div');
+    n.className = 'el ' + d.k + (d.cls ? ' ' + d.cls : '');
+    if (d.k === 'box') {
+      const b = document.createElement('b'); b.textContent = d.title;
+      const inner = document.createElement('span'); inner.appendChild(b);
+      if (d.sub) inner.appendChild(document.createTextNode(d.sub));
+      if (d.row) { inner.style.cssText = 'display:flex;gap:14px;align-items:baseline'; }
+      n.appendChild(inner);
+      n.style.cssText = `left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${d.h}px`;
+    } else if (d.k === 'dot') { /* positioned in seek */ }
+    else { n.textContent = d.text; if (d.k !== 'cap') n.style.cssText = `left:${d.x}px;top:${d.y}px` + (d.w ? `;width:${d.w}px` : ''); }
+    el.appendChild(n); d.node = n;
+  });
+  stage.appendChild(el); s.node = el;
+});
+const TOTAL = t0;
+const foot = document.createElement('div'); foot.className = 'foot';
+foot.innerHTML = '<span>How Apigee works</span><span>From Apigee\'s published documentation, not its internal source code.</span>';
+const bar = document.createElement('div'); bar.className = 'bar';
+stage.append(foot, bar);
+
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const ease = (p) => 1 - Math.pow(1 - p, 3);
+
+function seek(t) {
+  t = Math.max(0, Math.min(TOTAL, t));
+  SCENES.forEach((s) => {
+    const local = t - s.start;
+    const vis = local >= 0 && local < s.dur ? Math.min(clamp(local / 0.4 + (s.start === 0 ? 1 : 0)), clamp((s.dur - local) / 0.4)) : 0;
+    s.node.style.opacity = vis; s.node.style.visibility = vis ? 'visible' : 'hidden';
+    if (!vis) return;
+    s.els.forEach((d) => {
+      if (d.k === 'dot') {
+        const p = d.pts; let a = p[0], b = p[p.length - 1];
+        for (let j = 0; j < p.length - 1; j++) if (local >= p[j][0] && local <= p[j + 1][0]) { a = p[j]; b = p[j + 1]; }
+        const f = b[0] === a[0] ? 1 : clamp((local - a[0]) / (b[0] - a[0]));
+        d.node.style.left = a[1] + (b[1] - a[1]) * f + 'px'; d.node.style.top = a[2] + (b[2] - a[2]) * f + 'px';
+        d.node.style.opacity = local >= p[0][0] ? 1 : 0; return;
+      }
+      let p = d.at === 0 ? 1 : ease(clamp((local - d.at) / 0.5));
+      if (d.k === 'cap') p = Math.min(p, clamp((d.out - local) / 0.3));
+      d.node.style.opacity = p * (d.dim ? 0.4 : 1);
+      if (d.k !== 'arrow') d.node.style.transform = `translateY(${(1 - p) * 14}px)`;
+      if (d.hl) d.node.classList.toggle('on', d.hl.some(([x, y]) => local >= x && local < y));
+    });
+  });
+  bar.style.width = (t / TOTAL) * 100 + '%';
+  return t;
+}
+window.__seek = seek; window.__total = TOTAL;
+
+// Playback controls.
+const frame = document.getElementById('frame'), playBtn = document.getElementById('play');
+const range = document.getElementById('seek'), timeEl = document.getElementById('time'), chapters = document.getElementById('chapters');
+const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+let now = 0, playing = false, last = 0;
+function fit() { stage.style.transform = 'scale(' + frame.clientWidth / 1280 + ')'; }
+function paint() {
+  seek(now); range.value = Math.round((now / TOTAL) * 1000); timeEl.textContent = fmt(now) + ' / ' + fmt(TOTAL);
+  [...chapters.children].forEach((b, i) => b.setAttribute('aria-current', String(now >= SCENES[i].start && now < SCENES[i].start + SCENES[i].dur)));
+}
+function setPlaying(p) { playing = p; playBtn.textContent = p ? 'Pause' : (now >= TOTAL ? 'Replay' : 'Play'); if (p) { last = performance.now(); requestAnimationFrame(tick); } }
+function tick(ts) {
+  if (!playing) return;
+  now += (ts - last) / 1000; last = ts;
+  if (now >= TOTAL) { now = TOTAL; paint(); setPlaying(false); return; }
+  paint(); requestAnimationFrame(tick);
+}
+SCENES.forEach((s) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = s.title;
+  b.addEventListener('click', () => { now = s.start + 0.01; paint(); });
+  chapters.appendChild(b);
+});
+playBtn.addEventListener('click', () => { if (!playing && now >= TOTAL) now = 0; setPlaying(!playing); });
+range.addEventListener('input', () => { now = (range.value / 1000) * TOTAL; paint(); });
+window.addEventListener('resize', fit);
+if (window.__RENDER) document.body.classList.add('render');
+fit(); paint();
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!window.__RENDER) { if (calm) { now = 12; paint(); setPlaying(false); } else setPlaying(true); }
+</script>
+</body></html>
