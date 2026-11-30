@@ -54,6 +54,11 @@ impl<'a> ProductQuota<'a> {
     }
 }
 
+/// The counter scope the API product behind `step` asks for.
+pub fn product_counter_scope(ctx: &MessageContext, step: &str) -> String {
+    ProductQuota::new(ctx, step).counter_scope(step)
+}
+
 pub fn resolve(config: &QuotaConfig, ctx: &mut MessageContext) -> Result<Limits, Fault> {
     let settings = &config.settings;
     let product = config

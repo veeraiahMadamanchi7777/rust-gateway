@@ -31,6 +31,8 @@ pub struct GatewayWorld {
     pub deployment: Option<Result<String, String>>,
     /// The last `migrate-check` report.
     pub report: Option<Report>,
+    /// A second gateway on the same Redis, and the Redis itself.
+    pub cluster: Option<crate::cluster::Cluster>,
     /// What the backend answers once its queue is empty.
     pub backend_reply: Option<Message>,
 }
@@ -58,6 +60,13 @@ impl GatewayWorld {
             self.running = Some(running);
         }
         self.running.as_ref().expect("just started")
+    }
+
+    /// Use `running` as the scenario's gateway; only before first use.
+    pub fn adopt(&mut self, running: Running) {
+        assert!(self.running.is_none(), "the gateway has already started");
+        self.vars.insert("backend".into(), running.backend.url());
+        self.running = Some(running);
     }
 
     /// `text` with the scenario's `${name}` values filled in.

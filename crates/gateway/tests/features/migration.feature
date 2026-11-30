@@ -23,8 +23,7 @@ Feature: Apigee bundles work unchanged
     When I run migrate-check on "examples/weatherapi"
     Then the migration report lists "VA-VerifyKey" as "supported"
     And the migration report lists "proxies/default.xml" as "supported"
-    And the migration report lists "Q-ProductQuota" as "partially supported"
-    And the migration report mentions "Quota/Distributed"
+    And the migration report lists "Q-ProductQuota" as "supported"
 
   Scenario: A bundle the gateway runs in full gets exit code 0
     When I run migrate-check on "examples/security-sharedflow"
@@ -51,9 +50,8 @@ Feature: Apigee bundles work unchanged
     Then the migration report lists "XSL-Transform" as "unsupported"
     And the migrate-check exit code is 1
 
-  # <Distributed> and <Synchronous> are Quota elements this gateway does
-  # not act on (docs/design/STATUS.md, known gaps):
-  # https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/quota-policy#distributed
+  # <PreciseAtSecondsLevel> is a Quota element of Apigee Edge that the
+  # Apigee page no longer lists and this gateway does not act on.
   Scenario: An element the gateway does not act on is named in the report
     Given this policy XML:
       """
@@ -63,15 +61,13 @@ Feature: Apigee bundles work unchanged
         <Allow count="100"/>
         <Interval>1</Interval>
         <TimeUnit>minute</TimeUnit>
-        <Distributed>true</Distributed>
-        <Synchronous>true</Synchronous>
+        <PreciseAtSecondsLevel>true</PreciseAtSecondsLevel>
       </Quota>
       """
     And a proxy "orders" with base path "/orders" that runs "Quota-1" on the request
     When I run migrate-check on the inline bundle
     Then the migration report lists "Quota-1" as "partially supported"
-    And the migration report mentions "Quota/Distributed"
-    And the migration report mentions "Quota/Synchronous"
+    And the migration report mentions "Quota/PreciseAtSecondsLevel"
     And the migrate-check exit code is 1
 
   # TLS settings of a target (SSLInfo) are not applied yet (STATUS.md).

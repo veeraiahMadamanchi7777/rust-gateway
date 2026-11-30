@@ -58,9 +58,10 @@ impl RateWindow {
         self.add_within(counters, key, now, weight, None).await
     }
 
-    /// As [`add`](Self::add). A rolling window on a store with a window
-    /// log does not record a request that would take the total past
-    /// `limit`; `used` then still includes it, so `used > limit` holds.
+    /// As [`add`](Self::add), but a request that would take the total
+    /// past `limit` is not counted; `used` then still includes it, so
+    /// `used > limit` holds. (A rolling window on a store without a
+    /// window log counts it all the same.)
     pub async fn add_within(
         &self,
         counters: &dyn CounterStore,
@@ -75,9 +76,12 @@ impl RateWindow {
         }
         let end = self.window_end(now);
         let ttl = end.duration_since(now).unwrap_or(self.length);
-        let used = counters.increment(key, weight, ttl).await?;
+        let used = match limit {
+            Some(limit) => counters.increment_within(key, weight, ttl, limit).await?,
+            None => counters.increment(key, weight, ttl).await?,
+        };
         let end_key = end_key(key);
-        if used == weight {
+        if used == weight && limit.is_none_or(|limit| used <= limit) {
             set(counters, &end_key, millis(end), ttl).await?;
             return Ok(WindowCount {
                 used,

@@ -4,17 +4,24 @@
 
 mod allow;
 mod config;
-mod limits;
+mod counting;
+mod distribution;
+pub mod limits;
+mod registry;
+pub mod sync;
 mod time_unit;
+
+pub use registry::is_built;
 
 use super::faults::{self, FAMILY};
 use super::inputs;
+use super::node::{Node, QuotaInfo};
 use async_trait::async_trait;
 use config::{Mode, QuotaConfig, QuotaType};
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
 use gw_kit::{RateWindow, WindowCount, WindowKind};
 use limits::Limits;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The identifier of a quota without `<Identifier>`.
@@ -25,10 +32,11 @@ pub fn counter_key(scope: &str, counter: &str, class: &str, identifier: &str) ->
     format!("quota|{scope}|{counter}|{class}|{identifier}")
 }
 
-struct Quota(QuotaConfig);
+struct Quota(QuotaConfig, OnceLock<()>);
 
 pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
-    Ok(Arc::new(Quota(config::read(def)?)))
+    registry::built(&def.name);
+    Ok(Arc::new(Quota(config::read(def)?, OnceLock::new())))
 }
 
 impl Quota {
@@ -56,14 +64,19 @@ impl Quota {
     fn set_variables(&self, ctx: &mut MessageContext, limits: &Limits, count: &WindowCount) {
         let allowed = limits.allowed.count.unwrap_or(0);
         let exceeded = self.exceeded(limits, count) as i64;
+        // A rejected request is not counted: report what is.
+        let used = match (exceeded, self.0.mode) {
+            (1, Mode::CountAndEnforce) => count.used.min(allowed),
+            _ => count.used,
+        };
         let expiry = count
             .expires_at
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
         let numbers = [
             ("allowed.count", allowed as i64),
-            ("used.count", count.used as i64),
-            ("available.count", allowed.saturating_sub(count.used) as i64),
+            ("used.count", used as i64),
+            ("available.count", allowed.saturating_sub(used) as i64),
             ("exceed.count", exceeded),
             ("total.exceed.count", exceeded),
         ];
@@ -78,6 +91,14 @@ impl Quota {
         if let Some(class) = &limits.allowed.class {
             ctx.set(&format!("{prefix}.class"), class.as_str());
         }
+    }
+
+    fn register(&self, services: &gw_core::Services, proxy: &str) {
+        let info = QuotaInfo {
+            counter: self.0.counter.clone(),
+            product_step: self.0.product_step.clone(),
+        };
+        Node::of(services).register(proxy, &self.0.name, info);
     }
 
     fn exceeded(&self, limits: &Limits, count: &WindowCount) -> bool {
@@ -97,21 +118,27 @@ impl Policy for Quota {
         let limits = limits::resolve(config, ctx)?;
         let weight = inputs::message_weight(ctx, &config.weight, &config.name)?;
         let identifier = self.identifier(ctx);
-        ctx.set(
-            &format!("{FAMILY}.{}.identifier", config.name),
-            identifier.as_str(),
-        );
-        let scope = format!("{}|{}", inputs::proxy_scope(ctx), limits.counter_scope);
+        let name = format!("{FAMILY}.{}.identifier", config.name);
+        ctx.set(&name, identifier.as_str());
+        let proxy = inputs::proxy_scope(ctx);
+        self.1.get_or_init(|| self.register(&services, &proxy));
+        let scope = format!("{proxy}|{}", limits.counter_scope);
         let class = limits.allowed.class.as_deref().unwrap_or_default();
-        let key = counter_key(&scope, &config.counter, class, &identifier);
-        let (window, now) = (
-            self.window(&limits, services.clock.now()),
-            services.clock.now(),
-        );
-        let counted = match (config.mode, weight) {
-            (Mode::EnforceOnly, _) | (_, 0) => window.peek(&*services.counters, &key, now).await,
-            _ => window.add(&*services.counters, &key, now, weight).await,
+        let now = services.clock.now();
+        let request = counting::Request {
+            key: &counter_key(&scope, &config.counter, class, &identifier),
+            window: self.window(&limits, now),
+            now,
+            weight: match config.mode {
+                Mode::EnforceOnly => 0,
+                _ => weight,
+            },
+            limit: limits
+                .allowed
+                .count
+                .filter(|_| config.mode != Mode::CountOnly),
         };
+        let counted = counting::count(config.distribution, &services, &request).await;
         // Fail open when the counter store is unavailable.
         let Ok(count) = counted else {
             ctx.set(&format!("{FAMILY}.{}.failed", config.name), true);
@@ -119,7 +146,8 @@ impl Policy for Quota {
         };
         self.set_variables(ctx, &limits, &count);
         if self.exceeded(&limits, &count) && config.mode != Mode::CountOnly {
-            return Err(faults::QUOTA_VIOLATION.raise(&config.name, &[&identifier]));
+            let fault = faults::QUOTA_VIOLATION;
+            return Err(fault.fail(ctx, FAMILY, &config.name, &[&identifier]));
         }
         Ok(())
     }

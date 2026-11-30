@@ -23,7 +23,9 @@ async fn required(features: &Path) -> bool {
         .max_concurrent_scenarios(8)
         .fail_on_skipped();
     let done = cucumber
-        .filter_run(features, |f, r, s| !is_known_gap(f, r, s))
+        .filter_run(features, |f, r, s| {
+            !is_known_gap(f, r, s) && crate::cluster::can_run(s)
+        })
         .await;
     !done.execution_has_failed()
 }

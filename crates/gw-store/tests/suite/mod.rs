@@ -67,6 +67,7 @@ macro_rules! conformance {
             counter::window_expires_by_the_clock,
             counter::reset_and_independent_keys,
             counter::concurrent_increments_all_count,
+            counter::increment_within_stops_at_the_limit,
             window_log::counts_exactly_the_last_window,
             window_log::a_limit_keeps_a_request_out_of_the_log,
             window_log::take_gives_back_the_oldest_weight,

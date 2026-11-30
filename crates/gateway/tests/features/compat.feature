@@ -69,7 +69,6 @@ Feature: Apigee-style bundles deploy and run unchanged
       And the fault code is "policies.ratelimit.SpikeArrestViolation"
       And the backend received 30 requests
 
-    @known-gap @gap-quota-distributed-synchronous
     @gateway-only
     Scenario: orders-v1 is supported in full
       When I run migrate-check on "compat/orders-v1"

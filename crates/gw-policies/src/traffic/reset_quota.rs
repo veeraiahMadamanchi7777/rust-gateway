@@ -3,8 +3,11 @@
 
 use super::faults;
 use super::inputs;
-use super::quota::{counter_key, DEFAULT_IDENTIFIER};
+use super::node::Node;
+use super::quota::{counter_key, is_built, limits, DEFAULT_IDENTIFIER};
 use async_trait::async_trait;
+use gw_core::ports::StoreResult;
+use gw_core::Services;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
 use gw_kit::{ElementReader, RateWindow, RefOrValue};
 use std::sync::Arc;
@@ -46,34 +49,69 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     }))
 }
 
-#[async_trait]
-impl Policy for ResetQuota {
-    async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
-        let services = ctx.services()?;
+impl ResetQuota {
+    fn fail(&self, ctx: &mut MessageContext, fault: gw_kit::FaultSpec, about: &str) -> Fault {
+        fault.fail(ctx, FAMILY, &self.name, &[about])
+    }
+
+    /// The target policy's name and the amount to give back.
+    fn inputs(&self, ctx: &mut MessageContext) -> Result<(String, u64), Fault> {
         let reference = |r: Option<&str>| r.unwrap_or_default().to_string();
         let Some(quota) = self.quota.resolve(ctx).filter(|q| !q.is_empty()) else {
             let name = reference(self.quota.reference());
-            return Err(faults::FAILED_TO_RESOLVE_RL_POLICY.fail(
-                ctx,
-                FAMILY,
-                &self.name,
-                &[&name],
-            ));
+            return Err(self.fail(ctx, faults::FAILED_TO_RESOLVE_RL_POLICY, &name));
         };
+        if !is_built(&quota) {
+            return Err(self.fail(ctx, faults::INVALID_RL_POLICY, &quota));
+        }
         let Some(amount) = self.allow.resolve(ctx) else {
             let name = reference(self.allow.reference());
-            let fault = faults::FAILED_TO_RESOLVE_ALLOW_COUNT;
-            return Err(fault.fail(ctx, FAMILY, &self.name, &[&name]));
+            return Err(self.fail(ctx, faults::FAILED_TO_RESOLVE_ALLOW_COUNT, &name));
         };
+        Ok((quota, amount))
+    }
+
+    /// The counter key the target policy counts this client under.
+    fn key(&self, ctx: &MessageContext, node: &Node, quota: &str) -> String {
         let identifier = self.identifier.resolve(ctx).filter(|i| !i.is_empty());
         let identifier = identifier.unwrap_or_else(|| DEFAULT_IDENTIFIER.to_string());
         let class = self.class.as_deref().and_then(|c| ctx.get(c));
         let class = class.map(|v| v.to_string()).unwrap_or_default();
-        let scope = format!("{}|", inputs::proxy_scope(ctx));
-        let key = counter_key(&scope, &quota, &class, &identifier);
-        let now = services.clock.now();
-        RateWindow::restore(&*services.counters, &key, now, Some(amount))
-            .await
-            .map_err(|e| faults::INVALID_RL_POLICY.fail(ctx, FAMILY, &self.name, &[&e.to_string()]))
+        let proxy = inputs::proxy_scope(ctx);
+        let target = node.quota(&proxy, quota).unwrap_or_default();
+        let step = target.product_step.as_deref();
+        let product = step.map(|step| limits::product_counter_scope(ctx, step));
+        let scope = format!("{proxy}|{}", product.unwrap_or_default());
+        let counter = match target.counter.as_str() {
+            "" => quota,
+            shared => shared,
+        };
+        counter_key(&scope, counter, &class, &identifier)
+    }
+}
+
+/// Give `amount` back wherever the quota may have counted: this node's
+/// own counters, the central store, and what is waiting to be reported.
+async fn restore(services: &Services, node: &Node, key: &str, amount: u64) -> StoreResult<()> {
+    let now = services.clock.now();
+    RateWindow::restore(&node.local, key, now, Some(amount)).await?;
+    RateWindow::restore(&*services.counters, key, now, Some(amount)).await?;
+    if let Some(entry) = node.pending().get_mut(key) {
+        let waiting = amount.min(entry.unsynced);
+        entry.unsynced -= waiting;
+        entry.central = entry.central.saturating_sub(amount - waiting);
+    }
+    Ok(())
+}
+
+#[async_trait]
+impl Policy for ResetQuota {
+    async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
+        let services = ctx.services()?;
+        let (quota, amount) = self.inputs(ctx)?;
+        let node = Node::of(&services);
+        let key = self.key(ctx, &node, &quota);
+        let restored = restore(&services, &node, &key, amount).await;
+        restored.map_err(|e| self.fail(ctx, faults::INVALID_RL_POLICY, &e.to_string()))
     }
 }

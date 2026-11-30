@@ -44,6 +44,27 @@ impl CounterStore for MemoryCounterStore {
         Ok(by)
     }
 
+    async fn increment_within(
+        &self,
+        key: &str,
+        by: u64,
+        window: Duration,
+        limit: u64,
+    ) -> StoreResult<u64> {
+        let now = self.clock.now();
+        let mut counters = self.lock();
+        let current = counters.get(key, now).copied();
+        let wanted = current.unwrap_or(0).saturating_add(by);
+        if wanted > limit {
+            return Ok(wanted);
+        }
+        match counters.get_mut(key, now) {
+            Some(count) => *count = wanted,
+            None => counters.insert(key, by, now + window, now),
+        }
+        Ok(wanted)
+    }
+
     async fn get(&self, key: &str) -> StoreResult<u64> {
         let now = self.clock.now();
         Ok(self.lock().get(key, now).copied().unwrap_or(0))

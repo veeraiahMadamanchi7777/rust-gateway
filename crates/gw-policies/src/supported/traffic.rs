@@ -81,6 +81,11 @@ pub const POLICIES: &[PolicySupport] = &[
             "SharedName",
             "CountOnly",
             "EnforceOnly",
+            "Distributed",
+            "Synchronous",
+            "AsynchronousConfiguration",
+            "SyncIntervalInSeconds",
+            "SyncMessageCount",
         ],
     },
     PolicySupport {

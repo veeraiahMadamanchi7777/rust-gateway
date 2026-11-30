@@ -37,7 +37,7 @@ pub struct Running {
     http: reqwest::Client,
 }
 
-fn config(dir: &Path) -> GatewayConfig {
+fn config(store: StoreConfig) -> GatewayConfig {
     let yaml = format!(
         "organization: {ORG}\ntraffic: {{listen: '127.0.0.1:0'}}\n\
          management: {{listen: '127.0.0.1:0', admin_token: {TOKEN}}}\n\
@@ -45,7 +45,7 @@ fn config(dir: &Path) -> GatewayConfig {
          env_groups: [{{name: default, hostnames: [127.0.0.1, localhost], environments: [test]}}]\n"
     );
     let mut config = GatewayConfig::parse(&yaml).expect("the harness configuration");
-    config.store = StoreConfig::file(dir.join("data"));
+    config.store = store;
     config
 }
 
@@ -61,6 +61,12 @@ async fn dead_address() -> SocketAddr {
 impl Running {
     pub async fn start() -> Running {
         let dir = tempfile::tempdir().expect("a temporary directory");
+        let store = StoreConfig::file(dir.path().join("data"));
+        Running::start_on(dir, store).await
+    }
+
+    /// As [`start`](Self::start), on the stores the caller chooses.
+    pub async fn start_on(dir: tempfile::TempDir, store: StoreConfig) -> Running {
         let backend = MockBackend::start().await;
         let clock = Arc::new(FakeClock::at(SystemTime::now()));
         let route = Arc::new(Reroute::new(backend.addr(), dead_address().await));
@@ -68,7 +74,7 @@ impl Running {
             clock: clock.clone(),
             http: route.clone(),
         };
-        let started = Instance::start_with(&config(dir.path()), wiring).await;
+        let started = Instance::start_with(&config(store), wiring).await;
         let instance = started.expect("the gateway starts");
         let mgmt = MgmtClient::new(&target(&instance));
         Running {
@@ -80,6 +86,17 @@ impl Running {
             dir,
             http: reqwest::Client::new(),
         }
+    }
+
+    /// Another gateway instance on `store`, sharing this one's clock and
+    /// mock backend.
+    pub async fn peer(&self, store: StoreConfig) -> Instance {
+        let wiring = Wiring {
+            clock: self.clock.clone(),
+            http: self.route.clone(),
+        };
+        let started = Instance::start_with(&config(store), wiring).await;
+        started.expect("the second gateway starts")
     }
 
     pub fn target(&self) -> Target {
@@ -121,8 +138,21 @@ impl Running {
         headers: &[(String, String)],
         body: Option<&str>,
     ) -> Reply {
+        self.send_to(self.instance.traffic, verb, path, headers, body)
+            .await
+    }
+
+    /// A call to the traffic port of any instance.
+    pub async fn send_to(
+        &self,
+        traffic: SocketAddr,
+        verb: &str,
+        path: &str,
+        headers: &[(String, String)],
+        body: Option<&str>,
+    ) -> Reply {
         let method = Method::from_bytes(verb.as_bytes()).expect("an HTTP verb");
-        let url = format!("http://{}{path}", self.instance.traffic);
+        let url = format!("http://{traffic}{path}");
         let mut request = self.http.request(method, url);
         for (name, value) in headers {
             request = request.header(name, value);

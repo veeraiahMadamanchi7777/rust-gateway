@@ -12,6 +12,24 @@ pub trait CounterStore: Send + Sync {
 
     async fn get(&self, key: &str) -> StoreResult<u64>;
 
+    /// As [`increment`](Self::increment), but a counter that would pass
+    /// `limit` is left as it is. Returns the total with `by` included
+    /// either way, so a result above `limit` means nothing was added.
+    /// Adapters make this atomic; this default is a read and a write.
+    async fn increment_within(
+        &self,
+        key: &str,
+        by: u64,
+        window: Duration,
+        limit: u64,
+    ) -> StoreResult<u64> {
+        let wanted = self.get(key).await?.saturating_add(by);
+        if wanted > limit {
+            return Ok(wanted);
+        }
+        self.increment(key, by, window).await
+    }
+
     async fn reset(&self, key: &str) -> StoreResult<()>;
 
     /// Record a request in the exact sliding-window log of `key` and

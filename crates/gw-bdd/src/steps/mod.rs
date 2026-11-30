@@ -6,6 +6,7 @@
 pub mod backend;
 pub mod backend_received;
 pub mod bundles;
+pub mod cluster;
 pub mod consumers;
 pub mod inline;
 pub mod management;

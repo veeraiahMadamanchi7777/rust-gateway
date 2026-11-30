@@ -65,3 +65,25 @@ pub async fn concurrent_increments_all_count(f: &Fixture) {
     totals.sort_unstable();
     assert_eq!(totals, (1..=40).collect::<Vec<u64>>(), "no increment lost");
 }
+
+pub async fn increment_within_stops_at_the_limit(f: &Fixture) {
+    let counters = &f.stores.counters;
+    assert_eq!(
+        counters.increment_within("k", 2, MINUTE, 3).await.unwrap(),
+        2
+    );
+    assert_eq!(
+        counters.increment_within("k", 2, MINUTE, 3).await.unwrap(),
+        4
+    );
+    assert_eq!(counters.get("k").await.unwrap(), 2, "nothing was added");
+    assert_eq!(
+        counters.increment_within("k", 1, MINUTE, 3).await.unwrap(),
+        3
+    );
+    f.clock.advance(MINUTE);
+    assert_eq!(
+        counters.increment_within("k", 3, MINUTE, 3).await.unwrap(),
+        3
+    );
+}

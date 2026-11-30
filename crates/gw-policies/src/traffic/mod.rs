@@ -3,6 +3,7 @@
 mod cache;
 mod faults;
 mod inputs;
+mod node;
 mod quota;
 mod reset_quota;
 mod spike_arrest;

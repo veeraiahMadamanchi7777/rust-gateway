@@ -1,4 +1,5 @@
 use super::allow::Allow;
+use super::distribution::{self, Distribution};
 use super::time_unit::TimeUnit;
 use gw_core::{ConfigError, PolicyDef};
 use gw_kit::civil_time::parse_date_time;
@@ -41,6 +42,7 @@ pub struct QuotaConfig {
     /// The counter's name: `<SharedName>` or the policy name.
     pub counter: String,
     pub mode: Mode,
+    pub distribution: Distribution,
 }
 
 fn settings(reader: &ElementReader) -> Result<Settings, ConfigError> {
@@ -116,5 +118,6 @@ pub fn read(def: &PolicyDef) -> Result<QuotaConfig, ConfigError> {
         weight: RefOrValue::read(&reader, "MessageWeight")?,
         counter: reader.text("SharedName").unwrap_or(&def.name).to_string(),
         mode: mode(&reader)?,
+        distribution: distribution::read(&reader)?,
     })
 }

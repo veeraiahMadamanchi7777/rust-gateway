@@ -19,6 +19,23 @@ end
 return redis.call('HINCRBY', KEYS[1], 'n', ARGV[1])
 ";
 
+/// As `INCREMENT`, but adds nothing when the count would pass ARGV[5].
+/// Returns the count with ARGV[1] included either way.
+const INCREMENT_WITHIN: &str = r"
+local ends = tonumber(redis.call('HGET', KEYS[1], 'ends'))
+local live = ends and ends > tonumber(ARGV[2])
+local count = live and tonumber(redis.call('HGET', KEYS[1], 'n') or '0') or 0
+if count + tonumber(ARGV[1]) > tonumber(ARGV[5]) then
+  return count + tonumber(ARGV[1])
+end
+if not live then
+  redis.call('DEL', KEYS[1])
+  redis.call('HSET', KEYS[1], 'ends', ARGV[3])
+  redis.call('PEXPIRE', KEYS[1], ARGV[4])
+end
+return redis.call('HINCRBY', KEYS[1], 'n', ARGV[1])
+";
+
 /// Counters shared by every instance: a hash with the count (`n`) and
 /// the time its window ends (`ends`, by the `Clock` port).
 pub struct RedisCounterStore {
@@ -43,6 +60,26 @@ impl CounterStore for RedisCounterStore {
             .arg(unix_millis(now))
             .arg(unix_millis(now + window))
             .arg(expiry_millis(window))
+            .invoke_async(&mut self.conn.clone())
+            .await
+            .map_err(unavailable)
+    }
+
+    async fn increment_within(
+        &self,
+        key: &str,
+        by: u64,
+        window: Duration,
+        limit: u64,
+    ) -> StoreResult<u64> {
+        let now = self.clock.now();
+        Script::new(INCREMENT_WITHIN)
+            .key(self.keys.counter(key))
+            .arg(by.min(i64::MAX as u64))
+            .arg(unix_millis(now))
+            .arg(unix_millis(now + window))
+            .arg(expiry_millis(window))
+            .arg(limit.min(i64::MAX as u64))
             .invoke_async(&mut self.conn.clone())
             .await
             .map_err(unavailable)

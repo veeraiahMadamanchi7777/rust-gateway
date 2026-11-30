@@ -146,8 +146,18 @@ fn migrate_check_names_what_is_not_supported_and_exits_1() {
 
 #[test]
 fn validate_warns_about_elements_the_gateway_does_not_act_on() {
-    let (code, out) = gateway(&["validate", &compat("orders-v1")]);
+    // PreciseAtSecondsLevel is an Apigee Edge Quota element nothing here reads.
+    let dir = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        let file = dir.path().join("apiproxy").join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write("p.xml", "<APIProxy name=\"p\"/>");
+    write("policies/Q.xml", "<Quota name=\"Q\"><Allow count=\"1\"/><Interval>1</Interval><TimeUnit>hour</TimeUnit><PreciseAtSecondsLevel>true</PreciseAtSecondsLevel></Quota>");
+    write("proxies/default.xml", "<ProxyEndpoint name=\"default\"><PreFlow><Request><Step><Name>Q</Name></Step></Request></PreFlow><HTTPProxyConnection><BasePath>/p</BasePath></HTTPProxyConnection><RouteRule name=\"r\"/></ProxyEndpoint>");
+    let (code, out) = gateway(&["validate", dir.path().to_str().unwrap()]);
     assert_eq!(code, Some(0), "a warning is not an error: {out}");
     assert!(out.contains("warning:"), "{out}");
-    assert!(out.contains("Quota/Distributed"), "{out}");
+    assert!(out.contains("Quota/PreciseAtSecondsLevel"), "{out}");
 }
