@@ -73,6 +73,24 @@ impl RateWindow {
         Ok(WindowCount { used, expires_at })
     }
 
+    /// The state of the window without counting anything.
+    pub async fn peek(
+        &self,
+        counters: &dyn CounterStore,
+        key: &str,
+        now: SystemTime,
+    ) -> StoreResult<WindowCount> {
+        if self.kind == WindowKind::Rolling {
+            return rolling::add(counters, key, now, 0, self.length).await;
+        }
+        let used = counters.get(key).await?;
+        let expires_at = match counters.get(&end_key(key)).await? {
+            stored if used > 0 && stored > 0 => from_millis(stored),
+            _ => self.window_end(now),
+        };
+        Ok(WindowCount { used, expires_at })
+    }
+
     /// Give back `amount` of what was counted for `key`, or all of it when
     /// `amount` is `None`. Works for a key counted by any kind of window.
     pub async fn restore(

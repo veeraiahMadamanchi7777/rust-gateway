@@ -1,0 +1,8 @@
+<Quota name="Q-Count" type="flexi">
+  <SharedName>tokens</SharedName>
+  <CountOnly>true</CountOnly>
+  <Allow count="100"/>
+  <Interval>1</Interval>
+  <TimeUnit>hour</TimeUnit>
+  <MessageWeight ref="total_tokens"/>
+</Quota>

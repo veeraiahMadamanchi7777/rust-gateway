@@ -11,6 +11,13 @@ pub struct RefOrValue<T = String> {
 }
 
 impl<T: FromStr + Clone> RefOrValue<T> {
+    pub fn new(reference: Option<&str>, literal: Option<T>) -> Self {
+        RefOrValue {
+            reference: reference.filter(|r| !r.is_empty()).map(str::to_string),
+            literal,
+        }
+    }
+
     pub fn literal(value: T) -> Self {
         RefOrValue {
             reference: None,

@@ -3,8 +3,9 @@
 //! sliding window that allows bursts up to the rate.
 
 use super::faults::{self, FAMILY};
+use super::inputs;
 use async_trait::async_trait;
-use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
+use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
 use gw_kit::{ElementReader, RateWindow, RefOrValue, WindowKind};
 use std::str::FromStr;
 use std::sync::Arc;
@@ -77,23 +78,14 @@ impl SpikeArrest {
         }
     }
 
-    fn weight(&self, ctx: &mut MessageContext) -> Result<u64, Fault> {
-        let resolved = self.weight.as_ref().map(|w| w.resolve_strict(ctx));
-        match resolved {
-            None | Some(Ok(None)) => Ok(1),
-            Some(Ok(Some(weight))) => Ok(weight),
-            Some(Err(text)) => {
-                Err(faults::INVALID_MESSAGE_WEIGHT.fail(ctx, FAMILY, &self.name, &[&text]))
-            }
-        }
-    }
-
     fn key(&self, ctx: &MessageContext) -> String {
-        let var = |name: &str| ctx.get(name).map(|v| v.to_string()).unwrap_or_default();
-        let client = self.identifier.as_deref().map(var).unwrap_or_default();
-        let (org, env) = (var("organization.name"), var("environment.name"));
-        let proxy = var("apiproxy.name");
-        format!("spikearrest|{org}|{env}|{proxy}|{}|{client}", self.name)
+        let client = self.identifier.as_deref().map(|i| inputs::variable(ctx, i));
+        let scope = inputs::proxy_scope(ctx);
+        format!(
+            "spikearrest|{scope}|{}|{}",
+            self.name,
+            client.unwrap_or_default()
+        )
     }
 
     /// The window to count in, and how much may be counted in it.
@@ -114,7 +106,7 @@ impl Policy for SpikeArrest {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         let services = ctx.services()?;
         let rate = self.rate(ctx)?;
-        let weight = self.weight(ctx)?;
+        let weight = inputs::message_weight(ctx, &self.weight, &self.name)?;
         let (window, limit, add) = self.window(&rate, weight);
         let counted = window
             .add(

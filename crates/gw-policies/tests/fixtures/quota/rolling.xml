@@ -1,0 +1,5 @@
+<Quota name="Q-1" type="rollingwindow">
+  <Allow count="4"/>
+  <Interval>1</Interval>
+  <TimeUnit>minute</TimeUnit>
+</Quota>
