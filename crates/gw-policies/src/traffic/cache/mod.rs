@@ -8,7 +8,7 @@ pub mod lookup;
 pub mod populate;
 pub mod response;
 
-use gw_core::{ConfigError, Fault, MessageContext, PolicyDef, Services};
+use gw_core::{ConfigError, MessageContext, PolicyDef, Services};
 use gw_kit::{CacheKeyBuilder, ElementReader};
 
 gw_kit::fault_catalog! { "policies.populatecache" =>
@@ -44,16 +44,4 @@ impl CacheTarget {
         );
         ctx.set(&format!("{prefix}.cachekey"), key);
     }
-}
-
-/// A cache store failure as a fault of the policy that hit it.
-pub fn store_fault(policy: &str, error: impl ToString) -> Fault {
-    let message = error.to_string();
-    Fault::new(
-        "CacheUnavailable",
-        "policies.cache.CacheUnavailable",
-        500,
-        &message,
-    )
-    .from_policy(policy)
 }

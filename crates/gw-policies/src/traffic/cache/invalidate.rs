@@ -1,10 +1,10 @@
 //! InvalidateCache: removes one entry, or every entry under the policy's
 //! prefix or scope when `<PurgeChildEntries>` is true.
 
-use super::{store_fault, CacheTarget};
+use super::CacheTarget;
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Value, Variables};
-use gw_kit::{ElementReader, RefOrValue};
+use gw_kit::{store_fault, ElementReader, RefOrValue};
 use std::sync::Arc;
 
 struct InvalidateCache {

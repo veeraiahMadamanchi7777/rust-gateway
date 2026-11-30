@@ -1,10 +1,10 @@
 //! PopulateCache: writes the value of a flow variable to the cache.
 
 use super::expiry::ExpirySettings;
-use super::{store_fault, CacheTarget, ENTRY_CANNOT_BE_CACHED};
+use super::{CacheTarget, ENTRY_CANNOT_BE_CACHED};
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::ElementReader;
+use gw_kit::{store_fault, ElementReader};
 use std::sync::Arc;
 
 struct PopulateCache {
