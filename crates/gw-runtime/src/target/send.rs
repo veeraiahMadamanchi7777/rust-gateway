@@ -9,7 +9,9 @@ use super::ssl_info::SslInfo;
 use super::url::{join, keep_only, outbound, tail};
 use super::Bodies;
 use crate::deployment::Environment;
-use gw_core::ports::{Answer, ConnectOptions, Exchange, HttpError, OutboundRequest, TlsOptions};
+use gw_core::ports::{
+    read_all, Answer, ConnectOptions, Exchange, HttpError, OutboundRequest, TlsOptions,
+};
 use gw_core::{Fault, MessageContext, Variables};
 use gw_expr::Template;
 
@@ -36,7 +38,7 @@ impl HttpTarget {
             }
             (_, Some(url)) => self.attempt(&mut call, url, ssl).await,
         };
-        self.accept(call, outcome.map_err(of_io)?)
+        self.accept(call, outcome.map_err(of_io)?).await
     }
 
     /// The TLS options for `url`: none for plain HTTP, and none when the
@@ -124,8 +126,8 @@ impl HttpTarget {
     }
 
     /// Store the response; a status outside `success.codes` is a fault
-    /// that carries the backend's response as its own.
-    fn accept(&self, call: Call<'_>, answer: Answer) -> Result<(), Fault> {
+    /// that carries the backend's response as its own, read in full.
+    async fn accept(&self, call: Call<'_>, answer: Answer) -> Result<(), Fault> {
         let (ctx, mut response) = (call.ctx, answer.message);
         keep_only(&mut response, |name| {
             self.properties.response_headers.keeps(name)
@@ -137,7 +139,10 @@ impl HttpTarget {
         if self.properties.success.contains(status) {
             return Ok(());
         }
-        call.bodies.response = None;
+        if let Some(body) = call.bodies.response.take() {
+            let read = read_all(body, self.properties.response_limit).await;
+            ctx.response.body = read.map_err(of_io)?;
+        }
         let mut fault = error_response(status);
         fault.response = Some(Box::new(ctx.response.clone()));
         Err(fault)
