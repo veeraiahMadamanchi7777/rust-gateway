@@ -108,6 +108,17 @@ impl World {
         let key = EntityKey::new(ORG, Scope::Organization, kind, name);
         self.entities.put(&key, body, Expected::Any).await.unwrap();
     }
+
+    /// The stored body of an organization-level record.
+    pub async fn record(&self, kind: EntityKind, name: &str) -> serde_json::Value {
+        let key = EntityKey::new(ORG, Scope::Organization, kind, name);
+        self.entities
+            .get(&key)
+            .await
+            .unwrap()
+            .expect("the record exists")
+            .body
+    }
 }
 
 pub fn text(ctx: &MessageContext, name: &str) -> Option<String> {

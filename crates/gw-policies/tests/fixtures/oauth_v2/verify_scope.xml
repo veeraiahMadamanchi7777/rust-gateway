@@ -1,0 +1,4 @@
+<OAuthV2 name="OA-Verify">
+  <Operation>VerifyAccessToken</Operation>
+  <Scope>write admin</Scope>
+</OAuthV2>
