@@ -1,0 +1,13 @@
+<AssignMessage name="AM-set-request">
+  <Set>
+    <Headers>
+      <Header name="Accept">text/plain</Header>
+    </Headers>
+    <QueryParams>
+      <QueryParam name="apikey">xyz</QueryParam>
+    </QueryParams>
+    <Verb>POST</Verb>
+    <Path>/v2/{target}</Path>
+    <Payload contentType="application/json">{"name":"foo", "type":"{target}"}</Payload>
+  </Set>
+</AssignMessage>

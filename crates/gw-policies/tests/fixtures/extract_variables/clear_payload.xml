@@ -1,0 +1,8 @@
+<ExtractVariables name="EV-clear">
+  <Source clearPayload="true">request</Source>
+  <JSONPayload>
+    <Variable name="name">
+      <JSONPath>$.name</JSONPath>
+    </Variable>
+  </JSONPayload>
+</ExtractVariables>

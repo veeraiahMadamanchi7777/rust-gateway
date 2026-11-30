@@ -1,0 +1,11 @@
+<AssignMessage name="AM-copy">
+  <AssignTo createNew="true" type="request">MyCustomRequest</AssignTo>
+  <Copy source="request">
+    <Headers>
+      <Header name="Accept"/>
+    </Headers>
+    <QueryParams/>
+    <Verb>true</Verb>
+    <Path/>
+  </Copy>
+</AssignMessage>

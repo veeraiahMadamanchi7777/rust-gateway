@@ -1,0 +1,6 @@
+<MessageLogging name="LogBadPort">
+  <Syslog>
+    <Message>x</Message>
+    <Port>0</Port>
+  </Syslog>
+</MessageLogging>

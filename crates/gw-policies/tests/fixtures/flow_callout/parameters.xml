@@ -1,0 +1,10 @@
+<FlowCallout async="false" continueOnError="false" enabled="true" name="String-Handler">
+  <DisplayName>String Handler</DisplayName>
+  <Parameters>
+    <Parameter name="input">Gladys Kravitz</Parameter>
+    <Parameter name="outputVariable" value="string.handler.output"/>
+    <Parameter name="key" ref="request.queryparam.apikey"/>
+    <Parameter name="templated">{request.verb} it</Parameter>
+  </Parameters>
+  <SharedFlowBundle>StringHandler</SharedFlowBundle>
+</FlowCallout>

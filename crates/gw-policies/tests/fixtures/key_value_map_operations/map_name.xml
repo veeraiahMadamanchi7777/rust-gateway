@@ -1,0 +1,9 @@
+<KeyValueMapOperations name="DynamicKVM">
+  <MapName ref="flow.variable">FooKVM</MapName>
+  <Scope>organization</Scope>
+  <Get assignTo="value" index="1">
+    <Key>
+      <Parameter>k</Parameter>
+    </Key>
+  </Get>
+</KeyValueMapOperations>

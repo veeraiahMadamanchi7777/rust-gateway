@@ -1,0 +1,25 @@
+<ExtractVariables name="EV-params">
+  <Source>request</Source>
+  <QueryParam name="code">
+    <Pattern ignoreCase="true">DBN{dbncode}</Pattern>
+  </QueryParam>
+  <QueryParam name="w.2">
+    <Pattern>{secondW}</Pattern>
+  </QueryParam>
+  <Header name="Authorization">
+    <Pattern ignoreCase="false">Bearer {oauthtoken}</Pattern>
+  </Header>
+  <Header name="Content-Type">
+    <Pattern>*;charset={encoding}</Pattern>
+  </Header>
+  <FormParam name="greeting">
+    <Pattern>hello {user}</Pattern>
+  </FormParam>
+  <Variable name="request.verb">
+    <Pattern>{verb}</Pattern>
+  </Variable>
+  <Variable name="braces">
+    <Pattern>%{user%} {escaped}</Pattern>
+  </Variable>
+  <VariablePrefix>queryinfo</VariablePrefix>
+</ExtractVariables>

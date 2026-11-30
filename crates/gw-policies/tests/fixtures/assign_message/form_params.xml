@@ -1,0 +1,13 @@
+<AssignMessage name="AM-form">
+  <Set>
+    <Verb>POST</Verb>
+    <FormParams>
+      <FormParam name="username">{request.queryparam.apikey}</FormParam>
+    </FormParams>
+  </Set>
+  <Add>
+    <FormParams>
+      <FormParam name="zip code">90210</FormParam>
+    </FormParams>
+  </Add>
+</AssignMessage>

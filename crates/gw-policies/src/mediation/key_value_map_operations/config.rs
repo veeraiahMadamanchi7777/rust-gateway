@@ -1,0 +1,127 @@
+use super::record::Entry;
+use gw_core::{ConfigError, Variables};
+use gw_kit::{ElementReader, ValueSource};
+
+/// The parts of a `<Key>`, joined with a double underscore.
+pub struct KeyParts(Vec<ValueSource>);
+
+impl KeyParts {
+    fn parse(parent: ElementReader<'_>) -> Result<Self, ConfigError> {
+        let parts: Vec<ValueSource> = parent
+            .child("Key")
+            .map(|key| {
+                key.element()
+                    .children_named("Parameter")
+                    .map(ValueSource::parse)
+                    .collect()
+            })
+            .unwrap_or_default();
+        if parts.is_empty() || parts.iter().any(ValueSource::is_empty) {
+            let problem = "KeyIsMissing: needs at least one <Parameter> with a value or a ref";
+            return Err(parent.error("Key", problem));
+        }
+        Ok(KeyParts(parts))
+    }
+
+    pub fn resolve(&self, vars: &dyn Variables) -> String {
+        let parts: Vec<String> = self
+            .0
+            .iter()
+            .map(|p| p.resolve(vars).unwrap_or_default())
+            .collect();
+        parts.join("__")
+    }
+}
+
+pub enum Operation {
+    Get {
+        assign_to: String,
+        /// 1-based; `None` reads every value.
+        index: Option<usize>,
+        key: KeyParts,
+    },
+    Put {
+        overwrite: bool,
+        key: KeyParts,
+        values: Vec<ValueSource>,
+    },
+    Delete {
+        key: KeyParts,
+    },
+}
+
+pub fn operations(policy: ElementReader<'_>) -> Result<Vec<Operation>, ConfigError> {
+    let mut out = Vec::new();
+    for element in &policy.element().children {
+        let reader = match element.name.as_str() {
+            "Get" | "Put" | "Delete" => ElementReader::new("", element),
+            _ => continue,
+        };
+        let key = KeyParts::parse(reader).map_err(|e| policy.error(&element.name, &e.message))?;
+        out.push(match element.name.as_str() {
+            "Get" => get(policy, reader, key)?,
+            "Put" => Operation::Put {
+                overwrite: element.bool_attr("override", true),
+                key,
+                values: element
+                    .children_named("Value")
+                    .map(ValueSource::parse)
+                    .collect(),
+            },
+            _ => Operation::Delete { key },
+        });
+    }
+    if out.is_empty() {
+        return Err(policy.error("Get", "or <Put> or <Delete> is required"));
+    }
+    Ok(out)
+}
+
+fn get(
+    policy: ElementReader<'_>,
+    reader: ElementReader<'_>,
+    key: KeyParts,
+) -> Result<Operation, ConfigError> {
+    let assign_to = reader
+        .attr("assignTo")
+        .ok_or_else(|| policy.error("Get", "needs an `assignTo` attribute"))?;
+    let index = match reader.attr("index").map(str::parse::<usize>) {
+        None => None,
+        Some(Ok(index)) if index > 0 => Some(index),
+        Some(_) => return Err(policy.error("Get", "InvalidIndex: `index` starts at 1")),
+    };
+    Ok(Operation::Get {
+        assign_to: assign_to.to_string(),
+        index,
+        key,
+    })
+}
+
+/// `<InitialEntries>`: literal keys and values written when the policy
+/// first runs.
+pub fn initial_entries(policy: ElementReader<'_>) -> Result<Vec<Entry>, ConfigError> {
+    let Some(initial) = policy.child("InitialEntries") else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for entry in initial.children("Entry") {
+        let key = KeyParts::parse(entry).map_err(|e| initial.error("Entry", &e.message))?;
+        let literal = |v| ValueSource::parse(v).literal().map(str::to_string);
+        let values: Vec<String> = entry
+            .element()
+            .children_named("Value")
+            .filter_map(literal)
+            .collect();
+        if values.is_empty() {
+            return Err(initial.error("Entry", "ValueIsMissing: needs at least one <Value>"));
+        }
+        let name = key
+            .0
+            .iter()
+            .filter_map(ValueSource::literal)
+            .collect::<Vec<_>>()
+            .join("__");
+        out.push(Entry { name, values });
+    }
+    Ok(out)
+}

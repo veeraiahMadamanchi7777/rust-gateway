@@ -1,0 +1,7 @@
+<XMLToJSON name="X2J-array">
+  <Options>
+    <TreatAsArray>
+      <Path>teachers/teacher/studentnames/name</Path>
+    </TreatAsArray>
+  </Options>
+</XMLToJSON>

@@ -1,0 +1,7 @@
+<AccessEntity name="GetAPIProduct">
+  <DisplayName>GetAPIProduct</DisplayName>
+  <EntityType value="apiproduct"></EntityType>
+  <EntityIdentifier ref="developer.app.name" type="appname"/>
+  <SecondaryIdentifier ref="developer.id" type="developerid"/>
+  <OutputFormat>JSON</OutputFormat>
+</AccessEntity>

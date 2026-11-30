@@ -1,0 +1,10 @@
+<MessageLogging name="LogToSyslog">
+  <Syslog>
+    <Message>[3f509b58 tag="{organization.name}.{apiproxy.name}"] Weather request for WOEID {request.queryparam.w}.</Message>
+    <Host>127.0.0.1</Host>
+    <Port>PORT</Port>
+    <Protocol>PROTOCOL</Protocol>
+    <FormatMessage>FORMAT</FormatMessage>
+  </Syslog>
+  <logLevel>LEVEL</logLevel>
+</MessageLogging>

@@ -1,0 +1,11 @@
+<KeyValueMapOperations name="FooKVM" mapIdentifier="FooKVM">
+  <ExpiryTimeInSecs>86400</ExpiryTimeInSecs>
+  <Scope>environment</Scope>
+  <Put>
+    <Key>
+      <Parameter>FooKey_1</Parameter>
+    </Key>
+    <Value>foo</Value>
+    <Value>bar</Value>
+  </Put>
+</KeyValueMapOperations>

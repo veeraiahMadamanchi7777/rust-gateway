@@ -1,0 +1,18 @@
+<Javascript name="JS-Request" timeLimit="200">
+  <Source><![CDATA[
+var accept = request.headers['Accept'];
+context.setVariable("seen.accept", accept);
+context.setVariable("seen.accept.equal", accept == "application/json");
+context.setVariable("seen.missing", request.headers['Nope'] === undefined);
+context.setVariable("seen.city", request.queryParams['city'][1]);
+context.setVariable("seen.city.count", request.queryParams['city'].length());
+context.setVariable("seen.method", context.proxyRequest.method);
+context.setVariable("seen.names", Object.keys(request.headers).join(","));
+context.setVariable("seen.json", request.body.asJSON.a + request.content.asJSON.a);
+request.headers['X-New'] = 'added';
+delete request.headers['User-Agent'];
+request.queryParams['lang'] = 'en';
+request.method = 'PUT';
+request.content = JSON.stringify({ wrapped: JSON.parse(request.content) });
+  ]]></Source>
+</Javascript>

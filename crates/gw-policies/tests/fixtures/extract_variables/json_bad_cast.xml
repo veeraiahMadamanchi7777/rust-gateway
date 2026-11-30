@@ -1,0 +1,8 @@
+<ExtractVariables name="EV-cast">
+  <Source>request</Source>
+  <JSONPayload>
+    <Variable name="n" type="integer">
+      <JSONPath>$.name</JSONPath>
+    </Variable>
+  </JSONPayload>
+</ExtractVariables>

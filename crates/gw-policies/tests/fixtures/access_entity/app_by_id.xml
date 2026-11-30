@@ -1,0 +1,5 @@
+<AccessEntity name="GetApp">
+  <EntityType value="app"/>
+  <EntityIdentifier ref="app.id" type="appid"/>
+  <OutputFormat>JSON</OutputFormat>
+</AccessEntity>

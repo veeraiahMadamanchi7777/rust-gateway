@@ -1,0 +1,5 @@
+<XMLToJSON name="X2J-strip">
+  <Options>
+    <StripLevels>9</StripLevels>
+  </Options>
+</XMLToJSON>

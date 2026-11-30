@@ -1,0 +1,8 @@
+<AssignMessage name="AM-remove-then-set">
+  <Remove/>
+  <Set>
+    <Headers>
+      <Header name="X-Only">1</Header>
+    </Headers>
+  </Set>
+</AssignMessage>

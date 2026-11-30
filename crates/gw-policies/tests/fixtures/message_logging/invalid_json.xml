@@ -1,0 +1,5 @@
+<MessageLogging name="LogBadJson">
+  <Stdout>
+    <Message contentType="application/json">{"verb": {request.verb}}</Message>
+  </Stdout>
+</MessageLogging>

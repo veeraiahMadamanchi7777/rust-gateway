@@ -10,3 +10,4 @@ workspace = true
 [dependencies]
 gw-core.workspace = true
 gw-expr.workspace = true
+regex.workspace = true

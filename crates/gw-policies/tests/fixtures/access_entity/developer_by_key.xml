@@ -1,0 +1,4 @@
+<AccessEntity name="GetDeveloperProfile">
+  <EntityType value="developer"/>
+  <EntityIdentifier ref="request.queryparam.apikey" type="consumerkey"/>
+</AccessEntity>

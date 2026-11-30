@@ -1,0 +1,3 @@
+<Javascript name="JS-WrongType" timeLimit="200">
+  <ResourceURL>py://script.py</ResourceURL>
+</Javascript>

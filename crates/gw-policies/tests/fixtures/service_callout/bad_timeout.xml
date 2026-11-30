@@ -1,0 +1,6 @@
+<ServiceCallout name="SC-BadTimeout">
+  <Timeout>0</Timeout>
+  <HTTPTargetConnection>
+    <URL>http://example.com</URL>
+  </HTTPTargetConnection>
+</ServiceCallout>

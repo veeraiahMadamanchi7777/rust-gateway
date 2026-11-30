@@ -1,0 +1,7 @@
+<KeyValueMapOperations name="DeleteKVM" mapIdentifier="FooKVM">
+  <Delete>
+    <Key>
+      <Parameter>FooKey_1</Parameter>
+    </Key>
+  </Delete>
+</KeyValueMapOperations>

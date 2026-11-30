@@ -1,0 +1,12 @@
+<AssignMessage name="AM-remove">
+  <Remove>
+    <QueryParams>
+      <QueryParam name="apikey"/>
+    </QueryParams>
+    <Headers>
+      <Header name="user-agent"/>
+      <Header name="Accept">false</Header>
+    </Headers>
+    <Payload>true</Payload>
+  </Remove>
+</AssignMessage>

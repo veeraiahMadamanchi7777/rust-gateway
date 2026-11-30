@@ -1,0 +1,6 @@
+<XMLToJSON name="X2J-text">
+  <Options>
+    <TextAlwaysAsProperty>true</TextAlwaysAsProperty>
+    <TextNodeName>#text</TextNodeName>
+  </Options>
+</XMLToJSON>

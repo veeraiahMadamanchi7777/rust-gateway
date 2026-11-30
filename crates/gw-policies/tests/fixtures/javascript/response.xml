@@ -1,0 +1,13 @@
+<Javascript name="JS-Response" timeLimit="200">
+  <Source><![CDATA[
+context.setVariable("seen.flow", context.flow);
+context.setVariable("seen.status", response.status.code);
+context.setVariable("seen.message", context.proxyResponse.status.message);
+var body = response.content.asJSON;
+body.extra = true;
+response.content = JSON.stringify(body);
+response.headers['X-Count'] = body.count;
+response.status = 202;
+context.setVariable("response.header.X-Apigee-Target", context.getVariable("target.name"));
+  ]]></Source>
+</Javascript>

@@ -1,0 +1,10 @@
+<ExtractVariables name="EV-uri">
+  <Source>request</Source>
+  <URIPath>
+    <Pattern ignoreCase="true">/a/{pathSeg}</Pattern>
+    <Pattern ignoreCase="true">/a/b/{pathSeg}</Pattern>
+    <Pattern ignoreCase="true">/a/{pathSeg1}/c/{pathSeg2}</Pattern>
+  </URIPath>
+  <VariablePrefix>urirequest</VariablePrefix>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</ExtractVariables>

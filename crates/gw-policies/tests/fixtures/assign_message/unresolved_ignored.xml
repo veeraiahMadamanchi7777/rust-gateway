@@ -1,0 +1,8 @@
+<AssignMessage name="AM-unresolved-ignored">
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+  <Set>
+    <Headers>
+      <Header name="X-Missing">a{no.such.variable}b</Header>
+    </Headers>
+  </Set>
+</AssignMessage>

@@ -1,0 +1,4 @@
+<Javascript name="JS-Missing" timeLimit="200">
+  <IncludeURL>jsc://not-there.js</IncludeURL>
+  <ResourceURL>jsc://my-code.js</ResourceURL>
+</Javascript>

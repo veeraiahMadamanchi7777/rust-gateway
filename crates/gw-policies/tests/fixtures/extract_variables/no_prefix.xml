@@ -1,0 +1,8 @@
+<ExtractVariables name="EV-no-prefix">
+  <Header name="Authorization">
+    <Pattern>Basic {credentials}</Pattern>
+  </Header>
+  <QueryParam name="apikey">
+    <Pattern>nomatch-{nothing}</Pattern>
+  </QueryParam>
+</ExtractVariables>

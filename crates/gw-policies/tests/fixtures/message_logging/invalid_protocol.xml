@@ -1,0 +1,6 @@
+<MessageLogging name="LogBadProtocol">
+  <Syslog>
+    <Message>x</Message>
+    <Protocol>SCTP</Protocol>
+  </Syslog>
+</MessageLogging>

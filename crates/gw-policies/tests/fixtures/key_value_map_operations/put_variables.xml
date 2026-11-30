@@ -1,0 +1,11 @@
+<KeyValueMapOperations name="putUrl" mapIdentifier="urlMapper">
+  <Scope>apiproxy</Scope>
+  <Put override="true">
+    <Key>
+      <Parameter>targeturl</Parameter>
+      <Parameter ref="urlencoding.requesturl.hashed"/>
+    </Key>
+    <Value ref="urlencoding.longurl.encoded"/>
+    <Value ref="request.queryparam.apikey"/>
+  </Put>
+</KeyValueMapOperations>

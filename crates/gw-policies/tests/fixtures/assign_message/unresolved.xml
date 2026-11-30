@@ -1,0 +1,7 @@
+<AssignMessage name="AM-unresolved">
+  <Set>
+    <Headers>
+      <Header name="X-Missing">{no.such.variable}</Header>
+    </Headers>
+  </Set>
+</AssignMessage>

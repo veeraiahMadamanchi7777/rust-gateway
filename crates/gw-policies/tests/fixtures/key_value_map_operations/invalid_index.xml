@@ -1,0 +1,7 @@
+<KeyValueMapOperations name="BadIndex" mapIdentifier="FooKVM">
+  <Get assignTo="value" index="0">
+    <Key>
+      <Parameter>k</Parameter>
+    </Key>
+  </Get>
+</KeyValueMapOperations>

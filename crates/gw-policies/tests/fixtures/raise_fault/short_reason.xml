@@ -1,0 +1,3 @@
+<RaiseFault name="Raise-Fault-1">
+  <ShortFaultReason>true</ShortFaultReason>
+</RaiseFault>

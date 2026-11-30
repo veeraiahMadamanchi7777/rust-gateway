@@ -1,0 +1,9 @@
+<Javascript name="JS-Resources" timeLimit="200">
+  <Properties>
+    <Property name="number">8675309</Property>
+    <Property name="firstname">Jenny</Property>
+  </Properties>
+  <IncludeURL>jsc://lib/first.js</IncludeURL>
+  <IncludeURL>jsc://second.js</IncludeURL>
+  <ResourceURL>jsc://my-code.js</ResourceURL>
+</Javascript>

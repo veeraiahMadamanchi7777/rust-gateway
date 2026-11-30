@@ -1,0 +1,6 @@
+<MessageLogging name="LogToFile">
+  <File>
+    <Message>{request.verb} {request.path} key={request.queryparam.apikey}</Message>
+    <FileName>FILE</FileName>
+  </File>
+</MessageLogging>

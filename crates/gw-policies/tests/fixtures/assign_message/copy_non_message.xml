@@ -1,0 +1,5 @@
+<AssignMessage name="AM-copy-bad">
+  <Copy source="some.text">
+    <Headers/>
+  </Copy>
+</AssignMessage>

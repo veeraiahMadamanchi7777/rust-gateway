@@ -1,0 +1,6 @@
+<XMLToJSON name="X2J-both">
+  <Format>yahoo</Format>
+  <Options>
+    <RecognizeNumber>true</RecognizeNumber>
+  </Options>
+</XMLToJSON>

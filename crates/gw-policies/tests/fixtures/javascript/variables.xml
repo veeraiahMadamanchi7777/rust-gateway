@@ -1,0 +1,17 @@
+<Javascript name="JS-Variables" timeLimit="200">
+  <Source><![CDATA[
+if (context.flow == "PROXY_REQ_FLOW") {
+  var count = context.getVariable("count");
+  context.setVariable("doubled", count * 2);
+  context.setVariable("ratio", 0.5);
+  context.setVariable("flag", context.getVariable("flag") === true);
+  context.setVariable("USER.name", "user-" + context.getVariable("request.queryparam.apikey"));
+  context.setVariable("missing.type", typeof context.getVariable("no.such.variable"));
+  context.setVariable("as.json", { a: [1, 2] });
+  context.removeVariable("to.remove");
+  context.setVariable("request.header.X-From-Script", "yes");
+  context.session["key"] = 123;
+  context.setVariable("session.value", context.session["key"]);
+}
+  ]]></Source>
+</Javascript>

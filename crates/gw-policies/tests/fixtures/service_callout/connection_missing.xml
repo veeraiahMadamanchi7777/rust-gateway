@@ -1,0 +1,3 @@
+<ServiceCallout name="SC-NoConnection">
+  <Response>calloutResponse</Response>
+</ServiceCallout>

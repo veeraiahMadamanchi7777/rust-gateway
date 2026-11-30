@@ -1,0 +1,7 @@
+<AssignMessage name="AM-xml">
+  <Set>
+    <Payload contentType="text/xml">
+      <root><e id="1">{request.queryparam.apikey}</e><empty/></root>
+    </Payload>
+  </Set>
+</AssignMessage>
