@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/gw-model"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+gw-model = { path = "crates/gw-model" }
+anyhow = "1"
+thiserror = "2"
+regex = "1"
