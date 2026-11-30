@@ -9,12 +9,24 @@ use std::path::PathBuf;
 
 /// Import and deploy; the outcome is kept, not asserted.
 pub async fn deploy(world: &mut GatewayWorld, path: PathBuf, env: &str) {
+    deploy_as(world, path, env, None).await;
+}
+
+/// As [`deploy`], with the `config.json` profile named.
+pub async fn deploy_as(
+    world: &mut GatewayWorld,
+    path: PathBuf,
+    env: &str,
+    profile: Option<String>,
+) {
     let gw = world.gw().await;
     gw.ensure_environment(env).await;
     let args = gateway::deploy::Args {
         path,
         env: env.to_string(),
         name: None,
+        config: None,
+        profile,
         target: gw.target(),
     };
     let outcome = gateway::deploy::deploy(&args).await;
@@ -31,6 +43,11 @@ async fn bundle_is_deployed(world: &mut GatewayWorld, path: String, env: String)
 #[when(expr = "I deploy the Apigee bundle {string} to {string}")]
 async fn i_deploy(world: &mut GatewayWorld, path: String, env: String) {
     deploy(world, repo_path(&path), &env).await;
+}
+
+#[when(expr = "I deploy the Apigee bundle {string} to {string} with the profile {string}")]
+async fn i_deploy_profile(world: &mut GatewayWorld, path: String, env: String, profile: String) {
+    deploy_as(world, repo_path(&path), &env, Some(profile)).await;
 }
 
 #[given(expr = "the Apigee config directory {string} is applied")]

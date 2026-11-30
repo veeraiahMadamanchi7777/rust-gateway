@@ -16,6 +16,7 @@ the gap means removing the tag, not changing the bundle.
 | `sf-security` + `catalog-v1` | a shared flow bundle called through FlowCallout |
 | `mtls-backend` | target `SSLInfo` (key store, trust store), a target property the gateway does not apply |
 | `soap-orders` | ExtractVariables `XMLPayload` with namespaces and XPath |
+| `maven-mock` | a Maven deploy plugin project: `apiproxy/` with the plugin's sample `config.json` beside it (per-environment token replacement at packaging) |
 
 Add a bundle when a session meets Apigee configuration that is not
 covered here; see `docs/design/MIGRATION.md`.

@@ -10,6 +10,7 @@ pub mod deploy;
 pub mod instance;
 pub mod kvm_feed;
 pub mod migrate;
+mod package;
 pub mod progress;
 mod safety_net;
 pub mod validate;

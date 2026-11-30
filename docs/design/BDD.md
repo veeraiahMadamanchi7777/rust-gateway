@@ -112,6 +112,8 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Given the Apigee bundle "<path>" is deployed to "<env>"` (a directory or zip;
   proxy or shared flow)
 - `When I deploy the Apigee bundle "<path>" to "<env>"` (outcome kept, not asserted)
+- `When I deploy the Apigee bundle "<path>" to "<env>" with the profile "<name>"` (the
+  `config.json` configuration to apply; without it, the one named like the environment)
 - `Given the Apigee config directory "<path>" is applied` (as `rust-gateway apply`)
 - `Given this policy XML:` + docstring. Also `this Apigee XML:`, `this proxy
   XML:`, `this proxy endpoint XML:`, `this target endpoint XML:`, `this shared

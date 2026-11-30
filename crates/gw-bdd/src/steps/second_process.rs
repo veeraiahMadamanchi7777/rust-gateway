@@ -56,6 +56,8 @@ async fn deploy(world: &mut GatewayWorld, path: String, env: String) {
         path: repo_path(&path),
         env,
         name: None,
+        config: None,
+        profile: None,
         target: crate::harness::target(&second.instance),
     };
     let outcome = gateway::deploy::deploy(&args).await;

@@ -62,6 +62,8 @@ async fn deploy_with(world: &mut GatewayWorld, path: String, env: String, token:
         path: repo_path(&path),
         env,
         name: None,
+        config: None,
+        profile: None,
         target,
     };
     let outcome = gateway::deploy::deploy(&args).await;

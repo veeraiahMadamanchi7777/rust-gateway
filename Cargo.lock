@@ -1007,6 +1007,7 @@ dependencies = [
  "gw-core",
  "gw-expr",
  "roxmltree 0.21.2",
+ "serde_json",
  "serde_yaml_ng",
  "thiserror",
  "zip",
