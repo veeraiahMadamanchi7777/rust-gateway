@@ -1,17 +1,13 @@
-//! Reads `<HTTPTargetConnection>`: URL or LoadBalancer, Path, Properties
-//! and HealthMonitor.
+//! Reads `<HTTPTargetConnection>`: URL or LoadBalancer, Path, SSLInfo,
+//! Properties and HealthMonitor.
 
-use super::codes::CodeSet;
 use super::pool::Pool;
+use super::properties::TargetProperties;
+use super::ssl_info::SslInfo;
 use super::{health, pool_config, TargetContext};
 use gw_core::Element;
 use gw_expr::Template;
 use std::sync::Arc;
-use std::time::Duration;
-
-const SUCCESS_CODES: &str = "1xx,2xx,3xx";
-const IO_TIMEOUT_MILLIS: u64 = 55_000;
-const CONNECT_TIMEOUT_MILLIS: u64 = 3_000;
 
 pub enum Upstream {
     /// A fixed URL, which may hold `{variable}` references.
@@ -22,34 +18,13 @@ pub enum Upstream {
 
 pub struct HttpTarget {
     pub upstream: Upstream,
-    /// `io.timeout.millis`: how long to wait for the response.
-    pub io_timeout: Duration,
-    /// `connect.timeout.millis`.
-    pub connect_timeout: Duration,
-    /// `success.codes`: any other status puts the request in the error flow.
-    pub success: CodeSet,
+    pub properties: TargetProperties,
+    /// The endpoint's own `<SSLInfo>`; a target server's comes first.
+    pub ssl: Option<Arc<SslInfo>>,
 }
 
 fn template(text: &str) -> Result<Template, String> {
     Template::parse(text).map_err(|e| e.to_string())
-}
-
-fn property<'a>(connection: &'a Element, name: &str) -> Option<&'a str> {
-    let properties = connection.child("Properties")?;
-    let mut all = properties.children_named("Property");
-    all.find(|p| p.attr("name") == Some(name))
-        .map(|p| p.text.as_str())
-}
-
-fn millis(connection: &Element, name: &str, default: u64) -> Result<Duration, String> {
-    let value = match property(connection, name) {
-        Some(text) => text
-            .trim()
-            .parse()
-            .map_err(|_| format!("{name} must be a number"))?,
-        None => default,
-    };
-    Ok(Duration::from_millis(value))
 }
 
 fn upstream(connection: &Element, targets: &TargetContext) -> Result<Upstream, String> {
@@ -69,12 +44,14 @@ fn upstream(connection: &Element, targets: &TargetContext) -> Result<Upstream, S
 }
 
 pub fn parse(connection: &Element, targets: &TargetContext) -> Result<HttpTarget, String> {
-    let codes = property(connection, "success.codes").unwrap_or(SUCCESS_CODES);
+    let ssl = connection
+        .child("SSLInfo")
+        .map(SslInfo::parse)
+        .transpose()?;
     Ok(HttpTarget {
         upstream: upstream(connection, targets)?,
-        io_timeout: millis(connection, "io.timeout.millis", IO_TIMEOUT_MILLIS)?,
-        connect_timeout: millis(connection, "connect.timeout.millis", CONNECT_TIMEOUT_MILLIS)?,
-        success: CodeSet::parse(codes)?,
+        properties: TargetProperties::parse(connection)?,
+        ssl: ssl.map(Arc::new),
     })
 }
 
@@ -83,9 +60,8 @@ impl HttpTarget {
     pub fn direct(url: &str) -> Result<HttpTarget, String> {
         Ok(HttpTarget {
             upstream: Upstream::Url(template(url)?),
-            io_timeout: Duration::from_millis(IO_TIMEOUT_MILLIS),
-            connect_timeout: Duration::from_millis(CONNECT_TIMEOUT_MILLIS),
-            success: CodeSet::parse(SUCCESS_CODES)?,
+            properties: TargetProperties::defaults(),
+            ssl: None,
         })
     }
 

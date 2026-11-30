@@ -2,10 +2,12 @@
 
 use super::skip::skipping;
 use super::step_runner::StepRunner;
-use super::{fault, forward, route, variables, AfterSend, ClientInfo, Handled};
+use super::{buffering, fault, forward, route, variables, AfterSend, ClientInfo, Handled};
 use crate::deployment::compiled::{CompiledProxy, CompiledProxyEndpoint};
 use crate::deployment::Environment;
 use crate::router::Matched;
+use crate::target::{faults, Bodies};
+use gw_core::ports::BodyStream;
 use gw_core::{Fault, Message, MessageContext};
 use std::sync::Arc;
 
@@ -49,6 +51,8 @@ pub struct State {
     pub stage: Stage,
     /// The target endpoint chosen by the route rule, once one is.
     pub target: Option<usize>,
+    /// Bodies being streamed instead of held in the context.
+    pub bodies: Bodies,
 }
 
 impl State {
@@ -58,11 +62,29 @@ impl State {
     }
 }
 
-pub async fn run(matched: Matched, request: Message, client: &ClientInfo) -> Handled {
+/// `api.timeout`: the pipeline may take this long and no longer.
+async fn within(flight: Flight<'_>, state: &mut State) -> Result<(), Fault> {
+    let Some(limit) = flight.endpoint.properties.api_timeout else {
+        return pipeline(flight, state).await;
+    };
+    let timed = tokio::time::timeout(limit, pipeline(flight, state)).await;
+    timed.unwrap_or_else(|_| Err(faults::gateway_timeout()))
+}
+
+pub async fn run(
+    matched: Matched,
+    request: Message,
+    body: Option<BodyStream>,
+    client: &ClientInfo,
+) -> Handled {
     let mut state = State {
         ctx: variables::new_context(&matched, request, client),
         stage: Stage::ProxyRequest,
         target: None,
+        bodies: Bodies {
+            request: body,
+            response: None,
+        },
     };
     let flight = Flight {
         env: &matched.env,
@@ -70,9 +92,11 @@ pub async fn run(matched: Matched, request: Message, client: &ClientInfo) -> Han
         endpoint: &matched.proxy.proxy_endpoints[matched.endpoint],
         runner: StepRunner::new(matched.env.observer.as_ref()),
     };
-    if let Err(raised) = pipeline(flight, &mut state).await {
+    if let Err(raised) = within(flight, &mut state).await {
+        state.bodies = Bodies::default();
         fault::handle(flight, &mut state, raised).await;
     }
+    let body = state.bodies.response.take();
     let mut ctx = state.ctx;
     if ctx.response.status == 0 {
         ctx.response.status = 200;
@@ -80,6 +104,7 @@ pub async fn run(matched: Matched, request: Message, client: &ClientInfo) -> Han
     gw_kit::apply_cors_response_headers(&mut ctx);
     Handled {
         response: ctx.response.clone(),
+        body,
         after: Some(AfterSend::new(matched, ctx)),
     }
 }
@@ -88,6 +113,7 @@ pub async fn run(matched: Matched, request: Message, client: &ClientInfo) -> Han
 async fn pipeline(flight: Flight<'_>, state: &mut State) -> Result<(), Fault> {
     let (env, flows) = (flight.env, &flight.endpoint.flows);
     state.enter(Stage::ProxyRequest);
+    buffering::proxy_request(flight, state).await?;
     env.run_hook(&env.hooks.pre_proxy, &mut state.ctx).await?;
     let chosen = flows.select(&state.ctx);
     flows.request(flight.runner, chosen, &mut state.ctx).await?;
@@ -97,6 +123,7 @@ async fn pipeline(flight: Flight<'_>, state: &mut State) -> Result<(), Fault> {
     }
     state.enter(Stage::ProxyResponse);
     state.ctx.in_response = true;
+    buffering::proxy_response(flight, state).await?;
     flows
         .response(flight.runner, chosen, &mut state.ctx)
         .await?;

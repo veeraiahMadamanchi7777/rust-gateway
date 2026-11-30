@@ -5,7 +5,7 @@
 //! own. Every original URL is recorded.
 
 use async_trait::async_trait;
-use gw_core::ports::{HttpClient, HttpError, OutboundRequest};
+use gw_core::ports::{Answer, Exchange, HttpClient, HttpError, OutboundRequest};
 use gw_core::Message;
 use gw_runtime::HyperClient;
 use std::net::SocketAddr;
@@ -71,5 +71,12 @@ impl HttpClient for Reroute {
         self.called.lock().unwrap().push(request.url.clone());
         request.url = self.destination(&request.url);
         self.inner.send(request).await
+    }
+
+    async fn exchange(&self, mut exchange: Exchange) -> Result<Answer, HttpError> {
+        let url = &mut exchange.request.url;
+        self.called.lock().unwrap().push(url.clone());
+        *url = self.destination(url);
+        self.inner.exchange(exchange).await
     }
 }

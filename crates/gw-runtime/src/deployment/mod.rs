@@ -4,6 +4,7 @@ mod builder;
 mod compile;
 pub mod compiled;
 mod policies;
+pub mod proxy_properties;
 
 pub use builder::{DeploymentBuilder, Ports};
 
@@ -24,6 +25,8 @@ pub struct Environment {
     pub shared_flows: BTreeMap<String, Vec<CompiledStep>>,
     pub hooks: FlowHooks,
     pub observer: Arc<dyn FlowObserver>,
+    /// The keystores, truststores and references `<SSLInfo>` names.
+    pub tls: Arc<gw_kit::entities::TlsStores>,
 }
 
 /// One consistent view of every environment. Never changed after it is

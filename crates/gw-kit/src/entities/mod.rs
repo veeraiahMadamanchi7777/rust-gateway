@@ -22,12 +22,14 @@
 
 mod consumer;
 mod keys;
+mod keystore;
 mod lenient;
 mod product;
 mod token;
 
 pub use consumer::{App, Attribute, Credential, Developer, KeyIndex, ProductRef};
 pub use keys::{delete_app, find_key, save_app, save_app_with};
+pub use keystore::{Keystore, KeystoreAlias, Reference, TlsStores};
 pub use product::{ApiProduct, Operation, OperationConfig, OperationGroup, OperationQuota};
 pub use token::{AccessToken, RefreshToken, REFRESH_PREFIX};
 

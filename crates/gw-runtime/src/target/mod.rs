@@ -4,23 +4,29 @@ pub mod balancer;
 pub mod client;
 mod codes;
 mod config;
+pub(crate) mod faults;
 pub mod health;
 mod local;
 mod pool;
 mod pool_config;
+mod properties;
 mod send;
 mod server;
+mod ssl_info;
 mod url;
 
 pub use codes::CodeSet;
 pub use config::{HttpTarget, Upstream};
 pub use local::LocalTarget;
 pub use pool::{Member, Pool};
+pub use properties::{Retain, TargetProperties};
+pub use send::Call;
 pub use server::{load_servers, TargetServer};
+pub use ssl_info::SslInfo;
 
 use crate::deployment::Environment;
 use gw_bundle::TargetConnection;
-use gw_core::ports::HttpClient;
+use gw_core::ports::{BodyStream, HttpClient};
 use gw_core::{Fault, MessageContext};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -30,6 +36,14 @@ pub struct TargetContext<'a> {
     /// The environment's target servers by name.
     pub servers: &'a BTreeMap<String, TargetServer>,
     pub http: Arc<dyn HttpClient>,
+}
+
+/// Bodies that are streamed rather than held in the context: the
+/// client's request on its way in, the backend's response on its way out.
+#[derive(Default)]
+pub struct Bodies {
+    pub request: Option<BodyStream>,
+    pub response: Option<BodyStream>,
 }
 
 pub enum Connection {
@@ -53,11 +67,20 @@ impl Connection {
         &self,
         env: &Arc<Environment>,
         ctx: &mut MessageContext,
+        bodies: &mut Bodies,
     ) -> Result<(), Fault> {
         match self {
-            Connection::Http(target) => target.send(env.services.http.as_ref(), ctx).await,
-            Connection::Local(target) => target.send(env, ctx).await,
+            Connection::Http(target) => target.send(Call { env, ctx, bodies }).await,
+            Connection::Local(target) => target.send(env, ctx, bodies).await,
             Connection::None => Ok(()),
+        }
+    }
+
+    /// The HTTP target's properties, when this is one.
+    pub fn properties(&self) -> Option<&TargetProperties> {
+        match self {
+            Connection::Http(target) => Some(&target.properties),
+            _ => None,
         }
     }
 }

@@ -20,7 +20,8 @@ http-body-util = "0.1"
 httpdate = "1"
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "ring", "tls12", "webpki-roots"] }
 hyper = { version = "1", features = ["http1", "http2", "server", "client"] }
-hyper-util = { version = "0.1", features = ["tokio", "server-auto", "client-legacy", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto", "server-graceful", "client-legacy", "http1", "http2"] }
+futures-util = { version = "0.3", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror.workspace = true
@@ -30,3 +31,8 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 rcgen = "0.13"
+gw-bdd = { path = "../gw-bdd" }
+
+[[test]]
+name = "bdd"
+harness = false

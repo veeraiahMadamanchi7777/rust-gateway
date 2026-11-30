@@ -1119,6 +1119,8 @@ dependencies = [
  "arc-swap",
  "async-trait",
  "bytes",
+ "futures-util",
+ "gw-bdd",
  "gw-bundle",
  "gw-core",
  "gw-expr",

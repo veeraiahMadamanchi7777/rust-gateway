@@ -1,11 +1,13 @@
+use super::ssl_info::SslInfo;
 use crate::error::DeployError;
 use gw_core::ports::{EntityKind, EntityStore, Scope};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// A named backend server of an environment, as in Apigee's target server
 /// resource: `name`, `host`, `port`, `isEnabled`, `protocol`, `sSLInfo`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct TargetServer {
     pub name: String,
     pub host: String,
@@ -14,6 +16,9 @@ pub struct TargetServer {
     pub protocol: String,
     /// From `sSLInfo.enabled`.
     pub tls: bool,
+    /// The whole `sSLInfo`, when the record has one. It then takes
+    /// precedence over the target endpoint's `<SSLInfo>`.
+    pub ssl: Option<Arc<SslInfo>>,
 }
 
 /// Apigee tooling writes booleans and numbers both bare and as strings.
@@ -36,10 +41,9 @@ fn port(value: Option<&Value>) -> Option<u16> {
 impl TargetServer {
     pub fn from_json(body: &Value) -> Result<TargetServer, String> {
         let text = |field: &str| body.get(field).and_then(Value::as_str).map(str::to_string);
-        let tls = flag(
-            body.get("sSLInfo").and_then(|ssl| ssl.get("enabled")),
-            false,
-        );
+        let info = body.get("sSLInfo").filter(|ssl| ssl.is_object());
+        let tls = flag(info.and_then(|ssl| ssl.get("enabled")), false);
+        let ssl = info.map(SslInfo::from_json).transpose()?.map(Arc::new);
         Ok(TargetServer {
             name: text("name").ok_or("target server has no `name`")?,
             host: text("host").ok_or("target server has no `host`")?,
@@ -47,6 +51,7 @@ impl TargetServer {
             enabled: flag(body.get("isEnabled"), true),
             protocol: text("protocol").unwrap_or_else(|| "HTTP".to_string()),
             tls,
+            ssl,
         })
     }
 

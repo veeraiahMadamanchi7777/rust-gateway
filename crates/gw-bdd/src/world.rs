@@ -33,6 +33,8 @@ pub struct GatewayWorld {
     pub report: Option<Report>,
     /// What the backend answers once its queue is empty.
     pub backend_reply: Option<Message>,
+    /// Things a step started that must live as long as the scenario.
+    kept: Vec<Box<dyn std::any::Any + Send>>,
 }
 
 impl std::fmt::Debug for GatewayWorld {
@@ -78,6 +80,11 @@ impl GatewayWorld {
         let rows = table.rows.iter().filter(|row| row[0] != "name");
         rows.map(|row| (self.expand(&row[0]), self.expand(&row[1])))
             .collect()
+    }
+
+    /// Keep `thing` alive until the scenario ends.
+    pub fn keep(&mut self, thing: Box<dyn std::any::Any + Send>) {
+        self.kept.push(thing);
     }
 
     pub fn last_response(&self) -> &Reply {

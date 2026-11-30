@@ -22,6 +22,9 @@ pub enum EntityKind {
     Environment,
     /// An environment attached to an environment group.
     EnvGroupAttachment,
+    /// A keystore or truststore of an environment (Apigee `Keystore`),
+    /// with its aliases; see `gw_kit::entities::Keystore`.
+    Keystore,
 }
 
 /// Where a record lives inside an organization.
