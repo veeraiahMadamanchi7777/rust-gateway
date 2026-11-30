@@ -38,7 +38,8 @@ fn files_under(dir: &Path) -> Vec<String> {
         let path = entry.unwrap().path();
         if path.is_dir() {
             found.extend(files_under(&path));
-        } else {
+        } else if path.file_name().is_some_and(|name| name != ".lock") {
+            // `entities/.lock` is the cross-process write lock.
             found.push(path.to_string_lossy().into_owned());
         }
     }

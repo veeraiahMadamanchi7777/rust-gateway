@@ -37,7 +37,7 @@ pub struct Running {
     http: reqwest::Client,
 }
 
-fn config(dir: &Path) -> GatewayConfig {
+pub(crate) fn config(dir: &Path) -> GatewayConfig {
     let yaml = format!(
         "organization: {ORG}\ntraffic: {{listen: '127.0.0.1:0'}}\n\
          management: {{listen: '127.0.0.1:0', admin_token: {TOKEN}}}\n\
@@ -134,7 +134,7 @@ impl Running {
     }
 }
 
-fn target(instance: &Instance) -> Target {
+pub(crate) fn target(instance: &Instance) -> Target {
     Target {
         url: format!("http://{}", instance.management),
         org: ORG.into(),

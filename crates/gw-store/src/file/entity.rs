@@ -1,3 +1,5 @@
+use super::lock::DirLock;
+use super::watch::Watch;
 use super::{atomic, io_error, paths};
 use crate::expected;
 use crate::memory::LocalFeed;
@@ -7,15 +9,23 @@ use gw_core::ports::{
 };
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Weak};
+use std::time::Duration;
 use tokio::sync::Mutex;
 
 /// One JSON file per record under `<data dir>/entities`, at the record's
-/// `EntityKey::path()`. Writers take turns, which makes the version check
-/// and the write one step; readers never wait.
+/// `EntityKey::path()`. Writers take turns, in this process and (through
+/// a lock file) across processes sharing the directory, which makes the
+/// version check and the write one step; readers never wait. Records
+/// another process wrote are announced on the feed by [`watch`].
+///
+/// [`watch`]: FileEntityStore::watch
 pub struct FileEntityStore {
     root: PathBuf,
     feed: LocalFeed,
     writing: Mutex<()>,
+    lock: DirLock,
+    seen: Watch,
 }
 
 impl FileEntityStore {
@@ -24,11 +34,34 @@ impl FileEntityStore {
             root: data_dir.as_ref().to_path_buf(),
             feed,
             writing: Mutex::new(()),
+            lock: DirLock::new(data_dir.as_ref()),
+            seen: Watch::default(),
         }
+    }
+
+    /// Look once for records another process wrote or deleted and
+    /// announce them on the feed.
+    pub async fn poll(&self) {
+        self.seen.scan(&self.root, &self.feed, false).await;
+    }
+
+    /// Poll every `every` for as long as the store is in use. Must be
+    /// called inside a tokio runtime.
+    pub fn watch(self: &Arc<Self>, every: Duration) {
+        let store: Weak<Self> = Arc::downgrade(self);
+        tokio::spawn(async move {
+            let mut first = true;
+            while let Some(store) = store.upgrade() {
+                store.seen.scan(&store.root, &store.feed, first).await;
+                drop(store);
+                first = false;
+                tokio::time::sleep(every).await;
+            }
+        });
     }
 }
 
-async fn read_record(path: &Path) -> StoreResult<Option<Record>> {
+pub(crate) async fn read_record(path: &Path) -> StoreResult<Option<Record>> {
     let Some(bytes) = atomic::read(path).await? else {
         return Ok(None);
     };
@@ -79,6 +112,7 @@ impl EntityStore for FileEntityStore {
     ) -> StoreResult<u64> {
         let path = paths::entity_file(&self.root, key)?;
         let _turn = self.writing.lock().await;
+        let _held = self.lock.hold().await?;
         let found = read_record(&path).await?.map(|record| record.version);
         expected::check(key, expected, found)?;
         let version = found.unwrap_or(0) + 1;
@@ -90,6 +124,7 @@ impl EntityStore for FileEntityStore {
         let bytes =
             serde_json::to_vec_pretty(&record).map_err(|e| StoreError::Invalid(e.to_string()))?;
         atomic::write(&path, &bytes).await?;
+        self.seen.wrote(&path, key, version);
         self.feed.publish(Change::Put {
             key: key.clone(),
             version,
@@ -100,7 +135,9 @@ impl EntityStore for FileEntityStore {
     async fn delete(&self, key: &EntityKey) -> StoreResult<bool> {
         let path = paths::entity_file(&self.root, key)?;
         let _turn = self.writing.lock().await;
+        let _held = self.lock.hold().await?;
         let existed = atomic::remove(&path).await?;
+        self.seen.removed(&path);
         if existed {
             self.feed.publish(Change::Delete { key: key.clone() });
         }

@@ -48,6 +48,10 @@ pub struct StoreConfig {
     /// Changes a feed subscriber may leave unread before it is sent
     /// `Change::Resync` instead of the changes it missed.
     pub feed_capacity: usize,
+    /// With `records: file`: how often, in milliseconds, the data
+    /// directory is checked for records another process wrote. 0 turns
+    /// the check off (one process owns the directory).
+    pub file_poll_ms: u64,
 }
 
 impl Default for StoreConfig {
@@ -59,6 +63,7 @@ impl Default for StoreConfig {
             redis_url: None,
             redis_key_prefix: "gw".to_string(),
             feed_capacity: LocalFeed::DEFAULT_CAPACITY,
+            file_poll_ms: 1000,
         }
     }
 }
@@ -133,10 +138,11 @@ impl StoreConfig {
             Arc<dyn gw_core::ports::EntityStore>,
             Arc<dyn gw_core::ports::BlobStore>,
         ) = if self.records == RecordsBackend::File {
-            (
-                Arc::new(FileEntityStore::new(&self.data_dir, feed.clone())),
-                Arc::new(FileBlobStore::new(&self.data_dir)),
-            )
+            let entities = Arc::new(FileEntityStore::new(&self.data_dir, feed.clone()));
+            if self.file_poll_ms > 0 {
+                entities.watch(std::time::Duration::from_millis(self.file_poll_ms));
+            }
+            (entities, Arc::new(FileBlobStore::new(&self.data_dir)))
         } else {
             (
                 Arc::new(MemoryEntityStore::new(feed.clone())),

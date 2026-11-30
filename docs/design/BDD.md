@@ -179,6 +179,13 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the management API status is <n>`
 - `Then the management API JSON at "<path>" is "<value>"`
 
+**A second process** (`steps/second_process.rs`; another gateway on the same data directory)
+
+- `Given a second gateway process on the same data directory`
+- `When the second process calls the management API <VERB> <path>` (`... with body:` + JSON
+  docstring); returns once the first gateway serves the change
+- `When the second process deploys the Apigee bundle "<path>" to "<env>"`
+
 **Time** (`steps/time.rs`)
 
 - `Given the clock advances <n> second(s)` (also `minute`, `hour`, `day`)

@@ -33,6 +33,8 @@ pub struct GatewayWorld {
     pub report: Option<Report>,
     /// What the backend answers once its queue is empty.
     pub backend_reply: Option<Message>,
+    /// A second gateway on the same data directory, when a step started one.
+    pub second: Option<crate::second::Second>,
 }
 
 impl std::fmt::Debug for GatewayWorld {
