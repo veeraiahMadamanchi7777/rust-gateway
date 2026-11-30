@@ -12,6 +12,10 @@ jobs:
       - run: cargo test --locked --workspace --features javascript
       - run: bash scripts/check-sizes.sh
   container:
+    needs: test
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,3 +30,31 @@ jobs:
           kubectl create configmap gateway-config --from-file=deploy/gateway.yaml
           kubectl apply -f deploy/kubernetes.yaml
           kubectl rollout status deployment/gateway --timeout=180s
+          pod=$(kubectl get pods -l app=gateway -o jsonpath='{.items[0].metadata.name}')
+          kubectl cp compat/oauth-token "$pod:/tmp/oauth-token"
+          kubectl exec "$pod" -- rust-gateway deploy /tmp/oauth-token --org acme --env test --url http://127.0.0.1:9080
+          for n in 4 2; do
+            kubectl scale deployment/gateway --replicas="$n"
+            kubectl rollout status deployment/gateway --timeout=180s
+            for pod in $(kubectl get pods -l app=gateway -o json | jq -r '.items[] | select(.metadata.deletionTimestamp == null) | .metadata.name'); do
+              kubectl port-forward "$pod" 18080:8080 >/tmp/gateway-forward.log 2>&1 &
+              forward=$!
+              for attempt in {1..30}; do
+                status=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost' http://localhost:18080/oauth/client_credential/whoami) || true
+                [[ "$status" == 401 ]] && break
+                sleep 1
+              done
+              kill "$forward"
+              wait "$forward" || true
+              test "$status" = 401
+            done
+          done
+      - name: Publish tested image on release tags
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag rust-gateway:ci "$image"
+          docker push "$image"
