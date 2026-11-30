@@ -1,0 +1,5 @@
+<XMLToJSON name="X2J-string">
+  <Source>xml.text</Source>
+  <OutputVariable>json.text</OutputVariable>
+  <Options/>
+</XMLToJSON>

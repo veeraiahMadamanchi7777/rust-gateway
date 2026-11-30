@@ -1,0 +1,6 @@
+<XMLToJSON name="X2J-null">
+  <Options>
+    <RecognizeNull>true</RecognizeNull>
+    <NullValue>not-present</NullValue>
+  </Options>
+</XMLToJSON>

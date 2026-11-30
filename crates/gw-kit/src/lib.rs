@@ -23,3 +23,7 @@ mod variable_writer;
 pub use inner_content::inner_content;
 pub use message_mutator::{MessageMutator, MutateError};
 pub use variable_writer::set_variable;
+
+mod conversion_io;
+
+pub use conversion_io::{ConversionIo, IoError};

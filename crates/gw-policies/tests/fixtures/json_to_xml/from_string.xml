@@ -1,0 +1,7 @@
+<JSONToXML name="J2X-string">
+  <Source>json.text</Source>
+  <OutputVariable>xml.text</OutputVariable>
+  <Options>
+    <OmitXmlDeclaration>true</OmitXmlDeclaration>
+  </Options>
+</JSONToXML>

@@ -1,0 +1,8 @@
+<XMLToJSON name="X2J-attrs">
+  <Options>
+    <AttributeBlockName>FOO_BLOCK</AttributeBlockName>
+    <AttributePrefix>BAR_</AttributePrefix>
+    <OutputPrefix>{ "result": </OutputPrefix>
+    <OutputSuffix>}</OutputSuffix>
+  </Options>
+</XMLToJSON>

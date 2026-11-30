@@ -1,0 +1,4 @@
+<JSONToXML name="J2X-new">
+  <Source>request</Source>
+  <OutputVariable>converted</OutputVariable>
+</JSONToXML>

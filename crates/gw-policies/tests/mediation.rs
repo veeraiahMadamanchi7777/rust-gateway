@@ -9,5 +9,9 @@ mod assign_message;
 mod assign_message_targets;
 #[path = "mediation/extract_variables.rs"]
 mod extract_variables;
+#[path = "mediation/json_to_xml.rs"]
+mod json_to_xml;
 #[path = "mediation/raise_fault.rs"]
 mod raise_fault;
+#[path = "mediation/xml_to_json.rs"]
+mod xml_to_json;

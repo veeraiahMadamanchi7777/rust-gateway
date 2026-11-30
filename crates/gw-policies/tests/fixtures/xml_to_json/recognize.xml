@@ -1,0 +1,7 @@
+<XMLToJSON name="X2J-recognize">
+  <Options>
+    <RecognizeNumber>true</RecognizeNumber>
+    <RecognizeBoolean>true</RecognizeBoolean>
+    <RecognizeNull>true</RecognizeNull>
+  </Options>
+</XMLToJSON>

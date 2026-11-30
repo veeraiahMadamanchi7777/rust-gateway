@@ -1,0 +1,8 @@
+<XMLToJSON name="X2J-unwrap">
+  <Options>
+    <TreatAsArray>
+      <Path unwrap="true">teachers/teacher</Path>
+      <Path unwrap="true">teachers/teacher/studentnames/name</Path>
+    </TreatAsArray>
+  </Options>
+</XMLToJSON>

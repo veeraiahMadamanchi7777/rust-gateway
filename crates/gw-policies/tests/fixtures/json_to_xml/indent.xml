@@ -1,0 +1,6 @@
+<JSONToXML name="J2X-indent">
+  <Options>
+    <OmitXmlDeclaration>true</OmitXmlDeclaration>
+    <Indent>true</Indent>
+  </Options>
+</JSONToXML>

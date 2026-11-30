@@ -1,0 +1,16 @@
+<JSONToXML name="J2X-options">
+  <Options>
+    <OmitXmlDeclaration>true</OmitXmlDeclaration>
+    <NamespaceBlockName>#namespaces</NamespaceBlockName>
+    <DefaultNamespaceNodeName>$default</DefaultNamespaceNodeName>
+    <NamespaceSeparator>:</NamespaceSeparator>
+    <AttributeBlockName>#attrs</AttributeBlockName>
+    <AttributePrefix>@</AttributePrefix>
+    <ObjectRootElementName>Root</ObjectRootElementName>
+    <ArrayRootElementName>Array</ArrayRootElementName>
+    <ArrayItemElementName>Item</ArrayItemElementName>
+    <TextNodeName>#text</TextNodeName>
+    <NullValue>I_AM_NULL</NullValue>
+    <InvalidCharsReplacement>_</InvalidCharsReplacement>
+  </Options>
+</JSONToXML>
