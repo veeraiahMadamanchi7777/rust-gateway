@@ -25,6 +25,10 @@
         <Condition>request.verb != "OPTIONS"</Condition>
       </Step>
       <Step>
+        <Name>Q-ProductQuota</Name>
+        <Condition>request.verb != "OPTIONS"</Condition>
+      </Step>
+      <Step>
         <Name>AM-RemoveApiKey</Name>
       </Step>
     </Request>

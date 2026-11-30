@@ -160,6 +160,7 @@ fn unsupported_policy_kinds_are_reported_against_a_registry() {
         "VerifyAPIKey",
         "AssignMessage",
         "ExtractVariables",
+        "Quota",
     ] {
         registry.register(kind, |_| {
             Err(gw_core::ConfigError::new("test", "not built"))

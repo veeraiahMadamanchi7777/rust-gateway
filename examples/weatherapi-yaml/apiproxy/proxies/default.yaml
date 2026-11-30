@@ -19,6 +19,8 @@ ProxyEndpoint:
       - Name: SA-RateLimit
       - Name: VA-VerifyKey
         Condition: request.verb != "OPTIONS"
+      - Name: Q-ProductQuota
+        Condition: request.verb != "OPTIONS"
       - Name: AM-RemoveApiKey
     Response: null
   Flows:

@@ -4,7 +4,7 @@
 use crate::deployment::{DeploymentBuilder, DeploymentHandle};
 use crate::spec::DeploymentSpec;
 use async_trait::async_trait;
-use gw_core::ports::{Change, ChangeFeed, EntityKind, StoreResult};
+use gw_core::ports::{Change, ChangeFeed, ChangeStream, EntityKind, StoreResult};
 use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -104,12 +104,18 @@ impl FeedSubscriber {
     }
 
     /// Follow the feed until it closes.
-    pub async fn run(mut self, feed: &dyn ChangeFeed) -> StoreResult<()> {
-        let mut changes = feed.subscribe().await?;
+    pub async fn run(self, feed: &dyn ChangeFeed) -> StoreResult<()> {
+        self.follow(feed.subscribe().await?).await;
+        Ok(())
+    }
+
+    /// Follow a stream subscribed earlier. Subscribing before
+    /// [`bootstrap`](Self::bootstrap) means no change made while the first
+    /// snapshot loads is missed.
+    pub async fn follow(mut self, mut changes: Box<dyn ChangeStream>) {
         while let Some(change) = changes.next().await {
             let outcome = self.on_change(&change).await;
             *self.last_error.lock().unwrap() = outcome.err().map(|e| e.to_string());
         }
-        Ok(())
     }
 }

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "weather-basic",
+    "displayName": "Weather Basic",
+    "approvalType": "auto",
+    "environments": ["test"],
+    "proxies": ["weatherapi"],
+    "apiResources": ["/**"],
+    "quota": "100",
+    "quotaInterval": "1",
+    "quotaTimeUnit": "minute",
+    "attributes": [{"name": "access", "value": "public"}]
+  }
+]

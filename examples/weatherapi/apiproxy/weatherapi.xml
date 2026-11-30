@@ -9,6 +9,7 @@
     <Policy>AM-InvalidKey</Policy>
     <Policy>AM-RemoveApiKey</Policy>
     <Policy>EV-Location</Policy>
+    <Policy>Q-ProductQuota</Policy>
     <Policy>RF-UnknownResource</Policy>
     <Policy>SA-RateLimit</Policy>
     <Policy>VA-VerifyKey</Policy>

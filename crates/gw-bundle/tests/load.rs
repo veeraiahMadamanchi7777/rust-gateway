@@ -12,7 +12,8 @@ fn proxy_bundle_loads_into_the_typed_model() {
         (proxy.name.as_str(), proxy.revision.as_str()),
         ("weatherapi", "1")
     );
-    assert_eq!(proxy.policies.len(), 8);
+    assert_eq!(proxy.policies.len(), 9);
+    assert_eq!(proxy.policies["Q-ProductQuota"].kind, "Quota");
     assert_eq!(proxy.policies["SA-RateLimit"].kind, "SpikeArrest");
 
     let endpoint = &proxy.proxy_endpoints[0];
@@ -25,7 +26,11 @@ fn proxy_bundle_loads_into_the_typed_model() {
         .iter()
         .map(|s| s.name.as_str())
         .collect();
-    assert_eq!(pre, ["SA-RateLimit", "VA-VerifyKey", "AM-RemoveApiKey"]);
+    let quota = "Q-ProductQuota";
+    assert_eq!(
+        pre,
+        ["SA-RateLimit", "VA-VerifyKey", quota, "AM-RemoveApiKey"]
+    );
     assert_eq!(
         endpoint.pre_flow.request[1]
             .condition

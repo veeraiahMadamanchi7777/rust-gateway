@@ -1,0 +1,15 @@
+Quota:
+  continueOnError: false
+  enabled: true
+  name: Q-ProductQuota
+  DisplayName: Q-ProductQuota
+  Identifier:
+    ref: verifyapikey.VA-VerifyKey.client_id
+  UseQuotaConfigInAPIProduct:
+    stepName: VA-VerifyKey
+    DefaultConfig:
+      Allow: 1000
+      Interval: 1
+      TimeUnit: minute
+  Distributed: true
+  Synchronous: true

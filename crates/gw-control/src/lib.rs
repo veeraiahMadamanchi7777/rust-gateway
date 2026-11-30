@@ -5,6 +5,8 @@
 
 pub mod records;
 
+mod check;
 mod loader;
 
+pub use check::{BuildCheck, DeployCheck};
 pub use loader::StoreLoader;

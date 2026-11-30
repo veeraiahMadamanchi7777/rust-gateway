@@ -1,0 +1,3 @@
+[
+  {"name": "urlMapper", "entry": [{"name": "forecast", "value": "/data/2.5/forecast"}]}
+]

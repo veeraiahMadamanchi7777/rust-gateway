@@ -1,0 +1,5 @@
+{
+  "hugh@example.com": [
+    {"name": "hughapp", "apiProducts": ["weather-basic"], "callbackUrl": "http://weatherapp.com", "scopes": []}
+  ]
+}

@@ -1,0 +1,5 @@
+[
+  {"name": "weather-backend-1", "host": "127.0.0.1", "isEnabled": true, "port": 8081},
+  {"name": "weather-backend-2", "host": "127.0.0.1", "isEnabled": true, "port": 8081},
+  {"name": "weather-backend-dr", "host": "127.0.0.1", "isEnabled": true, "port": 8081}
+]

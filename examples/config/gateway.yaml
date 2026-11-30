@@ -1,0 +1,31 @@
+# rust-gateway run --config examples/config/gateway.yaml
+organization: acme
+
+# API traffic. Add `tls: {cert: server.pem, key: server.key}` for HTTPS
+# (HTTP/2 by ALPN); without it the port speaks HTTP/1.1 and h2c.
+traffic:
+  listen: 0.0.0.0:8080
+
+# The management API (Apigee paths, /v1/organizations/{org}/...).
+# Prefer admin_token_env so the token is not kept in the file.
+management:
+  listen: 127.0.0.1:9080
+  admin_token_env: GW_ADMIN_TOKEN
+
+# Records and bundle zips are kept as files here.
+data_dir: ./data
+
+# Which adapter backs each store. For several instances sharing state:
+#   store: {records: redis, hot: redis, redis_url: "redis://127.0.0.1:6379"}
+store:
+  records: file
+  hot: memory
+
+# Created at start-up when missing; manage them later through the API.
+environments: [test]
+env_groups:
+  - name: default
+    hostnames: [localhost, 127.0.0.1]
+    environments: [test]
+
+access_log: true

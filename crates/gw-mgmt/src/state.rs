@@ -1,20 +1,6 @@
-use async_trait::async_trait;
-use gw_control::records::BundleType;
+pub use gw_control::DeployCheck;
 use gw_core::ports::{BlobStore, EntityStore};
 use std::sync::Arc;
-
-/// A trial of a deployment before it is recorded: the gateway builds the
-/// environment with the new revision and reports why it would fail.
-#[async_trait]
-pub trait DeployCheck: Send + Sync {
-    async fn check(
-        &self,
-        env: &str,
-        kind: BundleType,
-        name: &str,
-        revision: &str,
-    ) -> Result<(), String>;
-}
 
 /// What every handler reaches.
 #[derive(Clone)]

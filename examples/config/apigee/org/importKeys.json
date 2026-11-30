@@ -1,0 +1,7 @@
+{
+  "hugh@example.com": {
+    "hughapp": [
+      {"consumerKey": "imported-weather-key", "consumerSecret": "imported-weather-secret", "apiProducts": ["weather-basic"]}
+    ]
+  }
+}
