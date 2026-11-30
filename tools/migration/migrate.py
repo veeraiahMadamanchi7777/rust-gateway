@@ -91,12 +91,14 @@ def mule(doc):
         for rule in route.get("rules", [{}]):
             fields(rule, "path", "Flex rule")
             prefix = ""
+            captured = ""
             if rule:
-                match = re.fullmatch(r"((?:/[A-Za-z0-9_-]+)+)\(/\.\*\)", rule["path"])
+                match = re.fullmatch(r"((?:/[A-Za-z0-9_-]+)*)\(((?:/[A-Za-z0-9_-]+)*)/\.\*\)", rule["path"])
                 if not match:
                     raise ValueError("unsupported Flex path rule")
-                prefix = match[1]
-            rows.append((doc["metadata"]["name"], (base + prefix) or "/", target.rstrip("/") + destination))
+                captured = match[2]
+                prefix = match[1] + captured
+            rows.append((doc["metadata"]["name"], (base + prefix) or "/", target.rstrip("/") + destination + captured))
     return rows
 
 
