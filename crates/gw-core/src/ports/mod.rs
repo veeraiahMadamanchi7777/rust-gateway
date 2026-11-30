@@ -1,0 +1,26 @@
+//! Ports: the traits through which the runtime, the policies and the
+//! management API reach state. Adapters (memory, file, Redis) implement
+//! them in `gw-store`; nothing outside that crate names a concrete store.
+//!
+//! Two groups, because they scale differently:
+//! - records that every instance must agree on ([`EntityStore`],
+//!   [`BlobStore`], and [`ChangeFeed`] to hear about changes), and
+//! - hot per-request state ([`CounterStore`], [`CacheStore`]).
+
+mod blob_store;
+mod cache_store;
+mod change_feed;
+mod clock;
+mod counter_store;
+mod entity;
+mod entity_store;
+mod error;
+
+pub use blob_store::BlobStore;
+pub use cache_store::CacheStore;
+pub use change_feed::{Change, ChangeFeed, ChangeStream};
+pub use clock::{Clock, SystemClock};
+pub use counter_store::CounterStore;
+pub use entity::{EntityKey, EntityKind, Record, Scope};
+pub use entity_store::{EntityStore, Expected};
+pub use error::{StoreError, StoreResult};

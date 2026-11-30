@@ -1,0 +1,67 @@
+use serde::{Deserialize, Serialize};
+
+/// The kinds of record the gateway keeps. Names follow Apigee's entities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum EntityKind {
+    ApiProxy,
+    ProxyRevision,
+    SharedFlow,
+    SharedFlowRevision,
+    Deployment,
+    TargetServer,
+    KeyValueMap,
+    FlowHook,
+    Reference,
+    EnvGroup,
+    ApiProduct,
+    Developer,
+    App,
+    Credential,
+    AccessToken,
+}
+
+/// Where a record lives inside an organization.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Scope {
+    Organization,
+    Environment(String),
+    Proxy(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct EntityKey {
+    pub org: String,
+    pub scope: Scope,
+    pub kind: EntityKind,
+    pub name: String,
+}
+
+impl EntityKey {
+    pub fn new(org: &str, scope: Scope, kind: EntityKind, name: &str) -> Self {
+        EntityKey {
+            org: org.to_string(),
+            scope,
+            kind,
+            name: name.to_string(),
+        }
+    }
+
+    /// A stable path for the record, usable as a file path or a store key,
+    /// for example `acme/env/test/TargetServer/target1`.
+    pub fn path(&self) -> String {
+        let scope = match &self.scope {
+            Scope::Organization => "org".to_string(),
+            Scope::Environment(env) => format!("env/{env}"),
+            Scope::Proxy(proxy) => format!("proxy/{proxy}"),
+        };
+        format!("{}/{}/{:?}/{}", self.org, scope, self.kind, self.name)
+    }
+}
+
+/// A stored record. `version` increases by one on every write.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Record {
+    pub key: EntityKey,
+    pub version: u64,
+    pub body: serde_json::Value,
+}

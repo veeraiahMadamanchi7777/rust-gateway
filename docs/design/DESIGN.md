@@ -12,10 +12,9 @@ New direction from the user:
 2. **Build the reusable pieces first**, with clear design patterns, before any feature.
 3. **A video** that explains the design and how the code base works.
 
-State of the repo: branch `claude/clever-einstein-2c2ney` has one crate, `crates/gw-model`
-(condition engine, templates, `Element`, `Value`; 11 tests pass). Two files already break the new
-size rule: `condition.rs` (557 lines) and `template.rs` (298). They are split in step 1 below; the
-logic and tests are kept.
+State of the repo: step 1 is done (`gw-core`, `gw-expr`, size checks), and the storage ports from
+step 2 are written. See "Scaling" and "Apigee build and deploy compatibility" below for the two
+additions made after the first version of this plan.
 
 ## Rules for every file
 
@@ -33,7 +32,7 @@ logic and tests are kept.
 
 | Pattern | Where | What it buys |
 |---|---|---|
-| **Ports and adapters** | Traits in `gw-core::ports`: `EntityStore`, `CounterStore`, `CacheStore`, `HttpClient`, `Clock`, `LogSink`. Adapters: memory, file, Redis, hyper. | Runtime and policies never name a concrete store or client; tests use fakes; Redis is a drop-in. |
+| **Ports and adapters** | Traits in `gw-core::ports`: `EntityStore`, `BlobStore`, `ChangeFeed`, `CounterStore`, `CacheStore`, `Clock` (built), `HttpClient`, `LogSink` (step 2). Adapters: memory, file, Redis, hyper. | Runtime and policies never name a concrete store or client; tests use fakes; Redis is a drop-in. |
 | **Registry + factory** | `PolicyRegistry` maps a policy kind (`"SpikeArrest"`) to a `PolicyFactory`. | Adding a policy is one new file and one `register` line. Nothing else changes. |
 | **Strategy** | `Balancer` (round robin, weighted, least connections), `QuotaWindow` (calendar, rolling, flexi), `HealthProbe` (TCP, HTTP), `ElementSource` (XML, YAML), `BundleSource` (directory, zip). | Each variant is a small file behind one trait. |
 | **Pipeline (chain of steps)** | One `StepRunner` executes a list of steps. | The same code runs proxy flows, target flows, fault rules, shared flows and flow hooks. |
@@ -81,6 +80,75 @@ gw-testkit   shared test helpers (dev-dependency)
 
 `gw-policies` never depends on `gw-runtime`: policies see only the `Policy` trait and the
 context from `gw-core`. That is what makes them testable alone and safe to write in parallel.
+
+## Scaling: several instances that agree
+
+The first plan kept API keys, products and deployments in local files, so a second instance would
+not see a key created or a proxy deployed on the first. This section closes that gap.
+
+**Shape: a control plane and a data plane, as in Apigee.**
+
+```
+management API  --writes-->  EntityStore + BlobStore  --ChangeFeed-->  every gateway instance
+(control plane)              (system of record)                        (data plane, in-memory snapshot)
+```
+
+- **Writes** go through the management API into the `EntityStore` (records) and the `BlobStore`
+  (bundle archives). Each write carries the version the writer expects (`Expected::Absent`,
+  `Expected::Version(n)`), so two management instances cannot silently overwrite each other.
+- **Reads on the request path never touch the store.** Each gateway instance holds an immutable
+  in-memory snapshot and serves every request from it.
+- **Propagation** is the `ChangeFeed`. Every instance subscribes; on a change it reloads only the
+  affected record and swaps a new snapshot in atomically. A `Resync` event (sent after a reconnect
+  or when a subscriber falls behind) makes the instance reload everything, so a missed message
+  cannot leave an instance stale for good.
+- **Start-up:** an instance loads the full snapshot before it accepts traffic, and reports ready
+  only then, so a load balancer never routes to a half-configured instance.
+
+**Adapters, chosen by configuration at start-up (strategy behind the ports):**
+
+| Port | Single instance | Several instances |
+|---|---|---|
+| `EntityStore`, `BlobStore` | JSON files in the data directory | Redis |
+| `ChangeFeed` | in-process channel | Redis pub/sub, plus a periodic version check as a safety net |
+| `CounterStore`, `CacheStore` | memory | Redis |
+
+Redis is used for the shared case because it is the one optional service already chosen; it must
+run with persistence switched on, since it then holds the API keys. A PostgreSQL adapter can be
+added later behind the same traits without touching the runtime, the policies or the management
+API.
+
+**State that stays per instance on purpose:** load-balancer failure counts and health checks
+(each instance judges the backends it can reach) and SpikeArrest smoothing (as in Apigee).
+
+**Code:** the ports are in `crates/gw-core/src/ports/` (built): `EntityStore`, `BlobStore`,
+`ChangeFeed`, `CounterStore`, `CacheStore`, `Clock`. Adapters go in `gw-store` in step 4; the
+snapshot builder and the feed subscriber go in `gw-runtime`.
+
+## Apigee build and deploy compatibility
+
+Reading of the requirement: what an existing Apigee build produces and deploys must work against
+this gateway without being rewritten. Three parts:
+
+1. **Bundle archives.** A zip with `apiproxy/` or `sharedflowbundle/` at its root, as produced by
+   the Apigee Maven deploy plugin or `apigeecli`, is accepted as it is, both by the CLI and by the
+   import API. `BundleSource` (directory, zip) covers this in step 3.
+2. **Management API shape.** Import and deploy use Apigee's paths and parameters:
+   `POST /v1/organizations/{org}/apis?action=import&name={name}` with the zip as the body,
+   `POST /v1/organizations/{org}/environments/{env}/apis/{api}/revisions/{rev}/deployments`,
+   `DELETE` on the same path to undeploy, and the same for `sharedflows`. Tooling that can be
+   pointed at a different API host can then deploy here; for tooling that cannot,
+   `rust-gateway deploy` does the same calls.
+3. **Environment configuration files.** The JSON files Apigee build tooling keeps beside the
+   proxies (target servers, KVMs, caches, flow hooks, references per environment; API products,
+   developers and developer apps per organization) are loaded by `rust-gateway apply <dir>` and
+   written through the same `EntityStore`. Per-environment token replacement at package time
+   (the deploy plugin's `config.json`) is applied by the same command.
+
+Not yet verified against the tools themselves: the exact file names and directory layout of the
+configuration files, and the request format each tool sends on import. Those are checked against
+the tools' documentation and a real build when step 3 and the management API are written, and
+this section is corrected if they differ.
 
 ## Order of work
 
