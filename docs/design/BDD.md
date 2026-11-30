@@ -120,6 +120,8 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Given a proxy "<name>" with base path "<path>" that runs "<P1, P2>" on the request`
   (`... and "<P3>" on the response`): a pass-through proxy around inline policies
 - `Given the inline bundle is deployed to "<env>"` / `When I deploy the inline bundle to "<env>"`
+- `Given the inline bundle is converted to YAML and deployed to "<env>"` (also `... to YAML and
+  back to XML and deployed ...`; `steps/convert.rs`): the bundle goes through `rust-gateway convert` first
 - `Then the deployment succeeds` / `is refused` / `Then the deployment error mentions "<text>"`
 
 **Consumers** (`steps/consumers.rs`, through the management API)
@@ -189,6 +191,9 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the migration report lists "<policy name or file>" as "<supported | partially supported | unsupported>"`
 - `Then the migration report mentions "<text>"`
 - `Then the migrate-check exit code is <n>`
+
+A `Scenario Outline` cannot hold XML in a docstring (`<Name>` is read as a placeholder); write
+plain scenarios instead.
 
 A string holding double quotes is written in single quotes:
 `'ApiKey realm="orders"'`.
