@@ -1,0 +1,7 @@
+<InvalidateCache name="IC-1">
+  <CacheKey>
+    <Prefix>UserToken</Prefix>
+    <KeyFragment>apiAccessToken</KeyFragment>
+    <KeyFragment ref="request.queryparam.client_id"/>
+  </CacheKey>
+</InvalidateCache>

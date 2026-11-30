@@ -44,6 +44,11 @@ impl CacheKeyBuilder {
         })
     }
 
+    /// The `<CacheResource>` name; `None` for the shared default cache.
+    pub fn resource(&self) -> Option<&str> {
+        self.resource.as_deref()
+    }
+
     /// The part of the key every entry of this policy's scope shares.
     /// Removing by this prefix purges the scope (`PurgeChildEntries`).
     pub fn scope_prefix(&self, org: &str, env: &str, vars: &dyn Variables) -> String {

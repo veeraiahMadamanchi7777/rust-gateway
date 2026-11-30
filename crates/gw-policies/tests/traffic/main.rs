@@ -4,7 +4,9 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod cache;
 mod quota;
 mod quota_config;
 mod reset_quota;
+mod response_cache;
 mod spike_arrest;

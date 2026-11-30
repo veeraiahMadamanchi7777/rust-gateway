@@ -1,0 +1,8 @@
+<LookupCache name="LC-1">
+  <CacheKey>
+    <Prefix>UserToken</Prefix>
+    <KeyFragment>apiAccessToken</KeyFragment>
+    <KeyFragment ref="request.queryparam.client_id"/>
+  </CacheKey>
+  <AssignTo>cached.token</AssignTo>
+</LookupCache>
