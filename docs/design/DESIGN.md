@@ -1,0 +1,143 @@
+# Rust API gateway modelled on Apigee — reuse-first plan
+
+## Context
+
+The goal is unchanged: an API gateway in Rust with Apigee's features and configuration format
+(XML bundles plus a YAML equivalent, management API, embedded JavaScript, files + memory with
+optional Redis). The feature scope and phase contents approved earlier still stand.
+
+New direction from the user:
+
+1. **No huge files.** Reusability is the main goal.
+2. **Build the reusable pieces first**, with clear design patterns, before any feature.
+3. **A video** that explains the design and how the code base works.
+
+State of the repo: branch `claude/clever-einstein-2c2ney` has one crate, `crates/gw-model`
+(condition engine, templates, `Element`, `Value`; 11 tests pass). Two files already break the new
+size rule: `condition.rs` (557 lines) and `template.rs` (298). They are split in step 1 below; the
+logic and tests are kept.
+
+## Rules for every file
+
+- **Size:** at most 200 lines per source file and 40 lines per function. Tests live in a sibling
+  `tests.rs` or the crate's `tests/` directory, never at the bottom of the file they test.
+- **One concept per file.** One policy per file, one load-balancing algorithm per file, one
+  validation rule per file.
+- **No copy-paste.** Anything needed by two modules moves into `gw-kit` (below) before the second
+  use is written.
+- **Enforced, not just promised:** `scripts/check-sizes.sh` fails the build over the limits, and
+  clippy runs with `too_many_lines` and `cognitive_complexity` as errors. Both run in CI and in
+  the verification step of every phase.
+
+## Design patterns and where each is used
+
+| Pattern | Where | What it buys |
+|---|---|---|
+| **Ports and adapters** | Traits in `gw-core::ports`: `EntityStore`, `CounterStore`, `CacheStore`, `HttpClient`, `Clock`, `LogSink`. Adapters: memory, file, Redis, hyper. | Runtime and policies never name a concrete store or client; tests use fakes; Redis is a drop-in. |
+| **Registry + factory** | `PolicyRegistry` maps a policy kind (`"SpikeArrest"`) to a `PolicyFactory`. | Adding a policy is one new file and one `register` line. Nothing else changes. |
+| **Strategy** | `Balancer` (round robin, weighted, least connections), `QuotaWindow` (calendar, rolling, flexi), `HealthProbe` (TCP, HTTP), `ElementSource` (XML, YAML), `BundleSource` (directory, zip). | Each variant is a small file behind one trait. |
+| **Pipeline (chain of steps)** | One `StepRunner` executes a list of steps. | The same code runs proxy flows, target flows, fault rules, shared flows and flow hooks. |
+| **Composite** | `VariableScope`: a chain of `VariableProvider`s, one per namespace (`request.*`, `response.*`, `system.*`, custom). | New variable namespaces plug in without touching the context. |
+| **Observer** | `FlowObserver` receives step, flow and fault events. | Trace, metrics and access log are observers; the engine contains no logging code. |
+| **Rule objects** | `ValidationRule` trait, one rule per file, run over a loaded bundle. | Validation grows by adding files. |
+| **Immutable snapshot + atomic swap** | A deployment is an immutable `Arc<Deployment>` swapped with `arc-swap`. | Hot deploys with no locks on the request path. |
+| **Typed reader** | `ElementReader` turns an `Element` into typed fields with uniform errors (file, element path, reason). | Every policy parses its config the same way in a few lines. |
+
+## Reusable kit (`gw-kit`) — built before any policy
+
+Each item is used by at least two features, which is why it is shared:
+
+| Kit module | Used by |
+|---|---|
+| `ElementReader` (required/optional text, bool, int, duration, template) | every policy, endpoints, target servers |
+| `RefOrValue<T>` — the `<X ref="var">default</X>` idiom | Quota, SpikeArrest, caches, JWT, KVM, ServiceCallout |
+| `MessageMutator` — Add / Set / Copy / Remove of headers, query, form, payload, status, verb | AssignMessage, RaiseFault, ServiceCallout request, fault responses |
+| `MessageRef` — resolve `request`, `response`, `message` or a named custom message | ExtractVariables, threat protection, transforms, JavaScript |
+| `PatternExtractor` — `{name}` capture patterns | ExtractVariables, path matching |
+| `RateWindow` + `CounterStore` | SpikeArrest, Quota, ResetQuota, LLM-style limits later |
+| `CacheKeyBuilder` + `CacheStore` | ResponseCache, PopulateCache, LookupCache, InvalidateCache, KVM read cache |
+| `OutboundCall` — one HTTP call with TLS, timeout, load balancer | target endpoint, ServiceCallout, health monitor, JavaScript `httpClient` |
+| `CredentialSource` — read a key or token from header, query or variable | VerifyAPIKey, OAuthV2, BasicAuthentication, JWT |
+| `JwtCodec` | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
+| `fault!` catalog — name, error code, status, message per fault | every policy and the runtime |
+| `gw-testkit` (dev only): mock backend, bundle builder, fake clock, in-memory stores | every crate's tests |
+
+## Crate layout (replaces the earlier table)
+
+Dependencies point one way only, top to bottom:
+
+```
+gw-core      values, Element, Fault, message + context types, ports (traits)
+gw-expr      conditions, templates, path/glob patterns          -> core
+gw-bundle    typed bundle model, XML/YAML loaders, validation   -> core, expr
+gw-kit       the reusable building blocks above                 -> core, expr
+gw-store     memory, file and Redis adapters for the ports      -> core
+gw-policies  one file per policy, built only from kit pieces    -> core, expr, kit
+gw-runtime   listener, router, StepRunner, targets, observers   -> all above
+gw-mgmt      management REST API                                -> core, bundle, store
+gateway      binary: wiring only (registry, adapters, config)
+gw-testkit   shared test helpers (dev-dependency)
+```
+
+`gw-policies` never depends on `gw-runtime`: policies see only the `Policy` trait and the
+context from `gw-core`. That is what makes them testable alone and safe to write in parallel.
+
+## Order of work
+
+**Step 0 – Design video** (details below). Made first, from this plan, so the design is agreed
+before code is written.
+
+**Step 1 – Core and expressions.** Split `gw-model` into `gw-core` and `gw-expr`.
+`condition.rs` becomes `condition/{lexer,parser,ast,eval,compare}.rs`; patterns move to
+`pattern/{glob,path}.rs`; `template.rs` becomes `template/{parse,render}.rs` plus
+`functions/{string,hash,encode,random}.rs` behind a small function registry. Existing tests move
+to `tests/`. Add the size check script and clippy settings.
+
+**Step 2 – Ports and contracts.** In `gw-core`: `Policy` trait, `MessageContext`, `Message`,
+`Fault`, `VariableProvider`, `FlowObserver`, and the port traits. No implementations yet. This is
+the interface every later piece builds against.
+
+**Step 3 – Bundle.** `gw-bundle`: `ElementSource` (XML, YAML), `BundleSource` (directory, zip),
+typed model (one file per type: proxy endpoint, target endpoint, flow, step, fault rule, route
+rule, policy definition), validation rules, `validate` and `convert` commands.
+
+**Step 4 – Kit, stores, testkit.** Everything in the kit table, the memory and file adapters, and
+`gw-testkit`. Each kit module ships with its own tests.
+
+**Step 5 onward – Features, as already approved,** now assembled from the kit: runtime core,
+targets, policies, shared flows and flow hooks, management API, operations. Steps 5+ are where
+parallel sessions become safe, because the contracts from step 2 are fixed.
+
+A feature may not start until the kit pieces it needs exist. If a feature needs something new
+that a second feature will also need, it goes into the kit first.
+
+## The design video
+
+- **Form:** an animated walkthrough of about two to three minutes, with on-screen captions and no
+  voice-over (there is no speech tool in this environment). Delivered two ways: as an MP4 file
+  (rendered here with headless Chromium and `ffmpeg`, both installed) and as an animated page
+  linked from the existing design canvas.
+- **Scenes:**
+  1. What the gateway is: client, gateway, backends.
+  2. The crate layers and the one-way dependency rule.
+  3. Loading a bundle: XML or YAML → `Element` → typed model → validation → deployment snapshot.
+  4. One request, step by step through the pipeline, with the flow order lighting up in turn.
+  5. Anatomy of a policy: registry → factory → `ElementReader` → kit pieces → `execute`.
+  6. What happens on a fault: the two FaultRule directions and the default rule.
+  7. Ports and adapters: memory today, Redis by swapping one adapter.
+  8. Adding a new policy: one file, one register line.
+- **Honesty note in the video:** scenes describe the planned design; parts already built
+  (conditions, templates) are marked as built.
+- The video is regenerated at the end of the build so it matches the final code.
+
+## Verification
+
+- `cargo test --workspace`, `cargo clippy --workspace -- -D warnings`, `cargo fmt --check`.
+- `scripts/check-sizes.sh` reports no file over 200 lines and no function over 40.
+- A dependency check (`cargo tree` per crate) confirms `gw-policies` does not depend on
+  `gw-runtime` and nothing depends upward.
+- After step 1 the 11 existing tests still pass unchanged in their new location.
+- Kit modules: each has tests using `gw-testkit` fakes only, with no network.
+- Video: the MP4 plays end to end; I check the frames of each scene before sending it.
+- Feature-phase verification stays as approved earlier (integration tests against a mock
+  backend, management API tests, manual `curl` check).
