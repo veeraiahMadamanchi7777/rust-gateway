@@ -10,6 +10,7 @@ pub mod instance;
 pub mod kvm_feed;
 pub mod migrate;
 pub mod progress;
+mod safety_net;
 pub mod wiring;
 
 pub use config::GatewayConfig;

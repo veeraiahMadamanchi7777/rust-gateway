@@ -186,6 +186,10 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
   docstring); returns once the first gateway serves the change
 - `When the second process deploys the Apigee bundle "<path>" to "<env>"`
 
+**Reload** (`steps/reload.rs`)
+
+- `Then the gateway has parsed <n> bundle archive(s)` (unzipped and parsed since it started)
+
 **Time** (`steps/time.rs`)
 
 - `Given the clock advances <n> second(s)` (also `minute`, `hour`, `day`)

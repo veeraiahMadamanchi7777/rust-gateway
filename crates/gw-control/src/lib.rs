@@ -7,6 +7,8 @@ pub mod records;
 
 mod check;
 mod loader;
+mod version_check;
 
 pub use check::{BuildCheck, DeployCheck};
 pub use loader::StoreLoader;
+pub use version_check::VersionCheck;

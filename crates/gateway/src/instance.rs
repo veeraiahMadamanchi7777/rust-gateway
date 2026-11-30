@@ -21,6 +21,8 @@ pub struct Instance {
     pub management: SocketAddr,
     /// How far this instance has followed the change feed.
     pub progress: FeedProgress,
+    /// The loader behind the snapshot.
+    pub loader: Arc<StoreLoader>,
     server: ServerHandle,
     tasks: Vec<JoinHandle<()>>,
 }
@@ -84,6 +86,7 @@ impl Instance {
         ));
         let builder = Arc::new(builder(config, &stores, wiring));
         let changes = stores.feed.subscribe().await.map_err(text)?;
+        let changes = config.version_check(changes, entities.clone());
         let subscriber = FeedSubscriber::bootstrap(loader.clone(), builder.clone());
         let subscriber = subscriber.await.map_err(text)?;
         let gateway = Arc::new(Gateway::new(subscriber.handle()));
@@ -97,7 +100,8 @@ impl Instance {
         let token = config.admin_token()?;
         let state = MgmtState::new(&config.organization, entities, blobs, &token);
         let state = state.with_cache(stores.cache.clone());
-        let state = state.with_deploy_check(Arc::new(BuildCheck::new(loader, builder)));
+        let check = BuildCheck::new(loader.clone(), builder);
+        let state = state.with_deploy_check(Arc::new(check));
         let management = bind(config.management.listen, "management").await?;
         let management_addr = management.local_addr().map_err(text)?;
         tasks.push(gw_mgmt::serve(management, state));
@@ -105,6 +109,7 @@ impl Instance {
             traffic: server.addr,
             management: management_addr,
             progress,
+            loader,
             server,
             tasks,
         })
