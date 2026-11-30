@@ -1,0 +1,26 @@
+[package]
+name = "gw-policies"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["javascript"]
+javascript = ["dep:rquickjs"]
+
+[dependencies]
+gw-core.workspace = true
+gw-expr.workspace = true
+gw-kit.workspace = true
+async-trait = "0.1"
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_json_path = "0.7"
+roxmltree = "0.20"
+tokio = { version = "1", features = ["net", "io-util", "fs", "time"] }
+rquickjs = { version = "0.9", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "net", "io-util", "fs", "time"] }
