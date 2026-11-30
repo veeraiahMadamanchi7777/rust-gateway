@@ -7,6 +7,7 @@ pub mod backend;
 pub mod backend_received;
 pub mod bundles;
 pub mod consumers;
+pub mod files;
 pub mod inline;
 pub mod inline_short;
 pub mod management;

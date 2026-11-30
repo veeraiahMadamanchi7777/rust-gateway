@@ -6,15 +6,18 @@ use super::{AccessToken, AuthorizationCode, RefreshToken, CODE_PREFIX, REFRESH_P
 use gw_core::ports::{EntityKind, Scope, StoreResult};
 use gw_core::Services;
 use serde::de::DeserializeOwned;
+use sha2::{Digest, Sha256};
 
 const KIND: EntityKind = EntityKind::AccessToken;
+/// Longer tokens are stored under a digest.
+const MAX_NAME: usize = 128;
 
 fn refresh_name(token: &str) -> String {
-    format!("{REFRESH_PREFIX}{token}")
+    format!("{REFRESH_PREFIX}{}", name_of(token))
 }
 
 fn code_name(code: &str) -> String {
-    format!("{CODE_PREFIX}{code}")
+    format!("{CODE_PREFIX}{}", name_of(code))
 }
 
 /// A token value that would read another kind of record is no token.
@@ -22,20 +25,31 @@ fn plain(token: &str) -> bool {
     !token.is_empty() && !token.starts_with(REFRESH_PREFIX) && !token.starts_with(CODE_PREFIX)
 }
 
+/// The record name of a token. A long token (a third-party token may
+/// be up to 2 KB) is stored under its SHA-256 instead.
+fn name_of(token: &str) -> String {
+    if token.len() <= MAX_NAME {
+        return token.to_string();
+    }
+    let digest = Sha256::digest(token.as_bytes());
+    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("sha256-{hex}")
+}
+
 pub async fn access(services: &Services, token: &str) -> StoreResult<Option<AccessToken>> {
     if !plain(token) {
         return Ok(None);
     }
-    super::load(services, KIND, token).await
+    super::load(services, KIND, &name_of(token)).await
 }
 
 pub async fn save_access(services: &Services, token: &AccessToken) -> StoreResult<()> {
-    super::save(services, KIND, &token.access_token, token).await
+    super::save(services, KIND, &name_of(&token.access_token), token).await
 }
 
 pub async fn delete_access(services: &Services, token: &str) -> StoreResult<bool> {
     match plain(token) {
-        true => super::delete(services, KIND, token).await,
+        true => super::delete(services, KIND, &name_of(token)).await,
         false => Ok(false),
     }
 }
