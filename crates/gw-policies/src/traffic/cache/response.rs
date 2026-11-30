@@ -3,20 +3,17 @@
 //! the backend's answer.
 //!
 //! On a hit it fills `ctx.response` and sets `responsecache.<name>.cachehit`
-//! and [`CACHE_HIT`]; the runtime then skips the rest of the request flow
-//! and the target, and continues with the response flow.
+//! and `gw_kit::SKIP_TO_RESPONSE`; the runtime then skips the rest of the
+//! request flow and the target, and continues with the response flow.
 
 use super::expiry::ExpirySettings;
 use super::{entry, CacheTarget};
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Services, Value, Variables};
 use gw_expr::Condition;
-use gw_kit::ElementReader;
+use gw_kit::{ElementReader, SKIP_TO_RESPONSE};
 use std::sync::Arc;
 use std::time::Duration;
-
-/// Set to true when a ResponseCache policy answered the request.
-pub const CACHE_HIT: &str = "responsecache.cachehit";
 
 const FAMILY: &str = "responsecache";
 const ACCEPT_HEADERS: [&str; 4] = [
@@ -110,7 +107,7 @@ impl ResponseCache {
             Some(response) => {
                 ctx.response = response;
                 ctx.set(&self.var("cachehit"), true);
-                ctx.set(CACHE_HIT, true);
+                ctx.set(SKIP_TO_RESPONSE, true);
             }
             None => ctx.set(&self.var("invalidentry"), true),
         }

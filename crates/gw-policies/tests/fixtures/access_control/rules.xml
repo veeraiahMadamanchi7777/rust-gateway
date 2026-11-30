@@ -1,0 +1,13 @@
+<AccessControl name="AC-1">
+  <IPRules noRuleMatchAction="ALLOW">
+    <MatchRule action="ALLOW">
+      <SourceAddress mask="32">198.51.100.1</SourceAddress>
+    </MatchRule>
+    <MatchRule action="DENY">
+      <SourceAddress mask="24">198.51.100.1</SourceAddress>
+    </MatchRule>
+    <MatchRule action="DENY">
+      <SourceAddress mask="{blocked.mask}">{blocked.ip}</SourceAddress>
+    </MatchRule>
+  </IPRules>
+</AccessControl>

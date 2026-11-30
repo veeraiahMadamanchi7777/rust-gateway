@@ -4,6 +4,9 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod access_control;
+mod basic_authentication;
+mod cors;
 mod seed;
 mod verify_api_key;
 mod verify_api_key_products;
