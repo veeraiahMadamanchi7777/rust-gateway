@@ -1,0 +1,6 @@
+<VerifyJWT name="JWT-Verify">
+  <Algorithm>RS256</Algorithm>
+  <PublicKey>
+    <JWKS ref="public.jwks"/>
+  </PublicKey>
+</VerifyJWT>

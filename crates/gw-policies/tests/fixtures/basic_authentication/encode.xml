@@ -1,0 +1,7 @@
+<BasicAuthentication name="BA-Encode">
+  <Operation>Encode</Operation>
+  <IgnoreUnresolvedVariables>false</IgnoreUnresolvedVariables>
+  <User ref="request.queryparam.username"/>
+  <Password ref="request.queryparam.password"/>
+  <AssignTo createNew="false">request.header.Authorization</AssignTo>
+</BasicAuthentication>

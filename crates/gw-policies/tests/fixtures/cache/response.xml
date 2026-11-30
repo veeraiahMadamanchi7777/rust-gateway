@@ -1,0 +1,12 @@
+<ResponseCache name="RC-1">
+  <CacheKey>
+    <KeyFragment ref="request.uri"/>
+  </CacheKey>
+  <ExpirySettings>
+    <TimeoutInSeconds>600</TimeoutInSeconds>
+  </ExpirySettings>
+  <SkipCacheLookup>request.header.bypass-cache = "true"</SkipCacheLookup>
+  <SkipCachePopulation>response.header.x-no-store = "true"</SkipCachePopulation>
+  <UseResponseCacheHeaders>true</UseResponseCacheHeaders>
+  <UseAcceptHeader>true</UseAcceptHeader>
+</ResponseCache>

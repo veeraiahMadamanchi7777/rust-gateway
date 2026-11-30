@@ -1,0 +1,9 @@
+<Quota name="Q-1" type="flexi">
+  <UseQuotaConfigInAPIProduct stepName="VK-1">
+    <DefaultConfig>
+      <Allow>1000</Allow>
+      <Interval>1</Interval>
+      <TimeUnit>week</TimeUnit>
+    </DefaultConfig>
+  </UseQuotaConfigInAPIProduct>
+</Quota>

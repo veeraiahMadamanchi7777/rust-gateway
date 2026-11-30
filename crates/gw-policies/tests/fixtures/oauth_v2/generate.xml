@@ -1,0 +1,14 @@
+<OAuthV2 name="OA-Generate">
+  <Operation>GenerateAccessToken</Operation>
+  <ExpiresIn>1800000</ExpiresIn>
+  <RefreshTokenExpiresIn>86400000</RefreshTokenExpiresIn>
+  <SupportedGrantTypes>
+    <GrantType>client_credentials</GrantType>
+    <GrantType>password</GrantType>
+  </SupportedGrantTypes>
+  <GrantType>request.formparam.grant_type</GrantType>
+  <Attributes>
+    <Attribute name="tenant" ref="request.header.x-tenant" display="true">default-tenant</Attribute>
+  </Attributes>
+  <GenerateResponse enabled="true"/>
+</OAuthV2>

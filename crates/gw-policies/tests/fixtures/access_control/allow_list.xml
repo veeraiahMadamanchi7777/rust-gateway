@@ -1,0 +1,9 @@
+<AccessControl name="AC-1">
+  <ClientIPVariable>client.resolved.ip</ClientIPVariable>
+  <IPRules noRuleMatchAction="DENY">
+    <MatchRule action="ALLOW">
+      <SourceAddress mask="32">10.11.12.13</SourceAddress>
+      <SourceAddress mask="64">2001:db8::</SourceAddress>
+    </MatchRule>
+  </IPRules>
+</AccessControl>

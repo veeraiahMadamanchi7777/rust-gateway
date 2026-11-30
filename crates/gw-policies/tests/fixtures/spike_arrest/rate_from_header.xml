@@ -1,0 +1,4 @@
+<SpikeArrest name="SA-1">
+  <Rate ref="request.header.runtime_rate"/>
+  <UseEffectiveCount>true</UseEffectiveCount>
+</SpikeArrest>

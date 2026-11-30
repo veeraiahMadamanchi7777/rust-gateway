@@ -1,0 +1,5 @@
+<Quota name="Q-1" type="flexi">
+  <Allow count="5" countRef="plan.limit"/>
+  <Interval ref="plan.interval"/>
+  <TimeUnit ref="plan.timeunit"/>
+</Quota>

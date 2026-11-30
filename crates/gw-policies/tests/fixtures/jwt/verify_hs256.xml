@@ -1,0 +1,14 @@
+<VerifyJWT name="JWT-Verify">
+  <Algorithm>HS256</Algorithm>
+  <Source>request.header.jwt</Source>
+  <SecretKey>
+    <Value ref="private.secretkey"/>
+  </SecretKey>
+  <Issuer>https://issuer.example</Issuer>
+  <Subject ref="expected.subject">ada</Subject>
+  <Audience>weather</Audience>
+  <AdditionalClaims>
+    <Claim name="role">admin</Claim>
+    <Claim name="level" type="number">3</Claim>
+  </AdditionalClaims>
+</VerifyJWT>

@@ -1,0 +1,8 @@
+<ResetQuota name="RQ-1">
+  <Quota ref="request.header.quotapolicy">
+    <Identifier ref="request.header.identifier">
+      <Class ref="request.header.class"/>
+      <Allow ref="request.header.allowquota"/>
+    </Identifier>
+  </Quota>
+</ResetQuota>

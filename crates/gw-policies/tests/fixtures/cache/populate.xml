@@ -1,0 +1,11 @@
+<PopulateCache name="PC-1">
+  <CacheKey>
+    <Prefix>UserToken</Prefix>
+    <KeyFragment>apiAccessToken</KeyFragment>
+    <KeyFragment ref="request.queryparam.client_id"/>
+  </CacheKey>
+  <ExpirySettings>
+    <TimeoutInSeconds>300</TimeoutInSeconds>
+  </ExpirySettings>
+  <Source>flowVar</Source>
+</PopulateCache>

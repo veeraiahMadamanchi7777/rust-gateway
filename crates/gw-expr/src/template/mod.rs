@@ -37,6 +37,28 @@ enum Arg {
     Var(String),
 }
 
+impl Segment {
+    fn variables(&self) -> Vec<&str> {
+        match self {
+            Segment::Var {
+                name,
+                default: None,
+            } => vec![name.as_str()],
+            Segment::Func { args, .. } => args.iter().filter_map(Arg::variable).collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+impl Arg {
+    fn variable(&self) -> Option<&str> {
+        match self {
+            Arg::Var(name) => Some(name.as_str()),
+            Arg::Literal(_) => None,
+        }
+    }
+}
+
 /// A parsed template, ready to render against flow variables.
 #[derive(Debug, Clone)]
 pub struct Template {
@@ -65,6 +87,12 @@ impl Template {
         self.segments
             .iter()
             .all(|s| matches!(s, Segment::Literal(_)))
+    }
+
+    /// The variables the template reads without a default: the ones that
+    /// must be set for it to resolve fully.
+    pub fn required_variables(&self) -> Vec<&str> {
+        self.segments.iter().flat_map(Segment::variables).collect()
     }
 
     /// Render the template. An unresolved variable becomes an empty string

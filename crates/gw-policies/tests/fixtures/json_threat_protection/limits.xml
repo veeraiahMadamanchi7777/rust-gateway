@@ -1,0 +1,8 @@
+<JSONThreatProtection name="JTP-1">
+  <ArrayElementCount>3</ArrayElementCount>
+  <ContainerDepth>3</ContainerDepth>
+  <ObjectEntryCount>2</ObjectEntryCount>
+  <ObjectEntryNameLength>5</ObjectEntryNameLength>
+  <Source>request</Source>
+  <StringValueLength>10</StringValueLength>
+</JSONThreatProtection>

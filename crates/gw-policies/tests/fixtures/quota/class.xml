@@ -1,0 +1,10 @@
+<Quota name="Q-1" type="flexi">
+  <Interval>1</Interval>
+  <TimeUnit>day</TimeUnit>
+  <Allow>
+    <Class ref="request.header.developer_segment">
+      <Allow class="platinum" count="2"/>
+      <Allow class="silver" count="1"/>
+    </Class>
+  </Allow>
+</Quota>

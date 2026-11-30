@@ -1,0 +1,6 @@
+<HMAC name="HMAC-1">
+  <Algorithm>SHA256</Algorithm>
+  <SecretKey ref="private.secretkey"/>
+  <Message>{request.content}</Message>
+  <Output encoding="hex">computed.hmac</Output>
+</HMAC>

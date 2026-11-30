@@ -1,0 +1,6 @@
+<OAuthV2 name="OA-Refresh">
+  <Operation>RefreshAccessToken</Operation>
+  <ExpiresIn>1800000</ExpiresIn>
+  <RefreshTokenExpiresIn>86400000</RefreshTokenExpiresIn>
+  <GenerateResponse enabled="true"/>
+</OAuthV2>

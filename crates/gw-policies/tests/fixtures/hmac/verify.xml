@@ -1,0 +1,6 @@
+<HMAC name="HMAC-1">
+  <Algorithm>sha-256</Algorithm>
+  <SecretKey encoding="base64" ref="private.secretkey"/>
+  <Message ref="payload"/>
+  <VerificationValue encoding="hex" ref="request.header.signature"/>
+</HMAC>

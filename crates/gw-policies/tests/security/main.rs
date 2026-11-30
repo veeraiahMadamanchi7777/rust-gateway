@@ -1,0 +1,24 @@
+//! Security policies, tested at the policy boundary. Expected values come
+//! from the Apigee policy reference pages.
+
+#[path = "../common/mod.rs"]
+mod common;
+
+mod access_control;
+mod basic_authentication;
+mod cors;
+mod hmac;
+mod json_threat_protection;
+mod jwt_config;
+mod jwt_decode;
+mod jwt_generate;
+mod jwt_verify;
+mod oauth_generate;
+mod oauth_refresh;
+mod oauth_support;
+mod oauth_verify;
+mod registry;
+mod regular_expression_protection;
+mod seed;
+mod verify_api_key;
+mod verify_api_key_products;

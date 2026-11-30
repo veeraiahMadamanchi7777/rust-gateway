@@ -1,0 +1,3 @@
+<OAuthV2 name="OA-Verify">
+  <Operation>VerifyAccessToken</Operation>
+</OAuthV2>

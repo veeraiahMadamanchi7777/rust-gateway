@@ -1,0 +1,7 @@
+<Quota name="Q-Enforce" type="flexi">
+  <SharedName>tokens</SharedName>
+  <EnforceOnly>true</EnforceOnly>
+  <Allow count="100"/>
+  <Interval>1</Interval>
+  <TimeUnit>hour</TimeUnit>
+</Quota>

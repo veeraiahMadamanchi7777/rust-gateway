@@ -16,12 +16,19 @@ gw-core.workspace = true
 gw-expr.workspace = true
 gw-kit.workspace = true
 async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 serde_json_path = "0.7"
 roxmltree = "0.20"
+base64 = "0.22"
+regex.workspace = true
+hmac = "0.12"
+md5 = { package = "md-5", version = "0.10" }
+sha1 = "0.10"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1", features = ["net", "io-util", "fs", "time"] }
 rquickjs = { version = "0.9", optional = true }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt", "net", "io-util", "fs", "time"] }
-async-trait = "0.1"

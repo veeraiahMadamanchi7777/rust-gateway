@@ -1,0 +1,7 @@
+<ResetQuota name="RQ-1">
+  <Quota name="Q-1">
+    <Identifier name="_default">
+      <Allow>2</Allow>
+    </Identifier>
+  </Quota>
+</ResetQuota>

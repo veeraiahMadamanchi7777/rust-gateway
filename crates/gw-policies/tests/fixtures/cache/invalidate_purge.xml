@@ -1,0 +1,6 @@
+<InvalidateCache name="IC-1">
+  <CacheKey>
+    <Prefix>UserToken</Prefix>
+  </CacheKey>
+  <PurgeChildEntries>true</PurgeChildEntries>
+</InvalidateCache>
