@@ -6,16 +6,6 @@
 //! (GenerateJWTAccessToken, GenerateJWTAccessTokenImplicitGrant,
 //! RefreshJWTAccessToken, VerifyJWTAccessToken).
 
-/// Unwrap the `Ok` of a refusal result, or return the refusal.
-macro_rules! attempt {
-    ($outcome:expr) => {
-        match $outcome {
-            Ok(value) => value,
-            Err(refusal) => return Ok(Err(refusal)),
-        }
-    };
-}
-
 mod auth_code;
 mod client;
 mod code_grant;
@@ -36,9 +26,12 @@ mod scopes;
 mod token_status;
 mod verify;
 
+pub(crate) use faults::{denied, Refusal};
+pub(crate) use issue::now_millis;
+pub(crate) use params::variable as read_variable;
+
 use async_trait::async_trait;
 use config::{OAuthConfig, Operation};
-use faults::Refusal;
 use gw_core::ports::StoreResult;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
 use gw_kit::store_fault;

@@ -35,12 +35,15 @@ async fn presented(
     if record.expires_at > 0 && record.expires_at <= now_millis(services) {
         return Ok(Err(refresh_token_expired()));
     }
-    // A refresh token whose access token was revoked cannot refresh it.
+    // A refresh token whose access token was revoked with InvalidateToken
+    // cannot refresh it.
     let access = tokens::access(services, &record.access_token).await?;
-    Ok(match access.is_some_and(|a| a.status != "approved") {
-        true => Err(invalid_refresh_token()),
-        false => Ok(record),
-    })
+    Ok(
+        match access.is_some_and(|a| a.revoke_reason == "TOKEN_REVOKED") {
+            true => Err(invalid_refresh_token()),
+            false => Ok(record),
+        },
+    )
 }
 
 /// The scopes of the new token: those of the old one, or the subset
