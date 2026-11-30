@@ -109,7 +109,7 @@ async fn revoked_apps_and_inactive_developers_are_rejected() {
 async fn a_key_without_an_approved_product_is_rejected() {
     let w = world().await;
     let none = with(seed::credential(), json!({"apiProducts": []}));
-    w.put(EntityKind::Credential, KEY, none).await;
+    seed::put_credential(&w, none).await;
     let code = "keymanagement.service.consumer_key_missing_api_product_association";
     let f = rejected(&w, "GET", "/forecast").await;
     assert_eq!(
@@ -122,7 +122,7 @@ async fn a_key_without_an_approved_product_is_rejected() {
 async fn revoked_keys_and_revoked_product_associations_are_rejected() {
     let w = world().await;
     let revoked = with(seed::credential(), json!({"status": "revoked"}));
-    w.put(EntityKind::Credential, KEY, revoked).await;
+    seed::put_credential(&w, revoked).await;
     let f = rejected(&w, "GET", "/forecast").await;
     assert_eq!(
         named(&f),
@@ -131,12 +131,7 @@ async fn revoked_keys_and_revoked_product_associations_are_rejected() {
 
     let w = world().await;
     let products = json!({"apiProducts": [{"apiproduct": "weather-basic", "status": "revoked"}]});
-    w.put(
-        EntityKind::Credential,
-        KEY,
-        with(seed::credential(), products),
-    )
-    .await;
+    seed::put_credential(&w, with(seed::credential(), products)).await;
     let f = rejected(&w, "GET", "/forecast").await;
     let expected = (
         "InvalidApiKeyForGivenResource",

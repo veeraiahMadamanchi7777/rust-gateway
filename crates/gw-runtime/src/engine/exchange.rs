@@ -1,5 +1,6 @@
 //! One request from the first flow hook to the response for the client.
 
+use super::skip::skipping;
 use super::step_runner::StepRunner;
 use super::{fault, forward, route, variables, AfterSend, ClientInfo, Handled};
 use crate::deployment::compiled::{CompiledProxy, CompiledProxyEndpoint};
@@ -76,6 +77,7 @@ pub async fn run(matched: Matched, request: Message, client: &ClientInfo) -> Han
     if ctx.response.status == 0 {
         ctx.response.status = 200;
     }
+    gw_kit::apply_cors_response_headers(&mut ctx);
     Handled {
         response: ctx.response.clone(),
         after: Some(AfterSend::new(matched, ctx)),
@@ -89,8 +91,10 @@ async fn pipeline(flight: Flight<'_>, state: &mut State) -> Result<(), Fault> {
     env.run_hook(&env.hooks.pre_proxy, &mut state.ctx).await?;
     let chosen = flows.select(&state.ctx);
     flows.request(flight.runner, chosen, &mut state.ctx).await?;
-    let route = route::select(flight.endpoint, &mut state.ctx);
-    forward::forward(flight, state, route).await?;
+    if !skipping(&state.ctx) {
+        let route = route::select(flight.endpoint, &mut state.ctx);
+        forward::forward(flight, state, route).await?;
+    }
     state.enter(Stage::ProxyResponse);
     state.ctx.in_response = true;
     flows

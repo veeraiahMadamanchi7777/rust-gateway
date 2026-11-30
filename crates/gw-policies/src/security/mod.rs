@@ -5,7 +5,6 @@ mod basic_authentication;
 mod consumer;
 mod consumer_vars;
 pub mod cors;
-pub mod entities;
 mod faults;
 mod hmac;
 mod json_threat_protection;

@@ -20,6 +20,10 @@ fn consumers() -> Fakes {
                        "credentials": [{"consumerKey": "zzz",
                                         "apiProducts": [{"apiproduct": "basic"}]}]});
     seed(EntityKind::App, "app-2", other);
+    for (key, app) in [("abc", "app-1"), ("zzz", "app-2")] {
+        let index = json!({"consumerKey": key, "appId": app});
+        seed(EntityKind::Credential, key, index);
+    }
     seed(
         EntityKind::ApiProduct,
         "premium",

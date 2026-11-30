@@ -28,9 +28,6 @@ mod conversion_io;
 
 pub use conversion_io::{ConversionIo, IoError};
 
-mod value_source;
-
-pub use value_source::ValueSource;
 mod cache_key;
 mod credential_source;
 mod fault_spec;
@@ -64,3 +61,9 @@ pub use text_encoding::{decode_bytes, encode_bytes, normalize_name};
 mod flow_signals;
 
 pub use flow_signals::SKIP_TO_RESPONSE;
+
+mod cors_headers;
+
+pub use cors_headers::{apply_cors_response_headers, CORS_VARS};
+
+pub mod entities;

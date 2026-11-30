@@ -2,6 +2,7 @@
 //! flows: the target endpoint's flows and the backend call.
 
 use super::exchange::{Flight, Stage, State};
+use super::skip::skipping;
 use crate::deployment::compiled::{CompiledRoute, Destination};
 use gw_core::Fault;
 
@@ -32,8 +33,11 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
         .flows
         .request(flight.runner, chosen, &mut state.ctx)
         .await?;
-    target.connection.send(env, &mut state.ctx).await?;
+    if !skipping(&state.ctx) {
+        target.connection.send(env, &mut state.ctx).await?;
+    }
     state.enter(Stage::TargetResponse);
+    state.ctx.in_response = true;
     target
         .flows
         .response(flight.runner, chosen, &mut state.ctx)

@@ -1,9 +1,11 @@
 use crate::ElementReader;
-use gw_core::{ConfigError, Variables};
+use gw_core::{ConfigError, Element, Variables};
 use std::str::FromStr;
 
 /// The `<X ref="variable">default</X>` idiom: a value taken from a flow
-/// variable when it is set, otherwise from the element's literal text.
+/// variable when it is set, otherwise from the element's literal text
+/// (or its `value` attribute, as in `<Parameter value="..."/>`). A
+/// variable that is unset, null or empty counts as not set.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RefOrValue<T = String> {
     reference: Option<String>,
@@ -62,6 +64,20 @@ impl<T: FromStr + Clone> RefOrValue<T> {
         }))
     }
 
+    /// The literal fallback, if one was given.
+    pub fn literal_value(&self) -> Option<&T> {
+        self.literal.as_ref()
+    }
+
+    pub fn has_reference(&self) -> bool {
+        self.reference.is_some()
+    }
+
+    /// True when neither a reference nor a literal was given.
+    pub fn is_empty(&self) -> bool {
+        self.reference.is_none() && self.literal.is_none()
+    }
+
     /// The name of the referenced variable, for fault messages.
     pub fn reference(&self) -> Option<&str> {
         self.reference.as_deref()
@@ -90,6 +106,17 @@ impl<T: FromStr + Clone> RefOrValue<T> {
         if value.is_null() || text.is_empty() {
             return None;
         }
-        Some(text.trim().parse::<T>().map_err(|_| text))
+        let parsed = text.parse::<T>().or_else(|_| text.trim().parse::<T>());
+        Some(parsed.map_err(|_| text))
+    }
+}
+
+impl RefOrValue<String> {
+    /// Read text values from an element: `ref` names the variable, the
+    /// text (or the `value` attribute) is the literal.
+    pub fn parse(element: &Element) -> Self {
+        let text = Some(element.text.as_str()).filter(|t| !t.is_empty());
+        let literal = text.or(element.attr("value")).map(str::to_string);
+        RefOrValue::new(element.attr("ref"), literal)
     }
 }

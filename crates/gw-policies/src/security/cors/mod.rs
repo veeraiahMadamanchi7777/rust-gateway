@@ -5,8 +5,8 @@
 //! `cross_origin_resource_sharing.*` variables; a preflight is answered at
 //! once (`gw_kit::SKIP_TO_RESPONSE`). The response headers of an actual
 //! request are added by [`apply_response_headers`], which the policy runs
-//! when it executes in the response flow and which the runtime may call
-//! just before a response is sent.
+//! when it executes in the response flow and which the runtime calls
+//! just before every response is sent, error responses included.
 
 mod config;
 mod decision;
@@ -23,7 +23,7 @@ gw_kit::fault_catalog! { "steps.cors" =>
     UNRESOLVED_VARIABLE: UnresolvedVariable, 500, "CORS[{0}]: unable to resolve variable {1}";
 }
 
-pub(super) const VARS: &str = "cross_origin_resource_sharing";
+pub(super) const VARS: &str = gw_kit::CORS_VARS;
 
 struct Cors(CorsConfig);
 
@@ -39,20 +39,7 @@ pub(super) fn listed(list: &str, item: &str) -> bool {
 
 /// Add the CORS headers decided in the request flow to the response.
 pub fn apply_response_headers(ctx: &mut MessageContext) {
-    let var = |name: &str| variable_text(ctx, &format!("{VARS}.{name}"));
-    let Some(origin) = var("allow.origin") else {
-        return;
-    };
-    let headers = [
-        ("Access-Control-Allow-Origin", Some(origin)),
-        ("Access-Control-Allow-Credentials", var("allow.credentials")),
-        ("Access-Control-Expose-Headers", var("expose.headers")),
-    ];
-    for (name, value) in headers {
-        if let Some(value) = value {
-            ctx.response.headers.set(name, &value);
-        }
-    }
+    gw_kit::apply_cors_response_headers(ctx);
 }
 
 impl Cors {

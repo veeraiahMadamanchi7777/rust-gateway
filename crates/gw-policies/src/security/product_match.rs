@@ -2,11 +2,11 @@
 //! this request? Matching is on environment, proxy name, the path after
 //! the proxy base path, and the HTTP method.
 
-use super::entities::{self, ApiProduct, OperationConfig, ProductRef};
 use super::faults;
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::{MessageContext, Services, Variables};
 use gw_expr::pattern::{compile, PatternKind};
+use gw_kit::entities::{self, ApiProduct, OperationConfig, ProductRef};
 use gw_kit::FaultSpec;
 
 /// What a request asks for, as far as products are concerned.

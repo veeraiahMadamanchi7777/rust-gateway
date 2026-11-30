@@ -1,12 +1,8 @@
 //! Entity profiles as AccessEntity stores them in its variable.
 //!
-//! Records are read from the `EntityStore` at organization scope and are
-//! expected in the shape of Apigee's management API:
-//!
-//! - `Developer`: `{ "email", "developerId", "firstName", ... }`
-//! - `App`: `{ "appId", "name", "developerId", "credentials": [
-//!   { "consumerKey", "apiProducts": [ { "apiproduct": "<name>" } ] } ] }`
-//! - `ApiProduct`: `{ "name", ... }`
+//! Records are the shared consumer records of `gw_kit::entities`, in the
+//! shape of Apigee's management API (an app's keys nested under
+//! `credentials`).
 //!
 //! The XML form names each element after the JSON key with its first
 //! letter in upper case (`email` becomes `<Email>`), under a root of

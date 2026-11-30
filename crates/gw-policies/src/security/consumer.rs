@@ -1,10 +1,10 @@
 //! From a consumer key to the app and developer behind it, with the
 //! status checks Apigee makes on each.
 
-use super::entities::{self, App, Credential, Developer};
 use super::faults;
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::Services;
+use gw_kit::entities::{self, App, Credential, Developer};
 use gw_kit::FaultSpec;
 use std::time::UNIX_EPOCH;
 
@@ -20,8 +20,9 @@ pub type Denied = FaultSpec;
 impl Consumer {
     /// Look a key up. `Ok(Err(..))` is a refusal; `Err` a store failure.
     pub async fn find(services: &Services, key: &str) -> StoreResult<Result<Consumer, Denied>> {
-        let credential = entities::load::<Credential>(services, EntityKind::Credential, key);
-        let Some(credential) = credential.await? else {
+        let store = services.entities.as_ref();
+        let found = entities::find_key(store, &services.organization, key).await?;
+        let Some((app, credential)) = found else {
             return Ok(Err(faults::INVALID_API_KEY));
         };
         let now = services
@@ -36,10 +37,9 @@ impl Consumer {
         if !credential.status.eq_ignore_ascii_case("approved") {
             return Ok(Err(faults::API_KEY_NOT_APPROVED));
         }
-        let app = entities::load::<App>(services, EntityKind::App, &credential.app_id).await?;
-        let Some(app) = app.filter(|a| a.status.eq_ignore_ascii_case("approved")) else {
+        if !app.status.eq_ignore_ascii_case("approved") {
             return Ok(Err(faults::APP_NOT_APPROVED));
-        };
+        }
         let developer =
             entities::load::<Developer>(services, EntityKind::Developer, &app.developer_id);
         let Some(developer) = developer

@@ -4,7 +4,7 @@
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Value, Variables};
 use gw_expr::Template;
-use gw_kit::{ElementReader, ValueSource};
+use gw_kit::{ElementReader, RefOrValue};
 use std::sync::Arc;
 
 // The policy has no faults of its own. `flow.SharedFlowNotFound` (500) is
@@ -14,7 +14,7 @@ use std::sync::Arc;
 /// A `<Parameter>`: a variable that exists while the shared flow runs.
 struct Parameter {
     name: String,
-    source: ValueSource,
+    source: RefOrValue,
     /// The literal form may be a message template.
     template: Option<Template>,
 }
@@ -32,10 +32,10 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
         let name = parameter
             .attr("name")
             .ok_or_else(|| reader.error("Parameter", "needs a `name` attribute"))?;
-        let source = ValueSource::parse(parameter.element());
+        let source = RefOrValue::parse(parameter.element());
         let template = source
-            .literal()
-            .map(Template::parse)
+            .literal_value()
+            .map(|text| Template::parse(text))
             .transpose()
             .map_err(|e| reader.error("Parameter", &e.message))?;
         parameters.push(Parameter {

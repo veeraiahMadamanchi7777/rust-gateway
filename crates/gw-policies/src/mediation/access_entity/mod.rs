@@ -7,8 +7,8 @@ mod profile;
 use async_trait::async_trait;
 use gw_core::ports::StoreResult;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
-use gw_kit::{ElementReader, FaultDef, ValueSource};
-use lookup::{Directory, Identifier};
+use gw_kit::{ElementReader, FaultDef, RefOrValue};
+use lookup::{to_json, Directory, Identifier};
 use serde_json::Value as Json;
 use std::sync::Arc;
 
@@ -40,7 +40,7 @@ pub struct AccessEntity {
     name: String,
     entity: &'static str,
     root: &'static str,
-    identifiers: Vec<(String, ValueSource)>,
+    identifiers: Vec<(String, RefOrValue)>,
     json: bool,
 }
 
@@ -65,7 +65,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     for name in ["EntityIdentifier", "SecondaryIdentifier"] {
         if let Some(identifier) = reader.child(name) {
             let kind = identifier.attr("type").unwrap_or_default().to_lowercase();
-            identifiers.push((kind, ValueSource::parse(identifier.element())));
+            identifiers.push((kind, RefOrValue::parse(identifier.element())));
         }
     }
     if identifiers.is_empty() {
@@ -87,12 +87,12 @@ impl AccessEntity {
         directory: &Directory<'_>,
         ids: &[Identifier],
     ) -> StoreResult<Option<Json>> {
-        match self.entity {
-            "developer" => directory.developer(ids).await,
-            "app" => directory.app(ids).await,
-            "apiproduct" => directory.product(ids).await,
-            _ => directory.credential(ids).await,
-        }
+        Ok(match self.entity {
+            "developer" => to_json(directory.developer(ids).await?),
+            "app" => to_json(directory.app(ids).await?),
+            "apiproduct" => to_json(directory.product(ids).await?),
+            _ => to_json(directory.credential(ids).await?),
+        })
     }
 }
 
@@ -101,7 +101,7 @@ impl Policy for AccessEntity {
     /// An entity that is not found sets no variable and is not an error.
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         let services = ctx.services()?;
-        let resolve = |(kind, source): &(String, ValueSource)| {
+        let resolve = |(kind, source): &(String, RefOrValue)| {
             (kind.clone(), source.resolve(ctx).unwrap_or_default())
         };
         let ids: Vec<Identifier> = self.identifiers.iter().map(resolve).collect();

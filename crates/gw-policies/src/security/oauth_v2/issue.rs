@@ -3,9 +3,9 @@
 
 use super::config::OAuthConfig;
 use crate::security::consumer::Consumer;
-use crate::security::entities::{self, AccessToken, RefreshToken, REFRESH_PREFIX};
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::{Message, MessageContext, Services};
+use gw_kit::entities::{self, AccessToken, RefreshToken, REFRESH_PREFIX};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::time::UNIX_EPOCH;

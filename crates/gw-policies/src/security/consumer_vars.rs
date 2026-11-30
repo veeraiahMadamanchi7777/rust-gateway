@@ -8,9 +8,9 @@
 //! `<prefix>apiproduct.quota.counter`, which names the counter to use.
 
 use super::consumer::Consumer;
-use super::entities::Attribute;
 use super::product_match::{Authorized, RequestTarget};
 use gw_core::MessageContext;
+use gw_kit::entities::Attribute;
 
 fn set_all(ctx: &mut MessageContext, prefix: &str, values: &[(&str, &str)]) {
     for (name, value) in values {

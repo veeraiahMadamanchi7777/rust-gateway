@@ -1,5 +1,5 @@
 //! Consumer records for the tests, in the shape documented in
-//! `gw_policies::security::entities`.
+//! `gw_kit::entities` (Apigee's management API JSON).
 
 use crate::common::World;
 use gw_core::ports::EntityKind;
@@ -17,18 +17,20 @@ pub fn developer() -> Value {
     })
 }
 
+/// The app, with [`credential`] nested in its `credentials`.
 pub fn app() -> Value {
     json!({
         "appId": "app-1", "name": "weather-app", "status": "approved",
         "developerId": "dev-1", "callbackUrl": "https://example.com/cb",
-        "attributes": [{"name": "channel", "value": "mobile"}]
+        "attributes": [{"name": "channel", "value": "mobile"}],
+        "credentials": [credential()]
     })
 }
 
 pub fn credential() -> Value {
     json!({
         "consumerKey": KEY, "consumerSecret": SECRET, "status": "approved",
-        "appId": "app-1", "expiresAt": -1,
+        "expiresAt": -1,
         "apiProducts": [{"apiproduct": "weather-basic", "status": "approved"}]
     })
 }
@@ -49,7 +51,8 @@ pub fn product() -> Value {
 pub async fn consumer(world: &World) {
     world.put(EntityKind::Developer, "dev-1", developer()).await;
     world.put(EntityKind::App, "app-1", app()).await;
-    world.put(EntityKind::Credential, KEY, credential()).await;
+    let index = json!({"consumerKey": KEY, "appId": "app-1"});
+    world.put(EntityKind::Credential, KEY, index).await;
     world
         .put(EntityKind::ApiProduct, "weather-basic", product())
         .await;
@@ -70,4 +73,10 @@ pub fn with(mut record: Value, changes: Value) -> Value {
         record[name] = value;
     }
     record
+}
+
+/// Replace the app's key by `credential`.
+pub async fn put_credential(world: &World, credential: Value) {
+    let app = with(app(), json!({ "credentials": [credential] }));
+    world.put(EntityKind::App, "app-1", app).await;
 }

@@ -662,8 +662,10 @@ dependencies = [
  "base64",
  "gw-core",
  "gw-expr",
+ "gw-testkit",
  "jsonwebtoken",
  "regex",
+ "serde",
  "serde_json",
  "tokio",
 ]

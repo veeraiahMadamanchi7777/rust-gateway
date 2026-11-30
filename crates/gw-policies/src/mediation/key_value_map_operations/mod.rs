@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use config::Operation;
 use gw_core::ports::{EntityKey, EntityKind, Scope, StoreError};
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{ElementReader, FaultDef, ValueSource};
+use gw_kit::{ElementReader, FaultDef, RefOrValue};
 use record::Entry;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -32,7 +32,7 @@ const DEFAULT_EXPIRY_SECS: i64 = 300;
 
 pub struct KeyValueMapOperations {
     name: String,
-    map: ValueSource,
+    map: RefOrValue,
     scope: String,
     ttl: Duration,
     seeds: Vec<Entry>,
@@ -50,8 +50,8 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
         (_, Some(name)) if !seeds.is_empty() && name.attr("ref").is_some() => {
             return Err(reader.error("InitialEntries", "is not allowed with a <MapName> ref"))
         }
-        (_, Some(name)) => ValueSource::parse(name.element()),
-        (identifier, None) => ValueSource::parse(&gw_core::Element {
+        (_, Some(name)) => RefOrValue::parse(name.element()),
+        (identifier, None) => RefOrValue::parse(&gw_core::Element {
             text: identifier.unwrap_or("kvmap").to_string(),
             ..Default::default()
         }),

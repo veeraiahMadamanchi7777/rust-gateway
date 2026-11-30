@@ -5,9 +5,9 @@ use super::config::OAuthConfig;
 use super::faults::{self, refuse, required, Refusal};
 use super::issue::{issue, report, Grant};
 use crate::security::consumer::Consumer;
-use crate::security::entities::{self, ApiProduct};
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::{Fault, MessageContext, Services, Variables};
+use gw_kit::entities::{self, ApiProduct};
 use gw_kit::store_fault;
 use std::collections::BTreeMap;
 

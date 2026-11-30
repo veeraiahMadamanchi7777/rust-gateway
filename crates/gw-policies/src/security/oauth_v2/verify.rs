@@ -5,11 +5,11 @@ use super::config::OAuthConfig;
 use super::faults::{self, denied, refuse, Refusal};
 use super::issue::now_millis;
 use crate::security::consumer::Consumer;
-use crate::security::entities::{self, AccessToken};
 use crate::security::product_match::{self, RequestTarget};
 use crate::security::{consumer_vars, faults as key_faults};
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::{Fault, MessageContext, Services};
+use gw_kit::entities::{self, AccessToken};
 use gw_kit::{store_fault, CredentialSource};
 
 /// The token the request presents.

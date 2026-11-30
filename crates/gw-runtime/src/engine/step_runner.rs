@@ -1,6 +1,7 @@
 //! The one pipeline that runs steps. Flows, fault rules, shared flows and
 //! flow hooks are all just lists of steps handed to it.
 
+use super::skip::skipping;
 use crate::deployment::compiled::CompiledStep;
 use gw_core::{Fault, FlowObserver, MessageContext};
 
@@ -22,7 +23,7 @@ impl<'a> StepRunner<'a> {
 
     /// Run the steps in order. A disabled step or one whose condition is
     /// false is skipped; a fault stops the list unless the policy has
-    /// `continueOnError`.
+    /// `continueOnError`. A step that signals `SKIP_TO_RESPONSE` ends it.
     pub async fn run(&self, steps: &[CompiledStep], ctx: &mut MessageContext) -> Result<(), Fault> {
         for step in steps {
             if !applies(step, ctx) {
@@ -35,6 +36,7 @@ impl<'a> StepRunner<'a> {
                 .step_finished(ctx, &step.name, result.as_ref().map(|_| ()));
             match result {
                 Err(fault) if !step.continue_on_error => return Err(fault),
+                _ if skipping(ctx) => return Ok(()),
                 _ => {}
             }
         }

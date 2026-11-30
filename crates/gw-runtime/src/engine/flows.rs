@@ -1,5 +1,6 @@
 //! PreFlow, the first matching conditional flow, PostFlow.
 
+use super::skip::skipping;
 use super::step_runner::StepRunner;
 use crate::deployment::compiled::{CompiledFlow, CompiledStep, FlowSet};
 use gw_core::{Fault, MessageContext};
@@ -27,6 +28,9 @@ impl FlowSet {
         ctx: &mut MessageContext,
     ) -> Result<(), Fault> {
         for flow in self.in_order(chosen) {
+            if skipping(ctx) {
+                break;
+            }
             run(runner, &flow.name, &flow.request, ctx).await?;
         }
         Ok(())

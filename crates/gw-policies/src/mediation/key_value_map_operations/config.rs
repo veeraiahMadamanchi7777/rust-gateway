@@ -1,22 +1,22 @@
 use super::record::Entry;
 use gw_core::{ConfigError, Variables};
-use gw_kit::{ElementReader, ValueSource};
+use gw_kit::{ElementReader, RefOrValue};
 
 /// The parts of a `<Key>`, joined with a double underscore.
-pub struct KeyParts(Vec<ValueSource>);
+pub struct KeyParts(Vec<RefOrValue>);
 
 impl KeyParts {
     fn parse(parent: ElementReader<'_>) -> Result<Self, ConfigError> {
-        let parts: Vec<ValueSource> = parent
+        let parts: Vec<RefOrValue> = parent
             .child("Key")
             .map(|key| {
                 key.element()
                     .children_named("Parameter")
-                    .map(ValueSource::parse)
+                    .map(RefOrValue::parse)
                     .collect()
             })
             .unwrap_or_default();
-        if parts.is_empty() || parts.iter().any(ValueSource::is_empty) {
+        if parts.is_empty() || parts.iter().any(RefOrValue::is_empty) {
             let problem = "KeyIsMissing: needs at least one <Parameter> with a value or a ref";
             return Err(parent.error("Key", problem));
         }
@@ -43,7 +43,7 @@ pub enum Operation {
     Put {
         overwrite: bool,
         key: KeyParts,
-        values: Vec<ValueSource>,
+        values: Vec<RefOrValue>,
     },
     Delete {
         key: KeyParts,
@@ -65,7 +65,7 @@ pub fn operations(policy: ElementReader<'_>) -> Result<Vec<Operation>, ConfigErr
                 key,
                 values: element
                     .children_named("Value")
-                    .map(ValueSource::parse)
+                    .map(RefOrValue::parse)
                     .collect(),
             },
             _ => Operation::Delete { key },
@@ -106,7 +106,7 @@ pub fn initial_entries(policy: ElementReader<'_>) -> Result<Vec<Entry>, ConfigEr
     let mut out = Vec::new();
     for entry in initial.children("Entry") {
         let key = KeyParts::parse(entry).map_err(|e| initial.error("Entry", &e.message))?;
-        let literal = |v| ValueSource::parse(v).literal().map(str::to_string);
+        let literal = |v| RefOrValue::parse(v).literal_value().cloned();
         let values: Vec<String> = entry
             .element()
             .children_named("Value")
@@ -118,7 +118,8 @@ pub fn initial_entries(policy: ElementReader<'_>) -> Result<Vec<Entry>, ConfigEr
         let name = key
             .0
             .iter()
-            .filter_map(ValueSource::literal)
+            .filter_map(RefOrValue::literal_value)
+            .map(String::as_str)
             .collect::<Vec<_>>()
             .join("__");
         out.push(Entry { name, values });

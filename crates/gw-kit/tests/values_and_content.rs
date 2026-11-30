@@ -1,5 +1,5 @@
 use gw_core::{Element, Message, MessageContext, Value, Variables};
-use gw_kit::{inner_content, set_variable, ValueSource};
+use gw_kit::{inner_content, set_variable, RefOrValue};
 
 fn element(name: &str, text: &str, attrs: &[(&str, &str)]) -> Element {
     Element {
@@ -14,9 +14,9 @@ fn element(name: &str, text: &str, attrs: &[(&str, &str)]) -> Element {
 }
 
 #[test]
-fn a_value_source_prefers_its_variable_and_falls_back_to_the_literal() {
+fn a_ref_or_value_prefers_its_variable_and_falls_back_to_the_literal() {
     let mut ctx = MessageContext::new(Message::request("GET", "/"));
-    let both = ValueSource::parse(&element("MapName", "literal", &[("ref", "flow.variable")]));
+    let both = RefOrValue::parse(&element("MapName", "literal", &[("ref", "flow.variable")]));
     assert_eq!(both.resolve(&ctx).as_deref(), Some("literal"));
     ctx.set("flow.variable", "from-variable");
     assert_eq!(both.resolve(&ctx).as_deref(), Some("from-variable"));
@@ -27,9 +27,20 @@ fn a_value_source_prefers_its_variable_and_falls_back_to_the_literal() {
         "empty counts as unset"
     );
 
-    let attribute = ValueSource::parse(&element("Parameter", "", &[("value", "v")]));
-    assert_eq!(attribute.literal(), Some("v"));
-    assert!(ValueSource::parse(&element("Parameter", "", &[])).is_empty());
+    let attribute = RefOrValue::parse(&element("Parameter", "", &[("value", "v")]));
+    assert_eq!(attribute.literal_value().map(String::as_str), Some("v"));
+    assert!(!attribute.has_reference());
+    assert!(RefOrValue::parse(&element("Parameter", "", &[])).is_empty());
+}
+
+#[test]
+fn a_string_variable_keeps_its_spaces_and_a_number_is_trimmed() {
+    let mut ctx = MessageContext::new(Message::request("GET", "/"));
+    ctx.set("v", " padded ");
+    let text = RefOrValue::<String>::variable("v");
+    assert_eq!(text.resolve(&ctx).as_deref(), Some(" padded "));
+    ctx.set("n", " 5 ");
+    assert_eq!(RefOrValue::<u64>::variable("n").resolve(&ctx), Some(5));
 }
 
 #[test]

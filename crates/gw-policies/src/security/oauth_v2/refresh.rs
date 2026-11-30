@@ -5,9 +5,9 @@ use super::client::{authenticate, parameter};
 use super::config::OAuthConfig;
 use super::faults::{self, denied, refuse, required, Refusal};
 use super::issue::{issue, now_millis, report, Grant};
-use crate::security::entities::{self, RefreshToken, REFRESH_PREFIX};
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::{Fault, MessageContext, Services};
+use gw_kit::entities::{self, RefreshToken, REFRESH_PREFIX};
 use gw_kit::store_fault;
 
 /// The refresh token of the request, as a stored and still usable record.
