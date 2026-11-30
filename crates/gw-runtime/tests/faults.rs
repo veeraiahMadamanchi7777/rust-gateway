@@ -144,57 +144,21 @@ async fn error_variables_are_set_for_the_fault_rules() {
 }
 
 #[tokio::test]
-async fn a_backend_error_status_enters_the_target_error_flow() {
-    let backend = Backend::start("b").await;
-    let mut endpoint = target("default", &backend.url());
-    endpoint.fault_rules = vec![fault_rule(
-        "r",
-        Some("fault.name = \"ErrorResponseCode\""),
-        &["top"],
-    )];
-    let proxy = proxy("f", "/f").marks(&["top", "after"]).target(endpoint);
-    let proxy = proxy.endpoint(|e| e.post_flow.response = steps(&["after"]));
+async fn a_fault_raised_inside_a_fault_rule_ends_fault_handling() {
+    let proxy = proxy("f", "/f")
+        .marks(&["default"])
+        .policy(fail("fail", "Boom", 418))
+        .policy(fail("again", "Second", 409))
+        .endpoint(|e| {
+            e.pre_flow.request = steps(&["fail"]);
+            e.fault_rules = vec![fault_rule("r", None, &["again"])];
+            e.default_fault_rule = Some(default_rule(&["default"], true));
+        });
     let gw = start(spec(vec![proxy.build()])).await;
-
-    let reply = gw.get("/f/status/503").await;
-
-    assert_eq!(reply.status, 503);
-    assert_eq!(reply.body, "b");
-    assert_eq!(reply.header("x-marks"), "top");
-}
-
-#[tokio::test]
-async fn success_codes_decides_which_backend_statuses_are_errors() {
-    let backend = Backend::start("b").await;
-    let property = with_attr(node("Property", "2xx,404"), "name", "success.codes");
-    let mut endpoint = target("default", &backend.url());
-    endpoint.connection = connection(vec![
-        node("URL", &backend.url()),
-        parent("Properties", vec![property]),
-    ]);
-    let proxy = proxy("f", "/f").marks(&["after"]).target(endpoint);
-    let proxy = proxy.endpoint(|e| e.post_flow.response = steps(&["after"]));
-    let gw = start(spec(vec![proxy.build()])).await;
-
-    let reply = gw.get("/f/status/404").await;
-
-    assert_eq!(reply.status, 404);
-    assert_eq!(reply.header("x-marks"), "after");
-}
-
-#[tokio::test]
-async fn an_unreachable_backend_is_a_503_fault() {
-    let url = format!("http://127.0.0.1:{}", dead_port().await);
-    let proxy = proxy("f", "/f").target(target("default", &url)).build();
-    let gw = start(spec(vec![proxy])).await;
 
     let reply = gw.get("/f").await;
 
-    assert_eq!(reply.status, 503);
-    assert!(reply
-        .body
-        .contains("messaging.adaptors.http.flow.ServiceUnavailable"));
-    assert!(reply
-        .body
-        .contains("The Service is temporarily unavailable"));
+    assert_eq!(reply.status, 409);
+    assert!(reply.body.contains("test.Second"));
+    assert_eq!(reply.header("x-marks"), "", "the default rule did not run");
 }

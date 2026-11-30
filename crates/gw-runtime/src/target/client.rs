@@ -1,18 +1,20 @@
 //! The hyper adapter for the `HttpClient` port. Connections are pooled
-//! and reused per backend host.
+//! and reused per backend host. `https` URLs are verified against the
+//! bundled web PKI roots.
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use gw_core::ports::{HttpClient, HttpError, OutboundRequest};
 use gw_core::Message;
 use http_body_util::{BodyExt, Full};
+use hyper_rustls::{HttpsConnector, HttpsConnectorBuilder};
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::client::legacy::Client;
 use hyper_util::rt::TokioExecutor;
 use std::time::Duration;
 
 pub struct HyperClient {
-    client: Client<HttpConnector, Full<Bytes>>,
+    client: Client<HttpsConnector<HttpConnector>, Full<Bytes>>,
 }
 
 impl Default for HyperClient {
@@ -30,6 +32,11 @@ impl HyperClient {
         let mut connector = HttpConnector::new();
         connector.set_connect_timeout(Some(timeout));
         connector.set_nodelay(true);
+        connector.enforce_http(false);
+        let builder = HttpsConnectorBuilder::new()
+            .with_webpki_roots()
+            .https_or_http();
+        let connector = builder.enable_all_versions().wrap_connector(connector);
         let client = Client::builder(TokioExecutor::new()).build(connector);
         HyperClient { client }
     }

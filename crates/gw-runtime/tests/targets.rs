@@ -12,7 +12,10 @@ async fn round_robin_takes_each_server_in_turn_and_appends_the_path() {
     let gw = start_balanced(endpoint, &[("a", a.port), ("b", b.port)]).await;
 
     assert_eq!(gw.bodies("/lb", 4).await, ["a", "b", "a", "b"]);
-    assert_eq!(gw.get("/lb/x?y=1").await.header("x-seen-uri"), "/base/x?y=1");
+    assert_eq!(
+        gw.get("/lb/x?y=1").await.header("x-seen-uri"),
+        "/base/x?y=1"
+    );
 }
 
 #[tokio::test]
@@ -31,7 +34,11 @@ async fn weighted_gives_a_server_turns_in_proportion_to_its_weight() {
 async fn a_request_is_retried_on_the_next_server_when_one_is_down() {
     let live = Backend::start("live").await;
     let endpoint = balanced(vec![server("dead"), server("live")], vec![]);
-    let gw = start_balanced(endpoint, &[("dead", dead_port().await), ("live", live.port)]).await;
+    let gw = start_balanced(
+        endpoint,
+        &[("dead", dead_port().await), ("live", live.port)],
+    )
+    .await;
 
     assert_eq!(gw.bodies("/lb", 4).await, ["live", "live", "live", "live"]);
 }
@@ -39,7 +46,11 @@ async fn a_request_is_retried_on_the_next_server_when_one_is_down() {
 #[tokio::test]
 async fn without_retry_a_down_server_fails_its_requests() {
     let live = Backend::start("live").await;
-    let children = vec![server("dead"), server("live"), node("RetryEnabled", "false")];
+    let children = vec![
+        server("dead"),
+        server("live"),
+        node("RetryEnabled", "false"),
+    ];
     let gw = start_balanced(
         balanced(children, vec![]),
         &[("dead", dead_port().await), ("live", live.port)],
@@ -79,8 +90,17 @@ async fn a_server_leaves_the_rotation_after_max_failures() {
 async fn an_unhealthy_response_code_counts_as_a_failure_and_is_retried() {
     let (bad, good) = (Backend::start("bad").await, Backend::start("good").await);
     let unhealthy = parent("ServerUnhealthyResponse", vec![node("ResponseCode", "503")]);
-    let children = vec![server("bad"), server("good"), node("MaxFailures", "1"), unhealthy];
-    let gw = start_balanced(balanced(children, vec![]), &[("bad", bad.port), ("good", good.port)]).await;
+    let children = vec![
+        server("bad"),
+        server("good"),
+        node("MaxFailures", "1"),
+        unhealthy,
+    ];
+    let gw = start_balanced(
+        balanced(children, vec![]),
+        &[("bad", bad.port), ("good", good.port)],
+    )
+    .await;
     // Only `bad` answers 503: `good` is asked for a path without /status/.
     let endpoint_path = "/lb/status/503";
 
@@ -96,7 +116,11 @@ async fn an_unhealthy_response_code_counts_as_a_failure_and_is_retried() {
 async fn the_fallback_server_is_used_only_when_all_others_are_out() {
     let (main, spare) = (Backend::start("main").await, Backend::start("spare").await);
     let children = vec![server("main"), fallback("spare"), node("MaxFailures", "1")];
-    let gw = start_balanced(balanced(children, vec![]), &[("main", main.port), ("spare", spare.port)]).await;
+    let gw = start_balanced(
+        balanced(children, vec![]),
+        &[("main", main.port), ("spare", spare.port)],
+    )
+    .await;
 
     assert_eq!(gw.bodies("/lb", 3).await, ["main", "main", "main"]);
     main.stop().await;
@@ -112,15 +136,28 @@ async fn no_server_left_is_a_503_fault() {
     let (first, second) = (gw.get("/lb").await, gw.get("/lb").await);
 
     assert_eq!((first.status, second.status), (503, 503));
-    assert!(second.body.contains("messaging.adaptors.http.flow.NoActiveTargets"));
+    assert!(second
+        .body
+        .contains("messaging.adaptors.http.flow.NoActiveTargets"));
 }
 
 #[tokio::test]
 async fn a_load_balancer_naming_an_unknown_server_fails_the_deployment() {
-    let proxy = proxy("lb", "/lb").target(balanced(vec![server("ghost")], vec![])).build();
+    let proxy = proxy("lb", "/lb")
+        .target(balanced(vec![server("ghost")], vec![]))
+        .build();
     let builder = harness::builder(Default::default(), None);
 
-    let error = builder.build(&spec(vec![proxy])).await.err().expect("must not build");
+    let error = builder
+        .build(&spec(vec![proxy]))
+        .await
+        .err()
+        .expect("must not build");
 
-    assert!(error.to_string().contains("target server `ghost` is not defined"), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains("target server `ghost` is not defined"),
+        "{error}"
+    );
 }

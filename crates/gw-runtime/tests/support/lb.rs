@@ -9,7 +9,11 @@ pub fn server(name: &str) -> Element {
 }
 
 pub fn fallback(name: &str) -> Element {
-    with_attr(parent("Server", vec![node("IsFallback", "true")]), "name", name)
+    with_attr(
+        parent("Server", vec![node("IsFallback", "true")]),
+        "name",
+        name,
+    )
 }
 
 pub fn weighted(name: &str, weight: u32) -> Element {
@@ -32,13 +36,22 @@ pub fn balanced(children: Vec<Element>, extra: Vec<Element>) -> TargetEndpoint {
 pub fn tcp_monitor(interval_secs: u32) -> Element {
     let tcp = parent("TCPMonitor", vec![node("ConnectTimeoutInSec", "1")]);
     let interval = node("IntervalInSec", &interval_secs.to_string());
-    parent("HealthMonitor", vec![node("IsEnabled", "true"), interval, tcp])
+    parent(
+        "HealthMonitor",
+        vec![node("IsEnabled", "true"), interval, tcp],
+    )
 }
 
 pub fn http_monitor(interval_secs: u32, path: &str, expect: u16) -> Element {
     let request = parent("Request", vec![node("Verb", "GET"), node("Path", path)]);
-    let success = parent("SuccessResponse", vec![node("ResponseCode", &expect.to_string())]);
+    let success = parent(
+        "SuccessResponse",
+        vec![node("ResponseCode", &expect.to_string())],
+    );
     let http = parent("HTTPMonitor", vec![request, success]);
     let interval = node("IntervalInSec", &interval_secs.to_string());
-    parent("HealthMonitor", vec![node("IsEnabled", "true"), interval, http])
+    parent(
+        "HealthMonitor",
+        vec![node("IsEnabled", "true"), interval, http],
+    )
 }

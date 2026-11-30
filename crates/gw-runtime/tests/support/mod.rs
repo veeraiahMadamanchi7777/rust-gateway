@@ -13,5 +13,5 @@ pub mod policies;
 pub use backend::{dead_port, Backend};
 pub use build::*;
 pub use client::{call, Reply};
-pub use lb::*;
 pub use harness::{spec, start, start_balanced, start_with, Gw};
+pub use lb::*;
