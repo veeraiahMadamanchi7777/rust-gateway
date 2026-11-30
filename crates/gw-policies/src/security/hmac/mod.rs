@@ -4,10 +4,10 @@
 mod codec;
 
 use async_trait::async_trait;
-use codec::{compute, decode, encode, normalized};
+use codec::compute;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
 use gw_expr::Template;
-use gw_kit::{ElementReader, FaultSpec, RefOrValue};
+use gw_kit::{decode_bytes, encode_bytes, normalize_name, ElementReader, FaultSpec, RefOrValue};
 use std::sync::Arc;
 
 gw_kit::fault_catalog! { "steps.hmac" =>
@@ -48,14 +48,14 @@ fn secret(reader: &ElementReader) -> Result<(String, String), ConfigError> {
     }
     Ok((
         reference.to_string(),
-        normalized(key.attr("encoding").unwrap_or("utf8")),
+        normalize_name(key.attr("encoding").unwrap_or("utf8")),
     ))
 }
 
 pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     let reader = ElementReader::new(&def.name, &def.config);
     let missing = "is required (MissingConfigurationElement)";
-    let algorithm = normalized(
+    let algorithm = normalize_name(
         reader
             .text("Algorithm")
             .ok_or_else(|| reader.error("Algorithm", missing))?,
@@ -68,7 +68,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     }
     let encoding = |child: &str| {
         let given = reader.child(child).and_then(|c| c.attr("encoding"));
-        normalized(given.unwrap_or("base64"))
+        normalize_name(given.unwrap_or("base64"))
     };
     let default_output = format!("hmac.{}.output", def.name);
     let verification = RefOrValue::read(&reader, "VerificationValue")?;
@@ -117,7 +117,7 @@ impl Hmac {
         let Some(value) = ctx.get(reference) else {
             return Err(self.fail(ctx, UNRESOLVED_VARIABLE, reference));
         };
-        match decode(encoding, &value.to_string()) {
+        match decode_bytes(encoding, &value.to_string()) {
             Some(key) if !key.is_empty() => Ok(key),
             Some(_) => Err(self.fail(ctx, EMPTY_SECRET_KEY, reference)),
             None => Err(self.fail(ctx, CALCULATION_FAILED, "the secret key cannot be decoded")),
@@ -132,7 +132,7 @@ impl Hmac {
         if given.is_empty() {
             return Err(self.fail(ctx, EMPTY_VERIFICATION_VALUE, ""));
         }
-        let expected = decode(encoding, given.trim()).unwrap_or_default();
+        let expected = decode_bytes(encoding, given.trim()).unwrap_or_default();
         // Compare every byte, so timing does not reveal the first mismatch.
         let differences = expected
             .iter()
@@ -156,7 +156,7 @@ impl Policy for Hmac {
             return Err(self.fail(ctx, CALCULATION_FAILED, &self.algorithm));
         };
         let (output, encoding) = &self.output;
-        ctx.set(output, encode(encoding, &computed));
+        ctx.set(output, encode_bytes(encoding, &computed));
         ctx.set(
             &format!("hmac.{}.outputencoding", self.name),
             encoding.as_str(),

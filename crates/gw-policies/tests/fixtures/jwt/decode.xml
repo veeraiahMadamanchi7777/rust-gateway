@@ -1,0 +1,3 @@
+<DecodeJWT name="JWT-Decode">
+  <Source>request.header.jwt</Source>
+</DecodeJWT>

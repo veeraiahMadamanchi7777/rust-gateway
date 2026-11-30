@@ -1,0 +1,9 @@
+<GenerateJWT name="JWT-Generate">
+  <Algorithm>RS256</Algorithm>
+  <PrivateKey>
+    <Value ref="private.privatekey"/>
+    <Id>key-1</Id>
+  </PrivateKey>
+  <Subject>ada</Subject>
+  <ExpiresIn>300</ExpiresIn>
+</GenerateJWT>

@@ -1,0 +1,22 @@
+<GenerateJWT name="JWT-Generate">
+  <Algorithm>HS256</Algorithm>
+  <SecretKey>
+    <Value ref="private.secretkey"/>
+    <Id>hs-key-1</Id>
+  </SecretKey>
+  <Subject ref="user.id"/>
+  <Issuer>https://issuer.example</Issuer>
+  <Audience>weather,billing</Audience>
+  <ExpiresIn>1h</ExpiresIn>
+  <Id/>
+  <AdditionalClaims>
+    <Claim name="role" ref="user.role"/>
+    <Claim name="level" type="number">3</Claim>
+    <Claim name="beta" type="boolean">true</Claim>
+    <Claim name="scopes" array="true">read,write</Claim>
+  </AdditionalClaims>
+  <AdditionalHeaders>
+    <Claim name="x-tenant">acme</Claim>
+  </AdditionalHeaders>
+  <OutputVariable>generated.jwt</OutputVariable>
+</GenerateJWT>

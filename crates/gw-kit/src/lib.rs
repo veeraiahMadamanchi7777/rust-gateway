@@ -36,3 +36,7 @@ mod source_message;
 
 pub use json_path::JsonPath;
 pub use source_message::source_message;
+
+mod text_encoding;
+
+pub use text_encoding::{decode_bytes, encode_bytes, normalize_name};
