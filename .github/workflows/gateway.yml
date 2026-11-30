@@ -1,0 +1,28 @@
+name: Gateway
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y redis-server
+      - run: cargo test --locked --workspace
+      - run: cargo test --locked --workspace --features javascript
+      - run: bash scripts/check-sizes.sh
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t rust-gateway:ci .
+      - uses: helm/kind-action@v1
+      - run: |
+          kind load docker-image rust-gateway:ci --name chart-testing
+          kubectl create deployment redis --image=redis:7-bookworm
+          kubectl expose deployment redis --port=6379
+          kubectl rollout status deployment/redis --timeout=120s
+          kubectl create secret generic gateway-admin --from-literal=token=ci-only
+          kubectl create configmap gateway-config --from-file=deploy/gateway.yaml
+          kubectl apply -f deploy/kubernetes.yaml
+          kubectl rollout status deployment/gateway --timeout=180s
