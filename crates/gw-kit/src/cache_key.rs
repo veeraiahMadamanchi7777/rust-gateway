@@ -72,6 +72,26 @@ impl CacheKeyBuilder {
         parts.join("__")
     }
 
+    /// The key as the Apigee documentation writes it: the scope's
+    /// `org__env__...` form, or the `<Prefix>` alone, then the fragments.
+    /// Entries are stored under [`build`](Self::build), which also keeps
+    /// cache resources and organizations apart.
+    pub fn shown(&self, org: &str, env: &str, vars: &dyn Variables) -> String {
+        let unnamed = CacheKeyBuilder {
+            resource: None,
+            ..self.clone()
+        };
+        let mut key = match &self.prefix {
+            Some(prefix) => prefix.clone(),
+            None => unnamed.scope_prefix(org, env, vars),
+        };
+        for fragment in &self.fragments {
+            key.push_str("__");
+            key.push_str(&fragment.resolve(vars).unwrap_or_default());
+        }
+        key
+    }
+
     /// The full key: scope prefix, then each fragment's value.
     pub fn build(&self, org: &str, env: &str, vars: &dyn Variables) -> String {
         let mut key = self.scope_prefix(org, env, vars);

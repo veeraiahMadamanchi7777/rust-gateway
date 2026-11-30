@@ -183,6 +183,18 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 
 - `Given the clock advances <n> second(s)` (also `minute`, `hour`, `day`)
 
+**Time, finer** (`steps/time_millis.rs`)
+
+- `Given the clock advances <n> millisecond(s)`
+- `Given the clock is set to "<yyyy-MM-dd HH:mm:ss>"` (UTC)
+
+**Two gateways** (`steps/cluster.rs`; tag the scenario or feature `@needs-redis`: it
+is left out where `redis-server` is not installed)
+
+- `Given two gateways that share one Redis` (first step of the scenario; both share
+  the clock and the mock backend, and everything else goes through the first)
+- `When I send <VERB> <path> to the second gateway` (`... <n> times`)
+
 **Migration** (`steps/migration.rs`)
 
 - `When I run migrate-check on "<path>"` / `on the inline bundle`

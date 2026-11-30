@@ -3,8 +3,10 @@
 
 mod entry;
 mod expiry;
+mod header_ttl;
 pub mod invalidate;
 pub mod lookup;
+mod lookup_timeout;
 pub mod populate;
 pub mod response;
 
@@ -35,8 +37,18 @@ impl CacheTarget {
             .build(&services.organization, &services.environment, ctx)
     }
 
-    /// Set `<family>.<policy>.cachename` and `.cachekey`.
-    pub fn describe(&self, ctx: &mut MessageContext, family: &str, key: &str) {
+    /// Set `<family>.<policy>.cachename` and `.cachekey` (the key in the
+    /// form the Apigee documentation shows it, plus `suffix`).
+    pub fn describe(&self, ctx: &mut MessageContext, family: &str, suffix: &str) {
+        let services = ctx.services().ok();
+        let (org, env) = match &services {
+            Some(services) => (
+                services.organization.as_str(),
+                services.environment.as_str(),
+            ),
+            None => ("", ""),
+        };
+        let key = format!("{}{suffix}", self.keys.shown(org, env, ctx));
         let prefix = format!("{family}.{}", self.policy);
         ctx.set(
             &format!("{prefix}.cachename"),

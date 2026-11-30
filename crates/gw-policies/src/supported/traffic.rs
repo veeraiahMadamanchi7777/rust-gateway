@@ -33,6 +33,7 @@ pub const POLICIES: &[PolicySupport] = &[
             "CacheResource",
             "Scope",
             "AssignTo",
+            "CacheLookupTimeoutInSeconds",
         ],
     },
     PolicySupport {
@@ -126,6 +127,7 @@ pub const POLICIES: &[PolicySupport] = &[
             "ExcludeErrorResponse",
             "UseAcceptHeader",
             "UseResponseCacheHeaders",
+            "CacheLookupTimeoutInSeconds",
         ],
     },
     PolicySupport {

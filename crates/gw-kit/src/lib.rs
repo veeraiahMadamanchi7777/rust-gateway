@@ -71,3 +71,7 @@ pub mod entities;
 mod per_instance;
 
 pub use per_instance::PerInstance;
+
+mod http_date;
+
+pub use http_date::parse_http_date;

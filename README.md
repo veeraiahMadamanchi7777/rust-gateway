@@ -95,8 +95,6 @@ Errors use Google's `{"error": {"code", "message", "status"}}` shape.
 
 Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
 
-- Quota ignores `Distributed` and `Synchronous`; its rolling window is approximate;
-  ResetQuota cannot reset product-based quotas.
 - OAuthV2 has no authorization code or implicit grant, `InvalidateToken`,
   `ValidateToken` or JWT access tokens. JWT policies handle signed tokens only (no JWE).
 - `XMLPayload` is not supported by RegularExpressionProtection or ExtractVariables.

@@ -82,8 +82,9 @@ Reported by the earlier sessions; none fixed here unless marked.
 - Runtime: connect timeout is not per target; HTTPS to backends is untested and
   `SSLInfo` beyond `enabled` is ignored; graceful shutdown is not graceful (listeners
   are aborted); `LocalTargetConnection` `Path` is untested.
-- Quota: `Distributed` and `Synchronous` are ignored (the counter store decides);
-  the rolling window is approximate. ResetQuota cannot reach product-based quotas.
+- Quota: `Distributed` and `Synchronous` were ignored, the rolling window was
+  approximate, ResetQuota could not reach product-based quotas: **fixed** (operations
+  session, below).
 - OAuthV2: no authorization code or implicit grants, no `InvalidateToken`,
   `ValidateToken` or JWT access tokens. (`<GenerateResponse>` faults are honoured: the
   runtime sends a fault's own response.)
@@ -120,7 +121,6 @@ Found in this session:
 - `validate` and `deploy` now print a warning for each element the gateway does not
   act on.
 - `@known-gap` scenarios (remove the tags when the gap is closed):
-  `@gap-quota-distributed-synchronous` (Quota `Distributed`, `Synchronous`),
   `@gap-target-sslinfo` (target `SSLInfo`, and the `keepalive.timeout.millis`
   property), `@gap-extractvariables-xmlpayload` (ExtractVariables `XMLPayload`).
 - Found by `migrate-check` while building the tables (not acted on, so reported):

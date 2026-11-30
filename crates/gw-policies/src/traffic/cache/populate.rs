@@ -32,7 +32,7 @@ impl Policy for PopulateCache {
         };
         let key = self.target.key(ctx, &services);
         let ttl = self.expiry.ttl(ctx, services.clock.now());
-        self.target.describe(ctx, "populatecache", &key);
+        self.target.describe(ctx, "populatecache", "");
         let stored = services
             .cache
             .put(&key, value.to_string().into_bytes(), ttl)

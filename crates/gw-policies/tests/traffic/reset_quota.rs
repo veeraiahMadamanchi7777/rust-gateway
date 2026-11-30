@@ -14,7 +14,9 @@ async fn gives_back_the_allowed_amount_to_the_named_quota() {
     run(&reset, &mut world.get()).await.unwrap();
     let mut ctx = world.get();
     run(&quota, &mut ctx).await.unwrap();
-    assert_eq!(var(&ctx, "ratelimit.Q-1.used.count"), Value::Int(3));
+    // The rejected call was not counted: 3 used, 2 given back, 1 more used.
+    assert_eq!(var(&ctx, "ratelimit.Q-1.used.count"), Value::Int(2));
+    run(&quota, &mut world.get()).await.unwrap();
     assert!(quota.execute(&mut world.get()).await.is_err());
 }
 

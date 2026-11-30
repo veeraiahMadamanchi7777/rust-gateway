@@ -37,31 +37,110 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 
 ## Quota (`reference/policies/quota-policy`)
 
+Scenarios are in `quota_policy.feature` unless another file is named.
+
 | Behaviour | Status |
 |---|---|
-| Calls up to `<Allow count>` pass, the next gets `QuotaViolation`, 429, `policies.ratelimit.QuotaViolation` | covered: `quota.feature`, `compat.feature` |
-| Limit, interval and time unit taken from the API product (`UseQuotaConfigInAPIProduct`, `countRef` / `ref`) | covered: `quota.feature`, `compat.feature` |
-| The count starts again in the next interval | covered: `quota.feature` |
-| `<Identifier>` keeps separate counts | not-covered |
-| `<MessageWeight>` | not-covered |
-| Types `calendar` (with `StartTime`), `rollingwindow`, `flexi`; the default type | not-covered |
-| `<Class>` with per-class `<Allow>` | not-covered |
-| `CountOnly`, `EnforceOnly`, `SharedName` | not-covered |
-| Flow variables `ratelimit.{policy}.allowed.count`, `used.count`, `available.count`, `exceed.count`, `expiry.time`, ... | not-covered |
-| Faults `InvalidMessageWeight`, `FailedToResolveQuotaIntervalReference`, `FailedToResolveQuotaIntervalTimeUnitReference` | not-covered |
-| `<Distributed>`, `<Synchronous>`, `<AsynchronousConfiguration>` | not-supported: `@gap-quota-distributed-synchronous` in `compat.feature` |
-| ResetQuota for product-based quotas | not-supported |
+| Calls up to `<Allow count>` pass, the next gets `QuotaViolation`, 429, `policies.ratelimit.QuotaViolation`, the documented fault string | covered: `quota.feature`, `quota_policy.feature`, `compat.feature` |
+| Limit, interval and time unit taken from the API product (`UseQuotaConfigInAPIProduct`, `countRef` / `ref`); the product wins over `DefaultConfig`; `DefaultConfig` applies when the product has none | covered: `quota.feature`, `quota_shared.feature`, `compat.feature` |
+| No `type`: the count resets at the top of the hour (example of 07:35:28 / 08:00:00) | covered |
+| `calendar`: refreshes every interval from `StartTime` (example of 10:30 + 5 hours); `StartTime` required; one-digit month accepted | covered |
+| `flexi`: starts at the first request, resets one interval later | covered |
+| `rollingwindow`: counts the requests of the preceding interval, exactly | covered |
+| A rejected request is not counted | covered, `@assumed` (the page does not say) |
+| No `type` with minute, day, week, month; month of 28 days for `calendar` / `flexi` | not-covered (unit tests only) |
+| `<Allow>` default count 2000; `countRef` wins over `count`, `count` is the fallback | covered |
+| `<Interval ref>`, `<TimeUnit ref>` win over the text | covered |
+| `<Class>` with per-class `<Allow>` and counter; an unknown class is a violation; not with `<Identifier>` | covered |
+| `<Identifier>` keeps separate counts | covered |
+| `<MessageWeight>`; weight 0 does not affect the counter | covered |
+| One policy attached in several flows keeps one counter | covered |
+| `SharedName`, `CountOnly`, `EnforceOnly` (shared counters example) and their required combinations | covered: `quota_shared.feature`, `quota_policy.feature` |
+| `<Distributed>` false: each node keeps its own count | covered: `quota_distributed.feature` (`@needs-redis`) |
+| `<Distributed>` + `<Synchronous>` true: one count updated on every request | covered: `quota_distributed.feature` |
+| `<Synchronous>` false: updates every 10 seconds; calls over the limit can get through meanwhile | covered: `quota_distributed.feature` |
+| `<SyncIntervalInSeconds>`, `<SyncMessageCount>` | covered: `quota_distributed.feature` |
+| "`SyncMessageCount` or 10 seconds, whichever comes first"; both elements together | not-covered |
+| Flow variables `allowed.count`, `used.count`, `available.count`, `exceed.count`, `total.exceed.count`, `expiry.time`, `identifier`, `class`, `class.allowed/used/available/exceed.count`, `failed` | covered |
+| `class.total.exceed.count` summed over all intervals | not-supported (it equals `class.exceed.count`) |
+| Faults `InvalidMessageWeight`, `FailedToResolveQuotaIntervalReference`, `FailedToResolveQuotaIntervalTimeUnitReference` (500) | covered |
+| Deployment errors `InvalidQuotaInterval`, `InvalidQuotaTimeUnit`, `InvalidQuotaType`, `InvalidStartTime`, `StartTimeNotSupported`, `InvalidSynchronizeIntervalForAsyncConfiguration`, `InvalidAsynchronizeConfigurationForSynchronousQuota` | covered |
+| Product `quotaCounterScope` (`PROXY` / per-operation counters) | not-covered |
+| `second` only for non-distributed quotas; sync interval at least 10 seconds (Limits page) | not-covered (not enforced) |
+
+## ResetQuota (`reference/policies/reset-quota-policy`)
+
+Scenarios are in `reset_quota.feature`.
+
+| Behaviour | Status |
+|---|---|
+| `<Allow>` gives that many calls back on the `_default` counter | covered |
+| `<Quota ref>`, `<Allow ref>`; `ref` wins, `name` / text is the fallback | covered |
+| `<Identifier ref>` changes only that identifier's counter | covered |
+| `<Class ref>` changes only that class's counter | covered |
+| The counter of a quota with `UseQuotaConfigInAPIProduct` (and of a distributed one) | covered |
+| `InvalidRLPolicy`, `FailedToResolveRLPolicy` (500), `FailedToResolveAllowCountRef` | covered (`InvalidRLPolicy` is raised for a name no Quota policy in the process has, not per proxy) |
+| `InvalidCount` at deployment | covered |
+| The change is discarded when the quota resets | not-covered |
 
 ## SpikeArrest (`reference/policies/spike-arrest-policy`)
 
+Scenarios are in `spike_arrest.feature`.
+
 | Behaviour | Status |
 |---|---|
-| `UseEffectiveCount` true: a sliding window allows bursts up to the rate; the next call gets `SpikeArrestViolation`, 429, `policies.ratelimit.SpikeArrestViolation` | covered: `compat.feature` |
-| `UseEffectiveCount` false: the rate is smoothed into intervals (`10ps` is one call every 100 ms) | not-covered |
-| `<Rate>` per minute (`pm`), `<Rate ref>` | not-covered |
-| `<Identifier>`, `<MessageWeight>` | not-covered |
-| Flow variables `ratelimit.{policy}.failed`, `ratelimit.{policy}.used.count`, ... | not-covered |
-| Faults `InvalidMessageWeight`, `FailedToResolveSpikeArrestRate`, `InvalidAllowedRate` at deploy | not-covered |
+| `UseEffectiveCount` true: a sliding window allows bursts up to the rate; the next call gets `SpikeArrestViolation`, 429, `policies.ratelimit.SpikeArrestViolation`, the documented fault string | covered: `spike_arrest.feature`, `compat.feature` |
+| The window slides: a call passes once the burst is a period old | covered |
+| `UseEffectiveCount` false (the default): `5ps` is one call per 200 ms, `10ps` one per 100 ms, `30pm` one per 2 s | covered |
+| A rate above 1000ps is whole requests per one-millisecond interval | covered, `@assumed` (the page gives no example above 1000ps) |
+| `<Rate ref>` wins over the text; the text is the fallback | covered |
+| `<Identifier>`; `<MessageWeight>` (10pm with weight 2 is five a minute) | covered |
+| Flow variables `available.count`, `exceed.count`, `failed` | covered |
+| Faults `FailedToResolveSpikeArrestRate`, `InvalidMessageWeight` (500); `InvalidAllowedRate` at deployment | covered |
+| `failed` set by the fail-open path when the counter store is down | not-covered (unit test only) |
+| Counts synchronized across nodes with `UseEffectiveCount` true | not-covered (true with a Redis store; no scenario) |
+| `messagesPerPeriod`, `periodInMicroseconds`, `maxBurstMessageCount`, per-node rate division | not-supported |
+
+## ResponseCache (`reference/policies/response-cache-policy`)
+
+Scenarios are in `response_cache.feature`.
+
+| Behaviour | Status |
+|---|---|
+| The 10-minute cache example: the second call is served from the cache, the backend is not called | covered |
+| `<KeyFragment ref>` separates entries; `cachekey` in the `org__env__proxy__endpoint__fragment` form | covered |
+| `<SkipCacheLookup>` skips the lookup and refreshes the entry | covered |
+| `<SkipCachePopulation>` | covered |
+| `<ExcludeErrorResponse>` default true: an error response is not cached | covered |
+| `<ExcludeErrorResponse>` false; 3xx responses | not-covered |
+| `<UseAcceptHeader>` true and its default false | covered |
+| `<UseResponseCacheHeaders>`: the lowest of `ExpirySettings` and `s-maxage`, else `max-age`, else `Expires`; default false | covered |
+| `<ExpirySettings>` `TimeoutInSeconds`, `ExpiryDate`, `TimeOfDay`, precedence, `ref` | covered for this family in `cache_policies.feature` (PopulateCache) |
+| `<CacheResource>` and `cachename`; `cachehit` | covered |
+| `<CacheLookupTimeoutInSeconds>` default 30: a slower lookup is a miss | not-covered by a scenario (unit test `traffic/cache.rs`; a scenario cannot slow the cache) |
+| `invalidentry` | not-covered |
+| `InvalidTimeout`, `InvalidMessagePatternForErrorCode` at deployment | covered |
+| `InvalidCacheResourceReference`, `CacheNotFound` | not-supported (a named cache exists as soon as a policy names it) |
+| `ResponseCacheStepAttachmentNotAllowedReq` / `Resp`; not allowed in a shared flow; 256 KB object and 2 KB key limits | not-supported |
+
+## PopulateCache, LookupCache, InvalidateCache (`reference/policies/populate-cache-policy`, `lookup-cache-policy`, `invalidate-cache-policy`)
+
+Scenarios are in `cache_policies.feature`.
+
+| Behaviour | Status |
+|---|---|
+| A populated `<Source>` value is read back into `<AssignTo>`; nothing found leaves it unset | covered |
+| `lookupcache.{policy}.cachehit`, `assignto`, `cachename`, `cachekey` | covered |
+| `<Scope>` default `Exclusive`, `Global`, `Application`; `<Prefix>` replaces the scope; policies must agree on the key | covered |
+| `<Scope>` `Proxy`, `Target` | not-covered (unit tests only) |
+| `<ExpirySettings>`: `TimeoutInSeconds`, `ExpiryDate` (`mm-dd-yyyy`; in the past means 30 days), `TimeOfDay` (UTC), precedence, `ref` with text fallback | covered |
+| `<CacheResource>` keeps entries apart from the shared cache | covered |
+| InvalidateCache removes one entry; `<PurgeChildEntries>` removes all with the `<Prefix>` | covered |
+| InvalidateCache `<CacheContext>` | not-covered (unit tests only) |
+| `EntryCannotBeCached`, 500, `populatecache.{policy}.failed` | covered, `@assumed` (raised when the `Source` variable is not set) |
+| LookupCache `<CacheLookupTimeoutInSeconds>` default 12 | not-covered by a scenario (unit test) |
+| `InvalidTimeout` at deployment | covered |
+| `InvalidCacheResourceReference`, `CacheNotFound` | not-supported |
 
 ## OAuthV2 (`reference/policies/oauthv2-policy`)
 
@@ -134,8 +213,7 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 
 ## Not yet tabled
 
-No scenario and no table yet; the session that touches one adds it: ResponseCache,
-PopulateCache, LookupCache, InvalidateCache, ResetQuota, BasicAuthentication,
+No scenario and no table yet; the session that touches one adds it: BasicAuthentication,
 AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC,
 JSONThreatProtection, RegularExpressionProtection, KeyValueMapOperations,
 AccessEntity, JSONToXML, XMLToJSON, ServiceCallout, MessageLogging,
