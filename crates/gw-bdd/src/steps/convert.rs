@@ -7,7 +7,9 @@ use cucumber::given;
 use gw_bundle::{convert, Format};
 
 /// `<formats>` is `YAML` or `YAML and back to XML`.
-#[given(regex = r#"^the inline bundle is converted to (YAML|YAML and back to XML) and deployed to "([^"]*)"$"#)]
+#[given(
+    regex = r#"^the inline bundle is converted to (YAML|YAML and back to XML) and deployed to "([^"]*)"$"#
+)]
 async fn converted_and_deployed(world: &mut GatewayWorld, formats: String, env: String) {
     let dir = world.gw().await.dir.path().to_path_buf();
     let source = world.inline.write(&dir);
