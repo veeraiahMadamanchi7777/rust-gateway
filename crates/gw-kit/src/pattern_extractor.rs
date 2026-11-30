@@ -10,11 +10,12 @@ pub enum PatternStyle {
 }
 
 /// A pattern with `{name}` captures, such as `/accounts/{id}` or
-/// `Bearer {token}`. The whole input must match.
+/// `Bearer {token}`. The whole input must match; `%` escapes a character.
 #[derive(Debug, Clone)]
 pub struct PatternExtractor {
     regex: Regex,
     names: Vec<String>,
+    source: String,
 }
 
 impl PatternExtractor {
@@ -24,7 +25,16 @@ impl PatternExtractor {
             .case_insensitive(ignore_case)
             .build()
             .map_err(|e| format!("bad pattern `{pattern}`: {e}"))?;
-        Ok(PatternExtractor { regex, names })
+        Ok(PatternExtractor {
+            regex,
+            names,
+            source: pattern.to_string(),
+        })
+    }
+
+    /// The pattern as written.
+    pub fn source(&self) -> &str {
+        &self.source
     }
 
     /// The capture names, in pattern order.
@@ -54,7 +64,11 @@ fn translate(pattern: &str, style: PatternStyle) -> (String, Vec<String>) {
     let (mut body, mut names, mut rest) = (String::new(), Vec::new(), pattern);
     while let Some(c) = rest.chars().next() {
         let close = rest.find('}').filter(|_| c == '{');
-        if let Some(close) = close {
+        if let Some(escaped) = rest.strip_prefix('%').and_then(|r| r.chars().next()) {
+            // `%` makes the next character literal.
+            body.push_str(&regex::escape(&escaped.to_string()));
+            rest = &rest[1 + escaped.len_utf8()..];
+        } else if let Some(close) = close {
             names.push(rest[1..close].trim().to_string());
             body.push_str(capture);
             rest = &rest[close + 1..];

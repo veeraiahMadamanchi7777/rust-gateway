@@ -1,0 +1,27 @@
+<ExtractVariables name="EV-json">
+  <Source>response</Source>
+  <JSONPayload>
+    <Variable name="latitude" type="float">
+      <JSONPath>$.results[0].geometry.location.lat</JSONPath>
+    </Variable>
+    <Variable name="count" type="integer">
+      <JSONPath>$.count</JSONPath>
+    </Variable>
+    <Variable name="ok" type="boolean">
+      <JSONPath>$.ok</JSONPath>
+    </Variable>
+    <Variable name="city">
+      <JSONPath>$.results[0].city</JSONPath>
+    </Variable>
+    <Variable name="location">
+      <JSONPath>$.results[0].geometry.location</JSONPath>
+    </Variable>
+    <Variable name="cities">
+      <JSONPath>$.results[*].city</JSONPath>
+    </Variable>
+    <Variable name="absent">
+      <JSONPath>$.nothing.here</JSONPath>
+    </Variable>
+  </JSONPayload>
+  <VariablePrefix>geocoderesponse</VariablePrefix>
+</ExtractVariables>

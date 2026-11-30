@@ -7,3 +7,7 @@ mod medext_support;
 mod assign_message;
 #[path = "mediation/assign_message_targets.rs"]
 mod assign_message_targets;
+#[path = "mediation/extract_variables.rs"]
+mod extract_variables;
+#[path = "mediation/raise_fault.rs"]
+mod raise_fault;

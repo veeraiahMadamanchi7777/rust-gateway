@@ -1,0 +1,4 @@
+<ExtractVariables name="EV-nothing">
+  <Source>request</Source>
+  <VariablePrefix>x</VariablePrefix>
+</ExtractVariables>

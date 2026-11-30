@@ -1,0 +1,8 @@
+<ExtractVariables name="EV-json-var">
+  <Source>callout.body</Source>
+  <JSONPayload>
+    <Variable name="id" type="string">
+      <JSONPath>$.id</JSONPath>
+    </Variable>
+  </JSONPayload>
+</ExtractVariables>

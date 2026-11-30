@@ -1,0 +1,7 @@
+<ExtractVariables name="EV-bad-path">
+  <JSONPayload>
+    <Variable name="n">
+      <JSONPath>$.[[name</JSONPath>
+    </Variable>
+  </JSONPayload>
+</ExtractVariables>

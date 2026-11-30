@@ -1,0 +1,22 @@
+<RaiseFault name="RF-Error-MissingQueryParam">
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+  <FaultResponse>
+    <AssignVariable>
+      <Name>myFaultVar</Name>
+      <Value>42</Value>
+    </AssignVariable>
+    <Copy source="request">
+      <Headers>
+        <Header name="User-Agent"/>
+      </Headers>
+    </Copy>
+    <Set>
+      <Headers>
+        <Header name="X-Missing">[{not.set}]</Header>
+      </Headers>
+      <Payload contentType="application/json">{"error" : {"code" : 400.02, "message" : "invalid request. Pass a zipcode queryparam. {myFaultVar}"}}</Payload>
+      <StatusCode>400</StatusCode>
+      <ReasonPhrase>Bad Request</ReasonPhrase>
+    </Set>
+  </FaultResponse>
+</RaiseFault>
