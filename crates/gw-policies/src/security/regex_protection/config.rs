@@ -31,6 +31,9 @@ impl Target {
     }
 }
 
+/// Builds the target of an element that has a `name` attribute.
+type NamedTarget = fn(String) -> Target;
+
 pub struct RegexConfig {
     pub name: String,
     pub source: String,
@@ -92,7 +95,7 @@ pub fn read(def: &PolicyDef) -> Result<RegexConfig, ConfigError> {
     if reader.child("XMLPayload").is_some() {
         return Err(reader.error("XMLPayload", "is not supported by this gateway yet"));
     }
-    let named: [(&str, fn(String) -> Target); 4] = [
+    let named: [(&str, NamedTarget); 4] = [
         ("QueryParam", Target::QueryParam),
         ("Header", Target::Header),
         ("FormParam", Target::FormParam),
