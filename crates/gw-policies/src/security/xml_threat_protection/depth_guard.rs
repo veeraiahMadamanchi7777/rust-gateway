@@ -30,7 +30,12 @@ fn tag_end(tag: &str) -> usize {
 /// The markup that `rest` starts with (at a `<`) and its length.
 fn markup(rest: &str) -> (Markup, usize) {
     let until = |end: &str| rest.find(end).map_or(rest.len(), |at| at + end.len());
-    let skipped = [("<!--", "-->"), ("<![CDATA[", "]]>"), ("<?", "?>"), ("<!", ">")];
+    let skipped = [
+        ("<!--", "-->"),
+        ("<![CDATA[", "]]>"),
+        ("<?", "?>"),
+        ("<!", ">"),
+    ];
     for (start, end) in skipped {
         if rest.starts_with(start) {
             return (Markup::Other, until(end));

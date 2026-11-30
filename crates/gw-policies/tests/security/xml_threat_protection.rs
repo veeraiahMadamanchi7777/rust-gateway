@@ -143,13 +143,32 @@ async fn a_payload_that_is_not_xml_is_invalid_and_a_doctype_is_refused() {
     assert_eq!(reason, "Document type declaration is not allowed at line 3");
 }
 
+fn nested(depth: usize) -> String {
+    format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth))
+}
+
+/// The parser descends once per open element; the policy must not let a
+/// payload exhaust the stack, even with no `<NodeDepth>`.
 #[tokio::test]
-async fn a_very_deep_document_is_handled_without_exhausting_the_stack() {
-    let deep = format!("{}{}", "<a>".repeat(50_000), "</a>".repeat(50_000));
-    let (_, reason) = rejected(&deep).await;
+async fn a_very_deep_document_is_refused_instead_of_exhausting_the_stack() {
+    let (_, reason) = rejected(&nested(50_000)).await;
     assert_eq!(reason, "Exceeded node depth at line 1");
     let unlimited = policy("<XMLThreatProtection name='XML-Threat-Protection-1'/>");
-    screen(&unlimited, deep.as_bytes()).await.unwrap();
+    screen(&unlimited, nested(1000).as_bytes()).await.unwrap();
+    for depth in [1001, 50_000] {
+        let body =
+            format!("<r>\n</r>\n{}", nested(depth)).replacen("<r>\n</r>\n", "<!-- c\n -->\n", 1);
+        let fault = screen(&unlimited, body.as_bytes()).await.unwrap_err();
+        assert_eq!(fault.code, "steps.xmlthreatprotection.ExecutionFailed");
+        assert!(fault.message.ends_with("Exceeded node depth at line 3"));
+    }
+    // Tags inside a comment, CDATA or an attribute value are not nesting.
+    let tags = "<a>".repeat(2000);
+    let flat = format!(
+        "<r b='{}'><!-- {tags} --><![CDATA[{tags}]]><c/></r>",
+        "&lt;a>".repeat(2000)
+    );
+    screen(&unlimited, flat.as_bytes()).await.unwrap();
 }
 
 #[tokio::test]

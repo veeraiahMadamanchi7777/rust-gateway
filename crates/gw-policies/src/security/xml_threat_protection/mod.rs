@@ -5,6 +5,7 @@
 //! the `ExecutionFailed` fault string; the wording of each reason is this
 //! gateway's.
 
+mod depth_guard;
 mod element;
 mod limits;
 mod scan;
