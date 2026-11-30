@@ -192,6 +192,18 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
   docstring); returns once the first gateway serves the change
 - `When the second process deploys the Apigee bundle "<path>" to "<env>"`
 
+**validate and convert** (`steps/cli.rs`; run in-process with the commands' own code)
+
+- `Given the inline bundle file "<path under the bundle root>":` + docstring
+- `When I run validate on "<path>"` / `on the inline bundle`
+- `Then the validate exit code is <n>`
+- `Then validate prints the error "<text>"` / `the warning "<text>"` / `no warning`
+- `Given an output directory holding the file "<path>"` / `holding a copy of "<path>"`
+- `When I convert "<path>" to <xml|yaml> into the output directory` (`... with --force`)
+- `When I convert the output directory to <xml|yaml> into the output directory with --force`
+- `Then the conversion is refused` / `Then the conversion error mentions "<text>"`
+- `Then the output directory holds "<path>"` / `does not hold "<path>"`
+
 **Reload** (`steps/reload.rs`)
 
 - `Then the gateway has parsed <n> bundle archive(s)` (unzipped and parsed since it started)

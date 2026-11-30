@@ -106,7 +106,6 @@ Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
 - JavaScript's `httpClient` and `crypto` objects are unfinished.
 - Targets: the connect timeout is not per target, HTTPS to backends is untested and
   `SSLInfo` beyond `enabled` is ignored. Shutdown is not graceful.
-- `convert` leaves stale files in its output directory.
 
 ## Layout
 
