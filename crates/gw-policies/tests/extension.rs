@@ -12,6 +12,8 @@ mod flow_callout;
 mod javascript;
 #[path = "extension/message_logging.rs"]
 mod message_logging;
+#[path = "extension/message_logging_buffer.rs"]
+mod message_logging_buffer;
 #[path = "extension/service_callout.rs"]
 mod service_callout;
 #[path = "extension/service_callout_balancer.rs"]

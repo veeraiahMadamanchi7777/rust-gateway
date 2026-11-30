@@ -13,4 +13,5 @@ pub mod management;
 pub mod migration;
 pub mod requests;
 pub mod responses;
+pub mod syslog;
 pub mod time;

@@ -1,0 +1,11 @@
+<MessageLogging name="LogToSyslog">
+  <Syslog>
+    <Message>hello</Message>
+    <Host>127.0.0.1</Host>
+    <Port>PORT</Port>
+    <Protocol>TCP</Protocol>
+    <SSLInfo>
+      <Enabled>true</Enabled>
+    </SSLInfo>
+  </Syslog>
+</MessageLogging>

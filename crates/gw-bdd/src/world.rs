@@ -33,6 +33,8 @@ pub struct GatewayWorld {
     pub report: Option<Report>,
     /// What the backend answers once its queue is empty.
     pub backend_reply: Option<Message>,
+    /// The scenario's syslog server, once a step has started one.
+    pub syslog: Option<crate::syslog::SyslogServer>,
 }
 
 impl std::fmt::Debug for GatewayWorld {

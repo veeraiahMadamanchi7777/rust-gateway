@@ -29,6 +29,9 @@ sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1", features = ["net", "io-util", "fs", "time", "rt", "sync"] }
 rquickjs = { version = "0.9", optional = true }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
 
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt", "net", "io-util", "fs", "time"] }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net", "io-util", "fs", "time"] }
+rcgen = "0.13"

@@ -1,0 +1,9 @@
+<MessageLogging name="LogToSyslog">
+  <Syslog>
+    <Message>hello</Message>
+    <Protocol>UDP</Protocol>
+    <SSLInfo>
+      <Enabled>true</Enabled>
+    </SSLInfo>
+  </Syslog>
+</MessageLogging>

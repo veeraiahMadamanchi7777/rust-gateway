@@ -48,6 +48,8 @@ pub const POLICIES: &[PolicySupport] = &[
             "FormatMessage",
             "PayloadOnly",
             "DateFormat",
+            "SSLInfo",
+            "Enabled",
         ],
     },
     PolicySupport {
