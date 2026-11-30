@@ -4,3 +4,17 @@
 mod reader;
 
 pub use reader::ElementReader;
+
+mod cache_key;
+mod credential_source;
+mod fault_spec;
+mod jwt_codec;
+mod rate_window;
+mod ref_or_value;
+
+pub use cache_key::{CacheKeyBuilder, CacheScope};
+pub use credential_source::{form_param, form_params, strip_scheme, CredentialSource};
+pub use fault_spec::FaultSpec;
+pub use jwt_codec::{DecodedJwt, JwtCodec, JwtError, JwtKey};
+pub use rate_window::{RateWindow, WindowCount, WindowKind};
+pub use ref_or_value::RefOrValue;

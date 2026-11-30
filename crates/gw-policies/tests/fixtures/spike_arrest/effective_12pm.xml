@@ -1,0 +1,6 @@
+<SpikeArrest name="SA-1">
+  <Rate>12pm</Rate>
+  <Identifier ref="client_id"/>
+  <MessageWeight ref="request.header.weight"/>
+  <UseEffectiveCount>true</UseEffectiveCount>
+</SpikeArrest>
