@@ -1,8 +1,7 @@
-//! Traffic state: rate windows for SpikeArrest and Quota, cache keys,
-//! the KVM read cache and per-instance values.
+//! Traffic state: rate windows for SpikeArrest and Quota, cache keys
+//! and per-instance values.
 
 mod cache_key;
-pub mod kvm_cache;
 mod per_instance;
 mod rate_window;
 

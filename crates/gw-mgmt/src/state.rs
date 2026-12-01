@@ -58,7 +58,7 @@ impl MgmtState {
     /// Drop the policy read cache of the key value map stored at `map`.
     pub async fn forget_map(&self, map: &gw_core::ports::EntityKey) -> crate::ApiResult<()> {
         if let Some(cache) = &self.cache {
-            gw_kit::kvm_cache::invalidate(cache.as_ref(), map).await?;
+            gw_domain::kvm_cache::invalidate(cache.as_ref(), map).await?;
         }
         Ok(())
     }

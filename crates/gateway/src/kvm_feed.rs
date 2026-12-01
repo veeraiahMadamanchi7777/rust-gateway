@@ -1,7 +1,7 @@
 //! Keeps this instance's key value map read cache honest when a map is
 //! changed somewhere else (another instance's management API or policy):
 //! every `KeyValueMap` change on the feed drops what was cached of that
-//! map (`gw_kit::kvm_cache`).
+//! map (`gw_domain::kvm_cache`).
 
 use gw_core::ports::{CacheStore, Change, ChangeStream, EntityKind};
 use std::sync::Arc;
@@ -16,7 +16,7 @@ pub fn follow(mut changes: Box<dyn ChangeStream>, cache: Arc<dyn CacheStore>) ->
             };
             if key.kind == EntityKind::KeyValueMap {
                 // A failed removal leaves the entry to expire by itself.
-                let _ = gw_kit::kvm_cache::invalidate(cache.as_ref(), &key).await;
+                let _ = gw_domain::kvm_cache::invalidate(cache.as_ref(), &key).await;
             }
         }
     })

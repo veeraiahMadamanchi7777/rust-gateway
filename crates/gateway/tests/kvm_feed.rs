@@ -13,7 +13,7 @@ async fn a_map_changed_elsewhere_is_dropped_from_the_cache() {
     let task = gateway::kvm_feed::follow(changes, stores.cache.clone());
     let scope = Scope::Environment("test".into());
     let map = EntityKey::new("acme", scope, EntityKind::KeyValueMap, "settings");
-    let cached = gw_kit::kvm_cache::entry_key(&map, "greeting");
+    let cached = gw_domain::kvm_cache::entry_key(&map, "greeting");
     let hour = Duration::from_secs(3600);
     stores
         .cache
