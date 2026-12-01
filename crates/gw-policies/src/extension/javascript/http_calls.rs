@@ -47,7 +47,7 @@ fn request(wire: &Json) -> Option<(String, Message)> {
 }
 
 impl HttpCalls {
-    /// `timeout` bounds each request: the script's time limit.
+    /// `timeout` bounds each request: a little over the script's time limit.
     pub fn new(client: Option<Arc<dyn HttpClient>>, timeout: Duration) -> Self {
         let (sender, arrivals) = channel();
         HttpCalls {

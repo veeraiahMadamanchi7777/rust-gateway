@@ -12,17 +12,16 @@ mod pool_config;
 mod properties;
 mod send;
 mod server;
-mod ssl_info;
 mod url;
 
 pub use codes::CodeSet;
 pub use config::{HttpTarget, Upstream};
+pub use gw_kit::SslInfo;
 pub use local::LocalTarget;
 pub use pool::{Member, Pool};
 pub use properties::{Retain, TargetProperties};
 pub use send::Call;
 pub use server::{load_servers, TargetServer};
-pub use ssl_info::SslInfo;
 
 use crate::deployment::Environment;
 use gw_bundle::TargetConnection;

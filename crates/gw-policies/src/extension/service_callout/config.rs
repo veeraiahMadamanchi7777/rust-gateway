@@ -2,7 +2,7 @@ use super::balancer::Balancer;
 use gw_core::ports::LocalProxy;
 use gw_core::ConfigError;
 use gw_expr::Template;
-use gw_kit::ElementReader;
+use gw_kit::{ElementReader, SslInfo};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,6 +26,8 @@ pub enum Route {
 /// `<Timeout>`, of a ServiceCallout.
 pub struct Connection {
     pub route: Route,
+    /// `<HTTPTargetConnection>/<SSLInfo>`.
+    pub ssl: Option<SslInfo>,
     pub timeout: Duration,
     success_codes: Vec<String>,
 }
@@ -46,9 +48,6 @@ fn http(connection: ElementReader<'_>) -> Result<Route, ConfigError> {
     if connection.child("Authentication").is_some() {
         let problem = "(Google authentication) is not supported by this gateway";
         return Err(connection.error("Authentication", problem));
-    }
-    if let Some(ssl) = connection.child("SSLInfo") {
-        ssl.bool("Enabled", false)?;
     }
     if let Some(load_balancer) = connection.child("LoadBalancer") {
         let path = connection.template("Path")?;
@@ -85,10 +84,14 @@ impl Connection {
             let problem = "InvalidTimeoutValue: must be greater than zero";
             return Err(reader.error("Timeout", problem));
         }
+        let ssl = connection.and_then(|c| c.child("SSLInfo"));
+        let ssl = ssl.map(|ssl| SslInfo::parse(ssl.element())).transpose();
+        let ssl = ssl.map_err(|problem| reader.error("SSLInfo", &problem))?;
         let codes = property(connection, "success.codes");
         let codes = codes.unwrap_or_else(|| DEFAULT_SUCCESS_CODES.into());
         Ok(Connection {
             route,
+            ssl,
             timeout: Duration::from_millis(timeout as u64),
             success_codes: codes.split(',').map(|c| c.trim().to_lowercase()).collect(),
         })

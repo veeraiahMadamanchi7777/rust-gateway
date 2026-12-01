@@ -122,9 +122,12 @@ impl Balancer {
         order
     }
 
-    /// `(member, base URL)` for each attempt of one call, in order. The
+    /// `(member, server)` for each attempt of one call, in order. The
     /// fallback server is used only when no other is in the rotation.
-    pub async fn attempts(&self, services: &Services) -> Result<Vec<(usize, String)>, String> {
+    pub async fn attempts<'a>(
+        &'a self,
+        services: &Services,
+    ) -> Result<Vec<(usize, &'a TargetServerRecord)>, String> {
         let records = self.records(services).await?;
         let usable = |fallback: bool| -> Vec<usize> {
             let all = 0..self.members.len();
@@ -142,8 +145,7 @@ impl Balancer {
         if !self.retry {
             order.truncate(1);
         }
-        let attempt = |i: usize| (i, records[i].base_url());
-        Ok(order.into_iter().map(attempt).collect())
+        Ok(order.into_iter().map(|i| (i, &records[i])).collect())
     }
 
     /// Count a call as in flight until `finished`.

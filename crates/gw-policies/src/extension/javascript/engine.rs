@@ -22,6 +22,10 @@ const PRELUDE: [&str; 4] = [
     include_str!("prelude/http.js"),
     include_str!("prelude/run.js"),
 ];
+/// A request may outlive the script's time limit by this much, so that
+/// the limit (not the request's own timeout) is what stops a script that
+/// waits too long.
+const REQUEST_GRACE: std::time::Duration = std::time::Duration::from_secs(1);
 /// The most memory one engine may use.
 const MEMORY_LIMIT: usize = 256 * 1024 * 1024;
 
@@ -162,7 +166,7 @@ pub fn run(
     *engine.session.borrow_mut() = Some(Session {
         ctx: std::mem::replace(ctx, placeholder),
         policy: policy.0.to_string(),
-        http: HttpCalls::new(http, program.time_limit),
+        http: HttpCalls::new(http, program.time_limit + REQUEST_GRACE),
         deadline,
     });
     let limit = millis_since_start(deadline);

@@ -14,6 +14,8 @@ pub struct TargetServerRecord {
     pub port: u16,
     pub enabled: bool,
     pub tls: bool,
+    /// The record's `sSLInfo` as written, for [`crate::SslInfo::from_json`].
+    pub ssl: Option<Value>,
 }
 
 /// Apigee tooling writes booleans and numbers both bare and as strings.
@@ -44,6 +46,7 @@ impl TargetServerRecord {
             port: port(body.get("port")).unwrap_or(if tls { 443 } else { 80 }),
             enabled: flag(body.get("isEnabled"), true),
             tls,
+            ssl: body.get("sSLInfo").cloned(),
         })
     }
 

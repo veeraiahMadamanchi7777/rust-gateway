@@ -2,15 +2,22 @@
 //! awaited in the flow or left to run on its own (no `<Response>`).
 
 use super::balancer::Balancer;
-use gw_core::ports::{LocalProxy, OutboundRequest};
+use gw_core::ports::{ConnectOptions, Exchange, LocalProxy, OutboundRequest, TlsOptions};
 use gw_core::{Message, Services};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// One try at an HTTP destination: the load balancer member (0 without a
+/// balancer), the full URL and the TLS to use.
+pub struct Attempt {
+    pub member: usize,
+    pub url: String,
+    pub tls: Option<TlsOptions>,
+}
+
 pub enum Destination {
-    /// One URL, or one per load balancer attempt with its member.
     Http {
-        attempts: Vec<(usize, String)>,
+        attempts: Vec<Attempt>,
         balancer: Option<Arc<Balancer>>,
     },
     Local(LocalProxy),
@@ -39,32 +46,46 @@ pub fn full_url(base: &str, message: &Message) -> String {
     url
 }
 
+/// A call to another proxy of the environment, without the network.
+async fn local(services: &Services, proxy: &LocalProxy, call: Call) -> Result<Message, String> {
+    let reply = services.flows.call_proxy(proxy, call.message);
+    let reply = tokio::time::timeout(call.timeout, reply).await;
+    let reply = reply.map_err(|_| format!("timed out after {:?}", call.timeout))?;
+    reply.map_err(|fault| fault.message)
+}
+
 impl Call {
     /// Send the request; with a load balancer, the next server is tried
     /// when one cannot be reached. The error is a reason, as text.
     pub async fn run(self, services: Arc<Services>) -> Result<Message, String> {
         let (attempts, balancer) = match self.destination {
             Destination::Http { attempts, balancer } => (attempts, balancer),
-            Destination::Local(proxy) => {
-                let call = services.flows.call_proxy(&proxy, self.message);
-                let reply = tokio::time::timeout(self.timeout, call).await;
-                let reply = reply.map_err(|_| format!("timed out after {:?}", self.timeout))?;
-                return reply.map_err(|fault| fault.message);
+            Destination::Local(ref proxy) => {
+                let proxy = proxy.clone();
+                return local(&services, &proxy, self).await;
             }
         };
         let mut last = "no target server is available".to_string();
-        for (member, url) in attempts {
-            let request = OutboundRequest {
-                url,
-                message: self.message.clone(),
-                timeout: self.timeout,
+        for attempt in attempts {
+            let exchange = Exchange {
+                request: OutboundRequest {
+                    url: attempt.url,
+                    message: self.message.clone(),
+                    timeout: self.timeout,
+                },
+                options: ConnectOptions {
+                    tls: attempt.tls,
+                    ..ConnectOptions::default()
+                },
+                body: None,
+                stream_response: false,
             };
             let balancer = balancer.as_deref();
-            balancer.inspect(|b| b.started(member));
-            let reply = services.http.send(request).await;
-            balancer.inspect(|b| b.finished(member, reply.is_ok()));
+            balancer.inspect(|b| b.started(attempt.member));
+            let reply = services.http.exchange(exchange).await;
+            balancer.inspect(|b| b.finished(attempt.member, reply.is_ok()));
             match reply {
-                Ok(response) => return Ok(response),
+                Ok(answer) => return Ok(answer.message),
                 Err(error) => last = error.to_string(),
             }
         }

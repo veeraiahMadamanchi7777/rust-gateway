@@ -5,7 +5,6 @@ use super::config::{HttpTarget, Upstream};
 use super::faults::{error_response, of_io, unavailable};
 use super::pool::Pool;
 use super::server::TargetServer;
-use super::ssl_info::SslInfo;
 use super::url::{join, keep_only, outbound, tail};
 use super::Bodies;
 use crate::deployment::Environment;
@@ -14,6 +13,7 @@ use gw_core::ports::{
 };
 use gw_core::{Fault, MessageContext, Variables};
 use gw_expr::Template;
+use gw_kit::SslInfo;
 
 type Outcome = Result<Answer, HttpError>;
 

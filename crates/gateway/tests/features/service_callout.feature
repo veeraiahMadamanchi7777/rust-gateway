@@ -855,7 +855,7 @@ Feature: ServiceCallout calls another service from the flow
       And the migration report mentions "Authentication"
 
     @gateway-only
-    Scenario: SSLInfo that only turns TLS on is supported; key and trust stores are reported
+    Scenario: SSLInfo is supported in full, two-way TLS through key and trust stores included
       Given this policy XML:
         """
         <ServiceCallout name="SC-OneWay">
@@ -888,9 +888,7 @@ Feature: ServiceCallout calls another service from the flow
         """
       When I run migrate-check on the inline bundle
       Then the migration report lists "SC-OneWay" as "supported"
-      And the migration report lists "SC-TwoWay" as "partially supported"
-      And the migration report mentions "ServiceCallout/HTTPTargetConnection/SSLInfo/KeyStore"
-      And the migration report mentions "ServiceCallout/HTTPTargetConnection/SSLInfo/TrustStore"
+      And the migration report lists "SC-TwoWay" as "supported"
 
     @gateway-only
     Scenario: The documented load balancer and local connection samples are supported in full

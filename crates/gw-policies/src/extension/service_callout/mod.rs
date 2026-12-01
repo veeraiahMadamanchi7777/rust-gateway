@@ -6,13 +6,15 @@ mod balancer;
 mod call;
 mod config;
 mod faults;
+mod route;
+mod tls;
 
 use async_trait::async_trait;
-use call::{full_url, Call, Destination};
-use config::{Connection, Route};
+use call::Call;
+use config::Connection;
 use faults::*;
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{render_checked, ElementReader, FaultDef, MessageMutator, MessageRef};
+use gw_kit::{ElementReader, FaultDef, MessageMutator, MessageRef};
 use std::sync::Arc;
 
 const DEFAULT_REQUEST_VARIABLE: &str = "servicecallout.request";
@@ -54,12 +56,6 @@ fn failed(reason: String) -> Failure {
     (EXECUTION_FAILED, reason)
 }
 
-/// A URL without its scheme and authority.
-fn request_uri(url: &str) -> &str {
-    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    rest.find(['/', '?']).map_or("/", |start| &rest[start..])
-}
-
 impl ServiceCallout {
     /// Find or create the request message and apply the `<Request>` actions.
     fn build_request(&self, ctx: &mut MessageContext) -> Result<Message, Failure> {
@@ -80,42 +76,11 @@ impl ServiceCallout {
         Ok(self.request.get(ctx).cloned().unwrap_or_default())
     }
 
-    /// Where this call goes, with the variables the policy documents.
-    async fn destination(
-        &self,
-        ctx: &mut MessageContext,
-        message: &Message,
-    ) -> Result<Destination, Failure> {
-        let unresolved = |name: String| failed(format!("unresolved variable {name}"));
-        let render = |template, ctx: &MessageContext| {
-            render_checked(template, ctx, self.ignore_unresolved).map_err(unresolved)
-        };
-        let (bases, balancer) = match &self.connection.route {
-            Route::Local(proxy) => {
-                ctx.set("servicecallout.requesturi", message.uri());
-                return Ok(Destination::Local(proxy.clone()));
-            }
-            Route::Url(url) => (vec![(0, render(url, ctx)?)], None),
-            Route::Pool { balancer, path } => {
-                let path = render(path, ctx)?;
-                let services = ctx.services().map_err(|f| failed(f.message))?;
-                let attempts = balancer.attempts(&services).await.map_err(failed)?;
-                let with_path = |(member, base): (usize, String)| (member, base + &path);
-                let bases = attempts.into_iter().map(with_path).collect();
-                (bases, Some(balancer.clone()))
-            }
-        };
-        let full = |(member, base): (usize, String)| (member, full_url(&base, message));
-        let attempts: Vec<(usize, String)> = bases.into_iter().map(full).collect();
-        let url = attempts[0].1.as_str();
-        ctx.set(&format!("servicecallout.{}.target.url", self.name), url);
-        ctx.set("servicecallout.requesturi", request_uri(url));
-        Ok(Destination::Http { attempts, balancer })
-    }
-
     async fn call(&self, ctx: &mut MessageContext) -> Result<(), Failure> {
         let message = self.build_request(ctx)?;
-        let destination = self.destination(ctx, &message).await?;
+        let request = (&message, self.ignore_unresolved);
+        let destination = route::destination(&self.connection, &self.name, ctx, request).await;
+        let destination = destination.map_err(failed)?;
         if self.clear_payload {
             ctx.messages.remove(self.request.name());
         }

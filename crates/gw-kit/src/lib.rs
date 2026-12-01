@@ -81,3 +81,7 @@ pub mod kvm_cache;
 mod xpath;
 
 pub use xpath::{XPath, XValue, XmlDoc, XmlNode};
+
+mod ssl_info;
+
+pub use ssl_info::SslInfo;
