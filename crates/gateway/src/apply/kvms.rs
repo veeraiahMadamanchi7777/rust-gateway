@@ -1,10 +1,9 @@
-//! `kvms.json` at any scope: create each map, then write its entries.
+//! `kvms` at any scope: create each map, then write its entries.
 
-use super::{items, name_of};
+use super::{name_of, Section};
 use crate::client::{ok, MgmtClient};
 use reqwest::Method;
 use serde_json::{json, Value};
-use std::path::Path;
 
 async fn entry(client: &MgmtClient, entries: &str, item: &Value) -> Result<(), String> {
     let name = name_of(item, "name")?;
@@ -20,8 +19,8 @@ async fn entry(client: &MgmtClient, entries: &str, item: &Value) -> Result<(), S
 }
 
 /// Returns how many maps were written.
-pub async fn apply(client: &MgmtClient, dir: &Path, prefix: &str) -> Result<usize, String> {
-    let maps = items(dir, "kvms")?;
+pub async fn apply(client: &MgmtClient, section: &Section, prefix: &str) -> Result<usize, String> {
+    let maps = section.items("kvms");
     for map in &maps {
         let name = name_of(map, "name")?;
         let created = client
@@ -40,31 +39,4 @@ pub async fn apply(client: &MgmtClient, dir: &Path, prefix: &str) -> Result<usiz
         }
     }
     Ok(maps.len())
-}
-
-/// `api/<proxy>/kvms.json` for every proxy directory.
-pub async fn apply_proxies(
-    client: &MgmtClient,
-    dir: &Path,
-) -> Result<Vec<(String, usize)>, String> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Ok(Vec::new());
-    };
-    let mut counts = Vec::new();
-    for path in entries
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.is_dir())
-    {
-        let proxy = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default()
-            .to_string();
-        let prefix = format!("/apis/{proxy}/keyvaluemaps");
-        counts.push((
-            format!("{proxy} kvms"),
-            apply(client, &path, &prefix).await?,
-        ));
-    }
-    Ok(counts)
 }

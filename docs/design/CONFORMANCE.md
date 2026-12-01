@@ -140,4 +140,46 @@ PopulateCache, LookupCache, InvalidateCache, ResetQuota, BasicAuthentication,
 AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC,
 JSONThreatProtection, RegularExpressionProtection, KeyValueMapOperations,
 AccessEntity, JSONToXML, XMLToJSON, ServiceCallout, MessageLogging,
-AssertCondition, the management API, `rust-gateway apply`.
+AssertCondition.
+
+## Apigee Maven plugins (their READMEs and samples on GitHub, not `docs.cloud.google.com`)
+
+### `rust-gateway apply` (apigee-config-maven-plugin: README, `samples/`)
+
+| Behaviour | Status |
+|---|---|
+| Multi-file layout `org/`, `env/<env>/`, `api/<proxy>/`; suffixed files (`kvms-targets.json`) | covered in part: `compat.feature` and the consumer scenarios use `examples/config/apigee`; suffix matching is `@assumed` in `STATUS.md` |
+| Single-file `edge.json`: `orgConfig`, `envConfig.<env>`, `apiConfig.<proxy>` | covered: `apply_config.feature` |
+| `apiProducts`, `developers`, `developerApps` (grouped by developer email) | covered: `apply_config.feature` |
+| Management API `GET apiproducts` with `startKey` and `count` | covered: `management_paging.feature` |
+| `importKeys`: a list of keys per developer, each naming its app | covered: `apply_config.feature` |
+| `kvms` with entries at organization, environment and proxy scope | covered: `apply_config.feature` |
+| `targetServers`, `flowhooks` (`flowHookPoint`, or `name` as in the `edge.json` sample) | covered: `apply_config.feature` |
+| `keystores`, `aliases`, `references`, `resourcefiles`, `caches`, `appGroups`, `appGroupApps`, `importAppGroupAppKeys` | not-supported: read and reported by name as not applied, because their management resources are not built (`apply_config.feature`, `@assumed`) |
+| `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs` | not-supported: listed as not applied (`apply_config.feature`) |
+| `-Dapigee.config.options` create / update / delete / sync; `exportAppKeys` | not-supported: `apply` always creates or updates |
+| `-Dapigee.kvm.override`, `-Dapigee.app.ignoreAPIProducts` | not-supported |
+
+### `rust-gateway deploy` with `config.json` (apigee-deploy-maven-plugin: README step 3, sample `config.json`)
+
+| Behaviour | Status |
+|---|---|
+| Root `configurations`: an array of configurations, each named like a profile | covered: `maven_config_json.feature` |
+| `policies`, `proxies`, `targets`: a file `name` and `tokens` of `xpath` and `value` | covered: `maven_config_json.feature` |
+| The value replaces what the xpath selects (element text; `[@name='..']` predicates) | covered: `maven_config_json.feature`; attributes, `[n]` and `text()` in `crates/gw-bundle/tests/tokens.rs` (unit tests) |
+| No configuration for the profile; a rule that matches nothing | covered: `maven_config_json.feature` (`@assumed`), unit tests |
+| XPath beyond the subset (`//`, wildcards, functions) | not-supported: refused by name (unit tests) |
+| The plugin's other options (`override`, `async`, `clean`, `inactive`, `promote`, `googleTokenEmail`) | not-supported: `deploy` always imports a new revision and deploys it with `override=true` |
+
+## Gateway-only tooling (no Apigee counterpart; `@gateway-only`)
+
+| Behaviour | Status |
+|---|---|
+| A change reloads only what depends on it; bundles are parsed once per revision | covered: `reload.feature` |
+| The periodic version check reports changes the feed lost | not-covered by a scenario: `crates/gw-control/tests/version_check.rs` |
+| Key value map entries written through the management API reach the policy at once | covered: `kvm_management_cache.feature` (`@assumed`: Apigee allows a stale read) |
+| A map changed on another instance is dropped from the read cache | not-covered by a scenario: `crates/gateway/tests/kvm_feed.rs` |
+| Two processes on one data directory see each other's changes; version checks hold | covered: `shared_data_directory.feature`; `crates/gw-store/tests/file_shared.rs` |
+| A Redis in cluster mode is refused | not-covered by a scenario: `crates/gw-store/tests/redis_cluster.rs` |
+| Named management tokens with roles | covered: `management_tokens.feature` |
+| `validate` fails what a deployment refuses; `convert` leaves no stale files | covered: `cli_tools.feature` |

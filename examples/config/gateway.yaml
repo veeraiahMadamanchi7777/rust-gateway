@@ -17,9 +17,18 @@ data_dir: ./data
 
 # Which adapter backs each store. For several instances sharing state:
 #   store: {records: redis, hot: redis, redis_url: "redis://127.0.0.1:6379"}
+# With `records: file`, several gateway processes may share data_dir (on a
+# file system with working file locks): each checks the directory every
+# file_poll_ms for what the others wrote (0 turns the check off). Redis
+# Cluster is not supported; use a single or replicated Redis.
 store:
   records: file
   hot: memory
+  file_poll_ms: 1000
+
+# How often the record versions behind the snapshot are compared with what
+# the change feed announced, to catch a lost announcement (0 = off).
+version_check_seconds: 30
 
 # Created at start-up when missing; manage them later through the API.
 environments: [test]

@@ -1,8 +1,12 @@
 //! Redis adapters, for several gateway instances that must agree.
 //! Redis must run with persistence on: it holds the API keys.
 //!
-//! Scripts touch keys they find in an index set, so these adapters work
-//! with a single Redis (or a replicated one), not with Redis Cluster.
+//! Scripts touch keys they find in an index set, and every command goes
+//! over one plain (not cluster-aware) connection, so these adapters work
+//! with a single Redis (or a replicated one), not with Redis Cluster:
+//! [`connect`] refuses a server that runs in cluster mode. Hash tags
+//! alone would not help: the client would still have to follow the
+//! cluster's redirects.
 //!
 //! Counter windows and cache lifetimes are measured with the `Clock`
 //! port, like the memory adapters: the expiry time is stored with the
@@ -51,7 +55,9 @@ pub async fn connect(
     // A plain first connection fails at once when the server is not
     // there; the manager would retry for several seconds before saying so.
     let first = client.get_multiplexed_async_connection().await;
-    drop(first.map_err(unavailable)?);
+    let mut first = first.map_err(unavailable)?;
+    refuse_cluster(&mut first).await?;
+    drop(first);
     let conn: ConnectionManager = client.get_connection_manager().await.map_err(unavailable)?;
     let keys = Keys::new(key_prefix);
     Ok(RedisStores {
@@ -65,6 +71,24 @@ pub async fn connect(
         )),
         cache: Arc::new(RedisCacheStore::new(conn, keys, clock)),
     })
+}
+
+/// Redis Cluster is not supported; say so instead of failing later
+/// with redirect errors.
+async fn refuse_cluster(conn: &mut redis::aio::MultiplexedConnection) -> StoreResult<()> {
+    let info: String = redis::cmd("INFO")
+        .arg("cluster")
+        .query_async(conn)
+        .await
+        .map_err(unavailable)?;
+    if info.lines().any(|line| line.trim() == "cluster_enabled:1") {
+        return Err(StoreError::Invalid(
+            "this Redis runs in cluster mode; Redis Cluster is not supported, \
+             use a single Redis (or a replicated one)"
+                .into(),
+        ));
+    }
+    Ok(())
 }
 
 pub(crate) fn unavailable(error: redis::RedisError) -> StoreError {

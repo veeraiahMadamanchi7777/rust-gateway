@@ -15,6 +15,7 @@ mod json;
 mod reply;
 mod reroute;
 mod runner;
+mod second;
 pub mod steps;
 mod world;
 
@@ -26,4 +27,5 @@ pub use json::{at, shown};
 pub use reply::Reply;
 pub use reroute::Reroute;
 pub use runner::{run, KNOWN_GAP};
+pub use second::Second;
 pub use world::GatewayWorld;

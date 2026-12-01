@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// API proxies and shared flows are stored the same way.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BundleType {
     Proxy,
     SharedFlow,

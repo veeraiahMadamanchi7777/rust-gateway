@@ -22,6 +22,20 @@ pub enum EntityKind {
     Environment,
     /// An environment attached to an environment group.
     EnvGroupAttachment,
+    /// A keystore or truststore of an environment (Apigee `Keystore`).
+    Keystore,
+    /// A certificate, or key and certificate, in a keystore (Apigee
+    /// `Alias`); the record name is `keystore.alias`.
+    KeystoreAlias,
+    /// A named cache of an environment (Apigee cache resource).
+    Cache,
+    /// An AppGroup (Apigee `AppGroup`).
+    AppGroup,
+    /// A resource file at environment or organization scope; the record
+    /// name is `type.name`.
+    ResourceFile,
+    /// A named management API token with a role (gateway-only).
+    MgmtToken,
 }
 
 /// Where a record lives inside an organization.

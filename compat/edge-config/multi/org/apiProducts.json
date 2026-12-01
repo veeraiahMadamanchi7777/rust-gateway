@@ -1,0 +1,4 @@
+[
+  {"name": "weatherProduct", "displayName": "Weather", "approvalType": "auto",
+   "apiResources": ["/", "/**"], "environments": ["test"]}
+]

@@ -1,5 +1,5 @@
 pub use gw_control::DeployCheck;
-use gw_core::ports::{BlobStore, EntityStore};
+use gw_core::ports::{BlobStore, CacheStore, EntityStore};
 use std::sync::Arc;
 
 /// What every handler reaches.
@@ -11,6 +11,9 @@ pub struct MgmtState {
     /// Requests must carry `Authorization: Bearer <admin_token>`.
     pub admin_token: String,
     pub deploy_check: Option<Arc<dyn DeployCheck>>,
+    /// The cache the policies read through, so a write to a key value
+    /// map can drop what KeyValueMapOperations cached of it.
+    pub cache: Option<Arc<dyn CacheStore>>,
 }
 
 impl MgmtState {
@@ -26,11 +29,25 @@ impl MgmtState {
             blobs,
             admin_token: admin_token.to_string(),
             deploy_check: None,
+            cache: None,
         }
     }
 
     pub fn with_deploy_check(mut self, check: Arc<dyn DeployCheck>) -> Self {
         self.deploy_check = Some(check);
         self
+    }
+
+    pub fn with_cache(mut self, cache: Arc<dyn CacheStore>) -> Self {
+        self.cache = Some(cache);
+        self
+    }
+
+    /// Drop the policy read cache of the key value map stored at `map`.
+    pub async fn forget_map(&self, map: &gw_core::ports::EntityKey) -> crate::ApiResult<()> {
+        if let Some(cache) = &self.cache {
+            gw_kit::kvm_cache::invalidate(cache.as_ref(), map).await?;
+        }
+        Ok(())
     }
 }

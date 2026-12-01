@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<APIProxy revision="1" name="Mock-v1">
+    <DisplayName>Mock-v1</DisplayName>
+    <Description>A proxy built with the Apigee Maven deploy plugin and a config.json</Description>
+    <Policies>
+        <Policy>AM-Set-Headers</Policy>
+    </Policies>
+    <ProxyEndpoints>
+        <ProxyEndpoint>default</ProxyEndpoint>
+    </ProxyEndpoints>
+    <TargetEndpoints>
+        <TargetEndpoint>default</TargetEndpoint>
+    </TargetEndpoints>
+</APIProxy>

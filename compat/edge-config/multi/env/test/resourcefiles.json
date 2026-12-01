@@ -1,0 +1,7 @@
+[
+	{
+	    "name": "set-header.js",
+	    "type": "jsc",
+	    "file": "../files/set-header.js"
+	}
+]

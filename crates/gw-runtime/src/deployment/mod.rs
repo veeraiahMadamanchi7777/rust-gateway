@@ -4,8 +4,10 @@ mod builder;
 mod compile;
 pub mod compiled;
 mod policies;
+mod rebuild;
 
 pub use builder::{DeploymentBuilder, Ports};
+pub use rebuild::Rebuild;
 
 use crate::router::{Matched, Router};
 use crate::spec::FlowHooks;

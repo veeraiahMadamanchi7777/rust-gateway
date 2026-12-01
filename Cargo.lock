@@ -876,6 +876,7 @@ dependencies = [
  "gw-bundle",
  "gw-control",
  "gw-core",
+ "gw-kit",
  "gw-mgmt",
  "gw-policies",
  "gw-runtime",
@@ -1006,6 +1007,7 @@ dependencies = [
  "gw-core",
  "gw-expr",
  "roxmltree 0.21.2",
+ "serde_json",
  "serde_yaml_ng",
  "thiserror",
  "zip",
@@ -1020,9 +1022,11 @@ dependencies = [
  "gw-core",
  "gw-policies",
  "gw-runtime",
+ "gw-store",
  "gw-testkit",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 
@@ -1086,6 +1090,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "uuid",
 ]

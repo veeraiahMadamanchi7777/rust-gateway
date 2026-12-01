@@ -28,8 +28,8 @@ pub struct Ports {
 
 pub struct DeploymentBuilder {
     registry: PolicyRegistry,
-    ports: Ports,
-    observer: Arc<dyn FlowObserver>,
+    pub(super) ports: Ports,
+    pub(super) observer: Arc<dyn FlowObserver>,
 }
 
 impl DeploymentBuilder {
@@ -62,7 +62,7 @@ impl DeploymentBuilder {
         })
     }
 
-    async fn environment(
+    pub(super) async fn environment(
         &self,
         org: &str,
         spec: &EnvironmentSpec,
@@ -91,7 +91,7 @@ impl DeploymentBuilder {
         }))
     }
 
-    fn proxy(
+    pub(super) fn proxy(
         &self,
         proxy: &gw_bundle::ApiProxy,
         targets: &TargetContext,
@@ -101,7 +101,10 @@ impl DeploymentBuilder {
         compile::proxy(proxy, &set, targets)
     }
 
-    fn shared_flow(&self, bundle: &SharedFlowBundle) -> Result<Vec<CompiledStep>, DeployError> {
+    pub(super) fn shared_flow(
+        &self,
+        bundle: &SharedFlowBundle,
+    ) -> Result<Vec<CompiledStep>, DeployError> {
         let label = format!("shared flow {}", bundle.name);
         let set = PolicySet::build(&label, &bundle.policies, &self.registry)?;
         let mut steps = Vec::new();
@@ -111,7 +114,12 @@ impl DeploymentBuilder {
         Ok(steps)
     }
 
-    fn services(&self, org: &str, env: &str, environment: Weak<Environment>) -> Services {
+    pub(super) fn services(
+        &self,
+        org: &str,
+        env: &str,
+        environment: Weak<Environment>,
+    ) -> Services {
         Services {
             organization: org.to_string(),
             environment: env.to_string(),

@@ -53,8 +53,8 @@ Read from the Apigee REST reference (docs.cloud.google.com/apigee/docs/reference
   `{}`; shared flow paths mirror the proxy paths, listed under `sharedFlows`; target
   server and KVM lists hold names; the entries list is wrapped in `keyValueEntries` with
   `nextPageToken`; the `Deployment` fields are `environment`, `apiProxy`, `revision`,
-  `deployStartTime`, `state`. Operations come back already `done`. Paging parameters
-  are accepted and ignored: every list returns everything.
+  `deployStartTime`, `state`. Operations come back already `done`. Paging: see
+  Known gaps.
 - Not built: environments other than create/list/get/delete, caches, references,
   keystores, app groups, `generateDeployChangeReport`, trace sessions over the API.
 
@@ -105,11 +105,13 @@ Found in this session:
 
 - The file store's change feed is in-process: two instances sharing one data directory
   do not see each other's changes. Use Redis for several instances.
-- Every change that affects the snapshot reloads every deployed bundle from its zip
-  (no per-record reload, no parse cache).
-- KVM entries written through the management API bypass the KeyValueMapOperations read
-  cache, so a policy may serve a cached value until its `ExpiryTimeInSecs` passes.
-- Management API lists are not paged, and `expand` / `count` / `startKey` are ignored.
+- ~~Every change reloads every bundle~~ fixed: per-record reload with a parse cache
+  (control-plane session, below).
+- ~~KVM writes bypass the policy's read cache~~ fixed: writes invalidate it
+  (control-plane session, below).
+- Management API paging: only `GET apiproducts` honours `startKey` and `count`
+  (`management_paging.feature`). Every other list returns everything, `expand` is
+  ignored, and the `pageSize` / `pageToken` form is not implemented.
 
 ## BDD foundation session
 
@@ -135,3 +137,78 @@ Found in this session:
   `BufferMessage` and file rotation; ServiceCallout properties other than
   `success.codes` are accepted without a report.
 - The table matches by element name, not full path (see `MIGRATION.md`).
+
+## Control-plane session (`claude/t1-control-plane`)
+
+Closes these gaps listed above: per-record reload and the parse cache; the KVM read
+cache behind the management API; the file store's in-process feed; `convert`'s stale
+files. Details of each:
+
+- **Reload per record.** `StoreLoader::apply_scoped` reads only the record a change
+  names and says how much to rebuild (`gw_runtime::Rebuild`); parsed bundles are kept
+  per revision record (`loader/cache.rs`); `DeploymentBuilder::rebuild` keeps the
+  compiled proxies and environments the change did not touch. Measured with
+  `cargo run --release -p gw-control --example reload_timing` (file stores, the weather
+  example under 200 names): redeploying one proxy took 117 ms before and 9 ms after;
+  a flow hook change 116 ms and 10 ms; a target server change 118 ms and 30 ms (every
+  proxy of that environment is compiled again). With 1000 proxies a redeploy takes
+  38 ms; most of that is cloning the spec in `FeedSubscriber::on_change`, which is not
+  changed here.
+- **Periodic version check.** `gw_control::VersionCheck` wraps the feed's stream; every
+  `version_check_seconds` (default 30, 0 = off) it compares the versions of the
+  records the snapshot is built from with what the feed announced and yields the put
+  or delete that was missed. Revision records and consumer records are not checked.
+- **KVM read cache.** `gw_kit::kvm_cache` defines the cache keys (`entry_key`) and
+  `invalidate(cache, map)`. The policy builds its keys with `entry_key` (its only
+  change); the management API calls `invalidate` after every entry or map write; each
+  instance calls it for `KeyValueMap` changes on the feed (`gateway::kvm_feed`).
+- **File store shared by processes.** Puts and deletes hold an advisory lock on
+  `<data dir>/entities/.lock`; each process scans the directory every
+  `store.file_poll_ms` (default 1000, 0 = off) and announces what another process wrote
+  or deleted. Limits: the directory needs working advisory locks; two writes by another
+  process to one record within the same modification-time tick may be announced as one;
+  counters and caches stay per process.
+- **Redis Cluster** is not supported (the scripts and the client assume one node);
+  connecting to a Redis in cluster mode now fails with a message saying so.
+- **Management tokens with roles** (gateway-only): `/gatewaytokens`, roles `read-only`,
+  `deployer`, `admin`, stored hashed as `MgmtToken` records; 403 `PERMISSION_DENIED`
+  when the role does not permit the request. The configured admin token still works.
+- **`convert`** refuses a non-empty output bundle directory (`--force` clears it) and
+  never converts a bundle over itself. **`validate`** reports as errors what
+  `migrate-check` finds unsupported in policies and endpoints (what a deployment
+  refuses) and warns about files the gateway does not load.
+- **`deploy`** applies the Maven deploy plugin's `config.json` (from `--config`, or
+  beside `apiproxy/`) for `--profile` (default: the environment) when it packages the
+  bundle. Verified against the plugin's README and its sample `config.json`. Assumed:
+  the XPath subset (absolute element paths, `[@attr='v']`, `[n]`, a final `@attr` or
+  `text()`; anything else is an error); a rule that matches nothing is a warning; no
+  configuration for the profile deploys the bundle unchanged.
+- **`apply`** reads the single-file `edge.json`. It reports `keystores`, `aliases`,
+  `references`, `resourcefiles`, `caches`, `appGroups`, `appGroupApps` and
+  `importAppGroupAppKeys` by name as not applied, because their management resources
+  were never committed (see "Lost work" below); the session had written code that sent
+  them to endpoints that do not exist, which made `apply` fail part-way. Verified against the config
+  plugin's README and samples (`samples/APIandConfig/HelloWorld/edge.json`,
+  `samples/EdgeConfig/resources/edge/**`): `importKeys` is `{email: [{name,
+  consumerKey, consumerSecret, apiProducts}]}` (the shape assumed earlier was wrong; it
+  is still read); the `edge.json` sample names a flow hook's point `name` and writes
+  `continueOnError` as a string. Assumed: relative file paths are tried from the
+  current directory, then from the configuration's directory; `apiConfig.<proxy>.kvms`
+  mirrors `api/<proxy>/kvms.json`. Not applied, and listed as such when present:
+  `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs`. The plugin's `-Dapigee.config.options`
+  (create / update / delete / sync) are not modelled: `apply` always creates or updates.
+- **Lost work.** The session's management API work against the Apigee REST reference
+  (its item c) was written in two local worktrees and never pushed; the container has
+  since been reclaimed. Not built, so still open: developer apps and app keys checked
+  against the reference, debug sessions over the API, environment update and
+  properties, caches, references, keystores and aliases, resource files, AppGroups,
+  developer and API product attributes, `pageSize` / `pageToken` paging. Its held-back
+  `apply` scenarios were lost with it. The session never wrote its final report.
+- Contract additions: `gw_core::ports::EntityKind::{Keystore, KeystoreAlias, Cache,
+  AppGroup, ResourceFile, MgmtToken}`; `gw_runtime::{Rebuild,
+  SnapshotLoader::apply_scoped, DeploymentBuilder::rebuild}`; `gw_kit::kvm_cache`;
+  `gw_bundle::{apply_tokens, TokenReport, XPath}`; `gw_control::{VersionCheck,
+  StoreLoader::content, StoreLoader::bundles_parsed}`; `gw_store::StoreConfig::file_poll_ms`,
+  `FileEntityStore::{poll, watch}`; `gateway::{validate, convert, apply::{Applied,
+  Config}}`, `deploy::Args::{config, profile}`, `GatewayConfig::version_check_seconds`,
+  `Instance::loader`.

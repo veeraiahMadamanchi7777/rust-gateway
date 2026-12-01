@@ -5,8 +5,8 @@ Apigee bundles (`apiproxy/`, `sharedflowbundle/`, in XML or an equivalent
 YAML), runs them with Apigee's flow order, fault rules, target load
 balancing, shared flows and flow hooks, and is managed through Apigee's
 management REST API paths, so existing build tooling can import and deploy
-to it. Configuration lives in files on one instance, or in Redis when
-several instances share it.
+to it. Configuration lives in files (one instance, or several processes
+sharing the directory), or in Redis when several instances share it.
 
 Two rules hold for all work on it: behaviour-driven development
 ([docs/design/BDD.md](docs/design/BDD.md)) and Apigee bundles working
@@ -50,7 +50,9 @@ rust-gateway deploy examples/weatherapi --env test \
   --url http://127.0.0.1:9080 --org acme            # import a new revision and deploy it
 ```
 
-`deploy` takes a bundle directory or zip. The same calls work from any
+`deploy` takes a bundle directory or zip. When a Maven deploy plugin `config.json`
+lies beside `apiproxy/` (or is named with `--config`), the configuration called like
+the environment (or `--profile`) is applied while the bundle is packaged. The same calls work from any
 tool that can be pointed at another API host:
 
 ```sh
@@ -74,6 +76,10 @@ is loaded with:
 rust-gateway apply examples/config/apigee --url http://127.0.0.1:9080 --org acme
 ```
 
+`apply` also takes the plugin's single-file `edge.json`, and reads keystores, aliases
+(PEM files), references, resource files, caches and AppGroups in either form. What it
+has no resource for is listed as not applied.
+
 ## Management API
 
 Under `/v1/organizations/{org}`, with `Authorization: Bearer <admin token>`:
@@ -83,6 +89,10 @@ Under `/v1/organizations/{org}`, with `Authorization: Bearer <admin token>`:
 organization, environment and proxy scope, `apiproducts`, `developers`,
 `developers/{d}/apps` and their `keys` (create, approve, revoke, products).
 Errors use Google's `{"error": {"code", "message", "status"}}` shape.
+
+Besides the admin token, an admin can create named tokens with a role under
+`gatewaytokens` (`{"name": "ci", "role": "deployer"}`; roles `read-only`, `deployer`,
+`admin`). The token is shown once, in the reply.
 
 ## Policies
 
@@ -106,7 +116,6 @@ Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
 - JavaScript's `httpClient` and `crypto` objects are unfinished.
 - Targets: the connect timeout is not per target, HTTPS to backends is untested and
   `SSLInfo` beyond `enabled` is ignored. Shutdown is not graceful.
-- `convert` leaves stale files in its output directory.
 
 ## Layout
 

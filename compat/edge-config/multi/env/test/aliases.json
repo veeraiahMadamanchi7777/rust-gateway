@@ -1,0 +1,9 @@
+[
+      {
+         "alias":"testAliasKeyCertFileAndKey",
+         "keystorename": "testKeyStorename",
+         "format": "keycertfile",
+         "certFilePath":"../files/backend.pem",
+         "keyFilePath":"../files/backend.key"
+      }
+]

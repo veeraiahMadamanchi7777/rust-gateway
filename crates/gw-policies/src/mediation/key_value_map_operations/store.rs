@@ -15,7 +15,7 @@ const WRITE_ATTEMPTS: usize = 5;
 
 impl MapStore<'_> {
     fn cache_key(&self, entry: &str) -> String {
-        format!("kvm:{}:{entry}", self.key.path())
+        gw_kit::kvm_cache::entry_key(&self.key, entry)
     }
 
     async fn cache(&self, entry: &str, values: &[String]) -> StoreResult<()> {

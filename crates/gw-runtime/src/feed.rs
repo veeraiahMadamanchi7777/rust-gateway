@@ -1,7 +1,7 @@
 //! Keeps the deployment current: listens to the change feed, reloads the
 //! spec through a loader and swaps a freshly built snapshot in.
 
-use crate::deployment::{DeploymentBuilder, DeploymentHandle};
+use crate::deployment::{DeploymentBuilder, DeploymentHandle, Rebuild};
 use crate::spec::DeploymentSpec;
 use async_trait::async_trait;
 use gw_core::ports::{Change, ChangeFeed, ChangeStream, EntityKind, StoreResult};
@@ -22,6 +22,18 @@ pub trait SnapshotLoader: Send + Sync {
     async fn apply(&self, spec: &mut DeploymentSpec, _change: &Change) -> Result<(), LoadError> {
         *spec = self.load_all().await?;
         Ok(())
+    }
+
+    /// As [`apply`](Self::apply), and say how much of the deployment the
+    /// change touched, so the rest keeps its compiled form. The default
+    /// asks for everything to be rebuilt.
+    async fn apply_scoped(
+        &self,
+        spec: &mut DeploymentSpec,
+        change: &Change,
+    ) -> Result<Rebuild, LoadError> {
+        self.apply(spec, change).await?;
+        Ok(Rebuild::Everything)
     }
 }
 
@@ -102,11 +114,15 @@ impl FeedSubscriber {
             return Ok(());
         }
         let mut spec = self.spec.clone();
-        match change {
-            Change::Resync => spec = self.loader.load_all().await?,
-            other => self.loader.apply(&mut spec, other).await?,
-        }
-        let built = self.builder.build(&spec).await;
+        let scope = match change {
+            Change::Resync => {
+                spec = self.loader.load_all().await?;
+                Rebuild::Everything
+            }
+            other => self.loader.apply_scoped(&mut spec, other).await?,
+        };
+        let previous = self.handle.load();
+        let built = self.builder.rebuild(&spec, &previous, &scope).await;
         self.handle
             .swap(built.map_err(|e| LoadError(e.to_string()))?);
         self.spec = spec;

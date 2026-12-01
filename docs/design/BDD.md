@@ -112,6 +112,8 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Given the Apigee bundle "<path>" is deployed to "<env>"` (a directory or zip;
   proxy or shared flow)
 - `When I deploy the Apigee bundle "<path>" to "<env>"` (outcome kept, not asserted)
+- `When I deploy the Apigee bundle "<path>" to "<env>" with the profile "<name>"` (the
+  `config.json` configuration to apply; without it, the one named like the environment)
 - `Given the Apigee config directory "<path>" is applied` (as `rust-gateway apply`)
 - `Given this policy XML:` + docstring. Also `this Apigee XML:`, `this proxy
   XML:`, `this proxy endpoint XML:`, `this target endpoint XML:`, `this shared
@@ -178,6 +180,42 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `When I call the management API <VERB> <path> with body:` + JSON docstring
 - `Then the management API status is <n>`
 - `Then the management API JSON at "<path>" is "<value>"`
+
+**Management tokens** (`steps/mgmt_tokens.rs`; calls with a token other than the admin token)
+
+- `When I call the management API <VERB> <path> with the token "<token>"` (`... and body:` + JSON docstring)
+- `Then the management API token is kept as "<name>"` (the `token` field of the last reply; then `${name}`)
+- `When I deploy the Apigee bundle "<path>" to "<env>" with the token "<token>"`
+
+**A second process** (`steps/second_process.rs`; another gateway on the same data directory)
+
+- `Given a second gateway process on the same data directory`
+- `When the second process calls the management API <VERB> <path>` (`... with body:` + JSON
+  docstring); returns once the first gateway serves the change
+- `When the second process deploys the Apigee bundle "<path>" to "<env>"`
+
+**apply** (`steps/apply.rs`; as `rust-gateway apply`, with the outcome kept)
+
+- `When I apply the Apigee config "<directory or edge.json>"`
+- `Given the Apigee config file "<env/test/aliases.json>":` + docstring, then `When I apply the Apigee config files`
+- `Then the apply succeeds` / `fails` / `Then the apply error mentions "<text>"`
+- `Then apply reports "<a line of what was not applied>"`
+
+**validate and convert** (`steps/cli.rs`; run in-process with the commands' own code)
+
+- `Given the inline bundle file "<path under the bundle root>":` + docstring
+- `When I run validate on "<path>"` / `on the inline bundle`
+- `Then the validate exit code is <n>`
+- `Then validate prints the error "<text>"` / `the warning "<text>"` / `no warning`
+- `Given an output directory holding the file "<path>"` / `holding a copy of "<path>"`
+- `When I convert "<path>" to <xml|yaml> into the output directory` (`... with --force`)
+- `When I convert the output directory to <xml|yaml> into the output directory with --force`
+- `Then the conversion is refused` / `Then the conversion error mentions "<text>"`
+- `Then the output directory holds "<path>"` / `does not hold "<path>"`
+
+**Reload** (`steps/reload.rs`)
+
+- `Then the gateway has parsed <n> bundle archive(s)` (unzipped and parsed since it started)
 
 **Time** (`steps/time.rs`)
 

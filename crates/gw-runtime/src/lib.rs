@@ -13,6 +13,7 @@ pub mod router;
 pub mod spec;
 pub mod target;
 
+pub use deployment::Rebuild;
 pub use deployment::{Deployment, DeploymentBuilder, DeploymentHandle, Environment, Ports};
 pub use engine::{ClientInfo, Gateway};
 pub use error::DeployError;

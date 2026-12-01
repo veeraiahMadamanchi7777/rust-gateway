@@ -33,6 +33,18 @@ pub struct GatewayWorld {
     pub report: Option<Report>,
     /// What the backend answers once its queue is empty.
     pub backend_reply: Option<Message>,
+    /// A second gateway on the same data directory, when a step started one.
+    pub second: Option<crate::second::Second>,
+    /// The last `validate` run.
+    pub validation: Option<gateway::validate::Outcome>,
+    /// The scenario's output directory for `convert`, and the last
+    /// conversion: the number of files written, or why it was refused.
+    pub out_dir: Option<tempfile::TempDir>,
+    pub conversion: Option<Result<usize, String>>,
+    /// The last `apply` run, and the directory of configuration files
+    /// the scenario wrote.
+    pub applied: Option<Result<gateway::apply::Applied, String>>,
+    pub config_dir: Option<tempfile::TempDir>,
 }
 
 impl std::fmt::Debug for GatewayWorld {
