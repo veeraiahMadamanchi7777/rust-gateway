@@ -20,5 +20,12 @@ pub const SUPPORT: PolicySupport = PolicySupport {
         "Pattern@ignoreCase",
         "JSONPayload",
         "JSONPath",
+        "IgnoreUnresolvedVariables",
+        "XMLPayload",
+        "XMLPayload@stopPayloadProcessing",
+        "Namespaces",
+        "Namespace",
+        "Namespace@prefix",
+        "XPath",
     ],
 };
