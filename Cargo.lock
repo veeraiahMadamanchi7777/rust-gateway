@@ -1137,7 +1137,9 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -2976,6 +2978,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "futures-util",
  "libc",
  "pin-project-lite",
  "tokio",

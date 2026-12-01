@@ -1,6 +1,7 @@
 //! A real HTTPS server on a random local port, standing in for a TLS
 //! backend. It answers every request with 200 and records the request
-//! and what the TLS handshake negotiated.
+//! and what the TLS handshake negotiated. Each connection carries one
+//! request, so every request comes with its own handshake.
 
 use crate::test_ca::Issued;
 use gw_core::Message;
@@ -17,7 +18,7 @@ use tokio::task::JoinHandle;
 use tokio_rustls::rustls::pki_types::pem::PemObject;
 use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use tokio_rustls::rustls::server::WebPkiClientVerifier;
-use tokio_rustls::rustls::{version, RootCertStore, ServerConfig};
+use tokio_rustls::rustls::{version, HandshakeKind, RootCertStore, ServerConfig};
 use tokio_rustls::TlsAcceptor;
 
 #[derive(Debug, Clone, Default)]
@@ -38,6 +39,8 @@ pub struct TlsSeen {
     pub protocol: String,
     /// As Java names it, such as `TLS_AES_128_GCM_SHA256`.
     pub cipher: String,
+    /// The handshake resumed an earlier session.
+    pub resumed: bool,
 }
 
 type Log = Arc<Mutex<Vec<TlsSeen>>>;
@@ -118,9 +121,12 @@ async fn accept(listener: TcpListener, acceptor: TlsAcceptor, log: Log) {
                     .replace("TLSv1_", "TLSv1."),
                 cipher: format!("{:?}", cipher.expect("a cipher suite").suite())
                     .replace("TLS13_", "TLS_"),
+                resumed: session.handshake_kind() == Some(HandshakeKind::Resumed),
             };
             let service = service_fn(move |request| handle(request, seen.clone(), log.clone()));
-            let connection = hyper::server::conn::http1::Builder::new();
+            // One request per connection, so each request shows a handshake.
+            let mut connection = hyper::server::conn::http1::Builder::new();
+            connection.keep_alive(false);
             let _ = connection
                 .serve_connection(TokioIo::new(stream), service)
                 .await;

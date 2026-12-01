@@ -50,8 +50,7 @@ pub fn join(base: &str, tail: &str) -> String {
     )
 }
 
-const HOP_BY_HOP: [&str; 7] = [
-    "host",
+const HOP_BY_HOP: [&str; 6] = [
     "connection",
     "keep-alive",
     "proxy-connection",
@@ -63,9 +62,13 @@ const HOP_BY_HOP: [&str; 7] = [
 /// The request as sent to the backend: the context's request without the
 /// headers that belong to the client's connection, and without those
 /// `request.retain.headers` drops. A streamed body keeps its
-/// `Content-Length`; a buffered one gets its own.
+/// `Content-Length`; a buffered one gets its own. The Host header names
+/// the target unless `use.proxy.host.header.with.target.uri` is false.
 pub fn outbound(request: &Message, properties: &TargetProperties, streamed: bool) -> Message {
     let mut message = request.clone();
+    if properties.target_host_header {
+        message.headers.remove("host");
+    }
     for header in HOP_BY_HOP {
         message.headers.remove(header);
     }
@@ -73,7 +76,10 @@ pub fn outbound(request: &Message, properties: &TargetProperties, streamed: bool
         message.headers.remove("content-length");
     }
     keep_only(&mut message, |name| {
-        properties.request_headers.keeps(name) || name.eq_ignore_ascii_case("content-length")
+        let framing = ["content-length", "host"]
+            .iter()
+            .any(|f| name.eq_ignore_ascii_case(f));
+        properties.request_headers.keeps(name) || framing
     });
     message
 }

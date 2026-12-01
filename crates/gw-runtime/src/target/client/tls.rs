@@ -1,18 +1,13 @@
 //! The rustls configuration for one backend's `TlsOptions`.
 
+use super::verify::{Checked, NameCheck};
 use gw_core::ports::TlsOptions;
-use hyper_rustls::ConfigBuilderExt;
 use std::sync::Arc;
-use tokio_rustls::rustls::client::danger::{
-    HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier,
-};
+use tokio_rustls::rustls::client::Resumption;
 use tokio_rustls::rustls::crypto::{ring, CryptoProvider};
 use tokio_rustls::rustls::pki_types::pem::PemObject;
-use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
-use tokio_rustls::rustls::{
-    version, ClientConfig, DigitallySignedStruct, Error, RootCertStore, SignatureScheme,
-    SupportedProtocolVersion,
-};
+use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use tokio_rustls::rustls::{version, ClientConfig, RootCertStore, SupportedProtocolVersion};
 
 /// Java writes TLS 1.3 suites as `TLS_AES_...`, rustls as `TLS13_AES_...`.
 fn java_name(suite: &tokio_rustls::rustls::SupportedCipherSuite) -> String {
@@ -59,46 +54,29 @@ fn certs(pem: &str, what: &str) -> Result<Vec<CertificateDer<'static>>, String> 
     }
 }
 
-/// `IgnoreValidationErrors`: any certificate is accepted; the handshake
-/// signatures are still checked.
-#[derive(Debug)]
-struct AcceptAny(Arc<CryptoProvider>);
+/// The trusted roots: the `TrustStore`, or else the public web roots.
+fn roots(trust_pem: Option<&String>) -> Result<RootCertStore, String> {
+    let Some(pem) = trust_pem else {
+        let roots = webpki_roots::TLS_SERVER_ROOTS.iter().cloned();
+        return Ok(RootCertStore::from_iter(roots));
+    };
+    let mut roots = RootCertStore::empty();
+    roots.add_parsable_certificates(certs(pem, "truststore")?);
+    Ok(roots)
+}
 
-impl ServerCertVerifier for AcceptAny {
-    fn verify_server_cert(
-        &self,
-        _end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
-        _server_name: &ServerName<'_>,
-        _ocsp: &[u8],
-        _now: UnixTime,
-    ) -> Result<ServerCertVerified, Error> {
-        Ok(ServerCertVerified::assertion())
-    }
-
-    fn verify_tls12_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, Error> {
-        let algorithms = &self.0.signature_verification_algorithms;
-        tokio_rustls::rustls::crypto::verify_tls12_signature(message, cert, dss, algorithms)
-    }
-
-    fn verify_tls13_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, Error> {
-        let algorithms = &self.0.signature_verification_algorithms;
-        tokio_rustls::rustls::crypto::verify_tls13_signature(message, cert, dss, algorithms)
-    }
-
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.0.signature_verification_algorithms.supported_schemes()
-    }
+fn verifier(tls: &TlsOptions, provider: Arc<CryptoProvider>) -> Result<Checked, String> {
+    let ignore = tls.ignore_validation_errors && !tls.enforce;
+    let roots = match ignore {
+        true => None,
+        false => Some(Arc::new(roots(tls.trust_pem.as_ref())?)),
+    };
+    let name = NameCheck::common_name(tls.common_name.as_deref(), tls.wildcard_match);
+    Ok(Checked {
+        roots,
+        name,
+        provider,
+    })
 }
 
 pub fn config(tls: Option<&TlsOptions>) -> Result<ClientConfig, String> {
@@ -108,22 +86,20 @@ pub fn config(tls: Option<&TlsOptions>) -> Result<ClientConfig, String> {
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&versions(&tls.protocols)?)
         .map_err(|e| e.to_string())?;
-    let builder = match (&tls.trust_pem, tls.ignore_validation_errors && !tls.enforce) {
-        (_, true) => builder
-            .dangerous()
-            .with_custom_certificate_verifier(Arc::new(AcceptAny(provider))),
-        (None, false) => builder.with_webpki_roots(),
-        (Some(pem), false) => {
-            let mut roots = RootCertStore::empty();
-            roots.add_parsable_certificates(certs(pem, "truststore")?);
-            builder.with_root_certificates(roots)
+    let builder = builder
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(verifier(tls, provider)?));
+    let mut config = match (&tls.client_cert_pem, &tls.client_key_pem) {
+        (Some(cert), Some(key)) => {
+            let key = PrivateKeyDer::from_pem_slice(key.as_bytes());
+            let key = key.map_err(|e| format!("bad key in the keystore: {e}"))?;
+            let config = builder.with_client_auth_cert(certs(cert, "keystore")?, key);
+            config.map_err(|e| format!("bad certificate or key in the keystore: {e}"))?
         }
+        _ => builder.with_no_client_auth(),
     };
-    let (Some(cert), Some(key)) = (&tls.client_cert_pem, &tls.client_key_pem) else {
-        return Ok(builder.with_no_client_auth());
-    };
-    let key = PrivateKeyDer::from_pem_slice(key.as_bytes());
-    let key = key.map_err(|e| format!("bad key in the keystore: {e}"))?;
-    let config = builder.with_client_auth_cert(certs(cert, "keystore")?, key);
-    config.map_err(|e| format!("bad certificate or key in the keystore: {e}"))
+    if tls.no_session_resumption {
+        config.resumption = Resumption::disabled();
+    }
+    Ok(config)
 }

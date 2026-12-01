@@ -36,3 +36,33 @@ Feature: Graceful shutdown
     When I send GET /slow/report and the gateway shuts down with a grace period of 200 ms while it is in flight
     Then the request in flight was cut off
     And the shutdown took less than 2000 ms
+
+  Scenario: Shutdown waits within the grace period for the PostClientFlow of a finished request
+    Given this policy XML:
+      """
+      <ServiceCallout name="SC-Audit">
+        <Request><Set><Verb>POST</Verb></Set></Request>
+        <Response>audit.response</Response>
+        <HTTPTargetConnection><URL>https://audit.example.com/log</URL></HTTPTargetConnection>
+      </ServiceCallout>
+      """
+    And this proxy endpoint XML:
+      """
+      <ProxyEndpoint name="default">
+        <PostClientFlow name="PostClientFlow"><Response><Step><Name>SC-Audit</Name></Step></Response></PostClientFlow>
+        <HTTPProxyConnection><BasePath>/audited</BasePath></HTTPProxyConnection>
+        <RouteRule name="default"><TargetEndpoint>default</TargetEndpoint></RouteRule>
+      </ProxyEndpoint>
+      """
+    And this target endpoint XML:
+      """
+      <TargetEndpoint name="default">
+        <HTTPTargetConnection><URL>https://orders.example.com</URL></HTTPTargetConnection>
+      </TargetEndpoint>
+      """
+    And the inline bundle is deployed to "test"
+    And the backend takes 400 ms to respond
+    When I send GET /audited/report and the gateway shuts down with a grace period of 5000 ms while it is in flight
+    Then the response status is 200
+    And the backend received 2 requests
+

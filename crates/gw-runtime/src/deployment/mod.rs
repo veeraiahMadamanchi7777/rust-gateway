@@ -3,6 +3,7 @@
 mod builder;
 mod compile;
 pub mod compiled;
+mod env_settings;
 mod policies;
 pub mod proxy_properties;
 
@@ -27,6 +28,8 @@ pub struct Environment {
     pub observer: Arc<dyn FlowObserver>,
     /// The keystores, truststores and references `<SSLInfo>` names.
     pub tls: Arc<gw_kit::entities::TlsStores>,
+    /// `features.SSLInfo.Enforce` of the environment, when set.
+    pub ssl_enforce: Option<bool>,
 }
 
 /// One consistent view of every environment. Never changed after it is

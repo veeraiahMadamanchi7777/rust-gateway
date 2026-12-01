@@ -5,6 +5,7 @@
 mod errors;
 mod profile;
 mod tls;
+mod verify;
 
 use crate::body::{outgoing, IncomingReader, Outgoing};
 use async_trait::async_trait;

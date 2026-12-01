@@ -71,9 +71,11 @@ impl DeploymentBuilder {
         let entities = self.ports.entities.as_ref();
         let tls = gw_kit::entities::TlsStores::load(entities, org, &spec.name).await;
         let tls = Arc::new(tls.map_err(|e| DeployError::Store(e.to_string()))?);
+        let ssl_enforce = super::env_settings::ssl_enforce(entities, org, &spec.name).await?;
         let targets = TargetContext {
             servers: &servers,
             http: self.ports.http.clone(),
+            tls: tls.clone(),
         };
         let mut proxies = Vec::new();
         for proxy in &spec.proxies {
@@ -92,6 +94,7 @@ impl DeploymentBuilder {
             hooks: spec.flow_hooks.clone(),
             observer: self.observer.clone(),
             tls,
+            ssl_enforce,
         }))
     }
 

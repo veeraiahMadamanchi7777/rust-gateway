@@ -92,6 +92,8 @@ const TARGET_ENDPOINT: &[&str] = &[
     "Protocols",
     "Protocol",
     "CommonName",
+    "CommonName@wildcardMatch",
+    "UseTargetServerSSLInfo",
 ];
 
 /// The `<HTTPTargetConnection>` properties the runtime applies.
@@ -111,14 +113,18 @@ const TARGET_PROPERTIES: &[&str] = &[
     "request.streaming.enabled",
     "response.streaming.enabled",
     "response.payload.parse.limit",
+    "allow.tls.session.resumption",
+    "use.proxy.host.header.with.target.uri",
+    // Hybrid's forward proxy: there is none here.
+    "use.proxy",
+    "use.proxy.tunneling",
 ];
 
 /// The documented `<HTTPProxyConnection>` properties the runtime does
-/// not apply. `api.timeout`, the streaming switches and
-/// `request.payload.parse.limit` are applied; names outside Apigee's
+/// not apply. `api.timeout`, `X-Forwarded-For`, the streaming switches
+/// and `request.payload.parse.limit` are applied; names outside Apigee's
 /// endpoint properties reference are not judged.
 const PROXY_UNAPPLIED: &[&str] = &[
-    "X-Forwarded-For",
     "compression.algorithm",
     "HTTPHeader.allowDuplicates",
     "HTTPHeader.multiValued",

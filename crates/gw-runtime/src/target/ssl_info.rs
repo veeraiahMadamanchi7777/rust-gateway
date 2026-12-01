@@ -21,6 +21,7 @@ pub struct SslInfo {
     ciphers: Vec<String>,
     protocols: Vec<String>,
     common_name: Option<String>,
+    wildcard_match: bool,
 }
 
 fn template(text: Option<String>) -> Result<Option<Template>, String> {
@@ -70,6 +71,10 @@ impl SslInfo {
             ciphers: list(element, "Ciphers", "Cipher"),
             protocols: list(element, "Protocols", "Protocol"),
             common_name: text("CommonName").filter(|n| !n.trim().is_empty()),
+            wildcard_match: element
+                .child("CommonName")
+                .and_then(|c| c.attr("wildcardMatch"))
+                .is_some_and(truthy),
         };
         info.checked("<SSLInfo>")
     }
@@ -77,7 +82,9 @@ impl SslInfo {
     /// From `sSLInfo` in a target server record.
     pub fn from_json(body: &Value) -> Result<SslInfo, String> {
         let flag = |name: &str| field(body, name).is_some_and(|t| truthy(&t));
-        let common_name = body.get("commonName").and_then(|c| field(c, "value"));
+        let common = body.get("commonName");
+        let common_name = common.and_then(|c| field(c, "value"));
+        let wildcard_match = common.and_then(|c| field(c, "wildcardMatch"));
         let info = SslInfo {
             enabled: template(field(body, "enabled"))?,
             enforce: flag("enforce"),
@@ -89,6 +96,7 @@ impl SslInfo {
             ciphers: strings(body, "ciphers"),
             protocols: strings(body, "protocols"),
             common_name: common_name.filter(|n| !n.trim().is_empty()),
+            wildcard_match: wildcard_match.is_some_and(|t| truthy(&t)),
         };
         info.checked("sSLInfo")
     }
@@ -122,6 +130,7 @@ impl SslInfo {
             ciphers: self.ciphers.clone(),
             protocols: self.protocols.clone(),
             common_name: self.common_name.clone(),
+            wildcard_match: self.wildcard_match,
             ..TlsOptions::default()
         };
         if let Some(name) = render(&self.trust_store) {

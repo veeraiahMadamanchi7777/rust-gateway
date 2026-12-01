@@ -69,6 +69,7 @@ pub fn serve(
         tls,
         stop: stopping,
         done: finished,
+        after: accept::AfterTasks::new(),
     };
     let task = tokio::spawn(accept::run(accepting));
     ServerHandle {
@@ -83,17 +84,19 @@ pub fn serve(
 /// request decides whether to buffer or stream it.
 async fn respond(
     request: Request<Incoming>,
-    peer: SocketAddr,
-    gateway: Arc<Gateway>,
+    serving: accept::Serving,
     scheme: &'static str,
 ) -> Result<Response<Outgoing>, Infallible> {
     let (parts, body) = request.into_parts();
-    let client = convert::client_info(&parts, peer, scheme);
+    let client = convert::client_info(&parts, serving.peer, scheme);
     let body: BodyStream = Box::new(IncomingReader(body));
     let message = convert::to_message(&parts);
-    let handled = gateway.handle_stream(message, Some(body), client).await;
+    let handled = serving
+        .gateway
+        .handle_stream(message, Some(body), client)
+        .await;
     if let Some(after) = handled.after {
-        tokio::spawn(after.run());
+        serving.after.spawn(after.run());
     }
     Ok(convert::to_response(handled.response, handled.body))
 }

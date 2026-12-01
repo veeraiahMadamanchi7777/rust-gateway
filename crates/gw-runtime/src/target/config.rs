@@ -29,7 +29,7 @@ fn template(text: &str) -> Result<Template, String> {
 
 fn upstream(connection: &Element, targets: &TargetContext) -> Result<Upstream, String> {
     if let Some(load_balancer) = connection.child("LoadBalancer") {
-        let monitor = health::parse(connection.child("HealthMonitor"), &targets.http)?;
+        let monitor = health::parse(connection.child("HealthMonitor"), targets)?;
         let pool = pool_config::parse(load_balancer, targets.servers, monitor.is_some())?;
         let pool = Arc::new(pool);
         if let Some(monitor) = monitor {

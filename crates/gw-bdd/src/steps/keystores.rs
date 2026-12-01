@@ -76,3 +76,26 @@ async fn reference(world: &mut GatewayWorld, name: String, env: String, keystore
     let body = json!({"name": name, "resourceType": "KeyStore", "refers": keystore});
     put(world, &env, EntityKind::Reference, &name, body).await;
 }
+
+/// Sets a property in the environment record's `properties.property`
+/// list, as Apigee's `Environment` resource holds it.
+#[given(expr = "the environment {string} has the property {string} set to {string}")]
+async fn environment_property(world: &mut GatewayWorld, env: String, name: String, value: String) {
+    let gw = world.gw().await;
+    gw.ensure_environment(&env).await;
+    let key = EntityKey::new(ORG, Scope::Organization, EntityKind::Environment, &env);
+    let found = gw
+        .instance
+        .entities
+        .get(&key)
+        .await
+        .expect("the store answers");
+    let mut body = found
+        .map(|r| r.body)
+        .unwrap_or_else(|| json!({"name": env}));
+    let property = json!({"name": name, "value": value});
+    body["properties"] = json!({"property": [property]});
+    let written = gw.instance.entities.put(&key, body, Expected::Any).await;
+    written.expect("the record is written");
+    gw.instance.progress.settle().await;
+}

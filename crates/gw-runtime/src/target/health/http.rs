@@ -1,14 +1,18 @@
 use super::{port, seconds, HealthProbe};
 use crate::target::server::TargetServer;
+use crate::target::TargetContext;
 use async_trait::async_trait;
-use gw_core::ports::{HttpClient, OutboundRequest};
-use gw_core::{Element, Message};
+use gw_core::ports::{ConnectOptions, Exchange, HttpClient, OutboundRequest, TlsOptions};
+use gw_core::{Element, Message, MessageContext};
+use gw_kit::entities::TlsStores;
 use std::sync::Arc;
 
 /// `<HTTPMonitor>`: sends `<Request>` and compares the answer with
 /// `<SuccessResponse>`. Without one, any answer counts as healthy.
 pub struct HttpProbe {
     http: Arc<dyn HttpClient>,
+    /// `<UseTargetServerSSLInfo>`, with the stores its `sSLInfo` names.
+    server_tls: Option<Arc<TlsStores>>,
     port: Option<u16>,
     tls: bool,
     request: Message,
@@ -24,7 +28,7 @@ fn headers(element: &Element) -> Vec<(String, String)> {
 }
 
 impl HttpProbe {
-    pub fn parse(monitor: &Element, http: Arc<dyn HttpClient>) -> Result<HttpProbe, String> {
+    pub fn parse(monitor: &Element, targets: &TargetContext) -> Result<HttpProbe, String> {
         let request = monitor
             .child("Request")
             .ok_or("<HTTPMonitor> needs a <Request>")?;
@@ -43,8 +47,11 @@ impl HttpProbe {
         let success = monitor.child("SuccessResponse");
         let code = success.and_then(|s| s.child_text("ResponseCode"));
         let is_ssl = request.child_text("IsSSL");
+        let use_server = request.child_text("UseTargetServerSSLInfo");
+        let use_server = use_server.is_some_and(|t| t.trim().eq_ignore_ascii_case("true"));
         Ok(HttpProbe {
-            http,
+            http: targets.http.clone(),
+            server_tls: use_server.then(|| targets.tls.clone()),
             port: port(request),
             tls: is_ssl.is_some_and(|t| t.trim().eq_ignore_ascii_case("true")),
             timeout: seconds(request, "SocketReadTimeoutInSec"),
@@ -66,6 +73,20 @@ impl HttpProbe {
     }
 }
 
+impl HttpProbe {
+    /// The server's own TLS settings, when the monitor is told to use
+    /// them; a server whose stores cannot be found fails the check.
+    fn tls_options(&self, server: &TargetServer) -> Option<TlsOptions> {
+        let (stores, ssl) = (self.server_tls.as_ref()?, server.ssl.as_ref()?);
+        let ctx = MessageContext::new(Message::default());
+        let resolved = ssl.resolve(&ctx, stores);
+        Some(resolved.unwrap_or_else(|_| TlsOptions {
+            common_name: Some("*".into()),
+            ..TlsOptions::default()
+        }))
+    }
+}
+
 #[async_trait]
 impl HealthProbe for HttpProbe {
     async fn healthy(&self, server: &TargetServer) -> bool {
@@ -80,8 +101,18 @@ impl HealthProbe for HttpProbe {
             message: self.request.clone(),
             timeout: self.timeout,
         };
-        match self.http.send(request).await {
-            Ok(response) => self.expected(&response),
+        let options = ConnectOptions {
+            tls: self.tls_options(server),
+            ..ConnectOptions::default()
+        };
+        let exchange = Exchange {
+            request,
+            options,
+            body: None,
+            stream_response: false,
+        };
+        match self.http.exchange(exchange).await {
+            Ok(answer) => self.expected(&answer.message),
             Err(_) => false,
         }
     }

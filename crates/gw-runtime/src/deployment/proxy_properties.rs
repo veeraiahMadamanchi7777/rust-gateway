@@ -15,6 +15,8 @@ pub struct ProxyProperties {
     pub response_streaming: bool,
     /// `request.payload.parse.limit`, in bytes.
     pub request_limit: usize,
+    /// `X-Forwarded-For`: add the client's address to the request.
+    pub x_forwarded_for: bool,
 }
 
 impl Default for ProxyProperties {
@@ -24,6 +26,7 @@ impl Default for ProxyProperties {
             request_streaming: false,
             response_streaming: false,
             request_limit: DEFAULT_LIMIT,
+            x_forwarded_for: false,
         }
     }
 }
@@ -37,6 +40,7 @@ impl ProxyProperties {
             request_streaming: flag(get("request.streaming.enabled"), false),
             response_streaming: flag(get("response.streaming.enabled"), false),
             request_limit: parse_limit(limit, get(limit))?,
+            x_forwarded_for: flag(get("X-Forwarded-For"), false),
         })
     }
 }

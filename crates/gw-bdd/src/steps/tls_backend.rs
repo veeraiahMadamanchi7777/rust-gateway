@@ -12,6 +12,10 @@ use serde_json::{json, Value};
 
 async fn start(world: &mut GatewayWorld, name: &str, trusted: bool, options: TlsBackendOptions) {
     let identity = world.tls.certificate(name, trusted);
+    serve(world, identity, options).await;
+}
+
+async fn serve(world: &mut GatewayWorld, identity: gw_testkit::Issued, options: TlsBackendOptions) {
     let backend = TlsBackend::start(&identity, &options).await;
     let port = backend.addr().port().to_string();
     world
@@ -44,6 +48,18 @@ async fn certificate_for(world: &mut GatewayWorld, name: String) {
 #[given("a TLS backend whose certificate is from an unknown CA")]
 async fn unknown_ca(world: &mut GatewayWorld) {
     start(world, "localhost", false, TlsBackendOptions::default()).await;
+}
+
+#[given("a TLS backend whose certificate has expired")]
+async fn expired(world: &mut GatewayWorld) {
+    let identity = world.tls.expired();
+    serve(world, identity, TlsBackendOptions::default()).await;
+}
+
+#[given("a TLS backend with a self-signed certificate")]
+async fn self_signed(world: &mut GatewayWorld) {
+    let identity = gw_testkit::self_signed("localhost", &["localhost"]);
+    serve(world, identity, TlsBackendOptions::default()).await;
 }
 
 #[given("a TLS backend that accepts TLSv1.2 only")]

@@ -51,7 +51,16 @@ impl HttpTarget {
     ) -> Result<Option<TlsOptions>, HttpError> {
         let ssl = ssl.filter(|ssl| url.starts_with("https://") && ssl.enabled(call.ctx, true));
         let resolved = ssl.map(|ssl| ssl.resolve(call.ctx, &call.env.tls));
-        resolved.transpose().map_err(|e| HttpError::tls(&e))
+        let mut tls = resolved.transpose().map_err(|e| HttpError::tls(&e))?;
+        if !self.properties.tls_resumption {
+            tls.get_or_insert_with(TlsOptions::default)
+                .no_session_resumption = true;
+        }
+        if let (Some(tls), Some(enforce)) = (tls.as_mut(), call.env.ssl_enforce) {
+            tls.enforce = enforce;
+            tls.ignore_validation_errors &= !enforce;
+        }
+        Ok(tls)
     }
 
     async fn attempt(&self, call: &mut Call<'_>, url: String, ssl: Option<&SslInfo>) -> Outcome {
@@ -128,6 +137,7 @@ impl HttpTarget {
     /// Store the response; a status outside `success.codes` is a fault
     /// that carries the backend's response as its own, read in full.
     async fn accept(&self, call: Call<'_>, answer: Answer) -> Result<(), Fault> {
+        crate::engine::request_limits::check_response(&answer.message)?;
         let (ctx, mut response) = (call.ctx, answer.message);
         keep_only(&mut response, |name| {
             self.properties.response_headers.keeps(name)

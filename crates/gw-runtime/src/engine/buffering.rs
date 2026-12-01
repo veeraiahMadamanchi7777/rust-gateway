@@ -29,9 +29,13 @@ async fn buffer_request(state: &mut State, limit: usize) -> Result<(), Fault> {
     Ok(())
 }
 
-/// Before the proxy endpoint's request flow.
+/// Before the proxy endpoint's request flow. With `X-Forwarded-For`,
+/// the client's address is appended to the header of that name.
 pub async fn proxy_request(flight: Flight<'_>, state: &mut State) -> Result<(), Fault> {
     let properties = &flight.endpoint.properties;
+    if properties.x_forwarded_for {
+        forwarded_for(state);
+    }
     match properties.request_streaming {
         true => Ok(()),
         false => buffer_request(state, properties.request_limit).await,
@@ -65,4 +69,16 @@ pub async fn proxy_response(flight: Flight<'_>, state: &mut State) -> Result<(),
     state.ctx.response.body = read(body, limit, 502).await?;
     state.ctx.response.headers.remove("content-length");
     Ok(())
+}
+
+fn forwarded_for(state: &mut State) {
+    use gw_core::Variables;
+    let ip = state.ctx.get("client.ip").map(|v| v.to_string());
+    let headers = &mut state.ctx.request.headers;
+    let sent = headers.get("x-forwarded-for").map(str::to_string);
+    let value = match (sent, ip.unwrap_or_default()) {
+        (Some(sent), ip) => format!("{sent}, {ip}"),
+        (None, ip) => ip,
+    };
+    headers.set("X-Forwarded-For", &value);
 }

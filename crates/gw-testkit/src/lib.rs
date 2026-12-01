@@ -21,5 +21,5 @@ pub use flows::FakeFlowInvoker;
 pub use http::FakeHttpClient;
 pub use mock_backend::MockBackend;
 pub use services::TestServices;
-pub use test_ca::{Issued, TestCa};
+pub use test_ca::{self_signed, Issued, TestCa};
 pub use tls_backend::{TlsBackend, TlsBackendOptions, TlsSeen};

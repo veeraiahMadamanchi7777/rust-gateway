@@ -16,6 +16,10 @@ use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
 
+/// Work left after a response was sent (PostClientFlow), which a
+/// shutdown waits for within its grace period.
+pub type AfterTasks = tokio_util::task::TaskTracker;
+
 pub struct Accepting {
     pub listener: TcpListener,
     pub gateway: Arc<Gateway>,
@@ -23,6 +27,7 @@ pub struct Accepting {
     /// Set to the grace period when the listener is told to stop.
     pub stop: watch::Receiver<Option<Duration>>,
     pub done: watch::Sender<bool>,
+    pub after: AfterTasks,
 }
 
 pub async fn run(mut accepting: Accepting) {
@@ -42,7 +47,13 @@ pub async fn run(mut accepting: Accepting) {
     };
     drop(accepting.listener);
     let grace = grace.unwrap_or_default();
-    let _ = tokio::time::timeout(grace, graceful.shutdown()).await;
+    let after = accepting.after.clone();
+    let drained = async move {
+        graceful.shutdown().await;
+        after.close();
+        after.wait().await;
+    };
+    let _ = tokio::time::timeout(grace, drained).await;
     connections.shutdown().await;
     let _ = accepting.done.send(true);
 }
@@ -55,29 +66,37 @@ fn serve(
     watcher: Watcher,
 ) -> impl std::future::Future<Output = ()> + Send + 'static {
     let _ = stream.set_nodelay(true);
-    let (gateway, tls) = (accepting.gateway.clone(), accepting.tls.clone());
+    let (tls, after) = (accepting.tls.clone(), accepting.after.clone());
+    let serving = Serving {
+        gateway: accepting.gateway.clone(),
+        peer,
+        after,
+    };
     async move {
         match tls {
-            None => connection(stream, peer, gateway, "http", watcher).await,
+            None => connection(stream, serving, "http", watcher).await,
             Some(acceptor) => {
                 if let Ok(stream) = acceptor.accept(stream).await {
-                    connection(stream, peer, gateway, "https", watcher).await;
+                    connection(stream, serving, "https", watcher).await;
                 }
             }
         }
     }
 }
 
-async fn connection<S>(
-    stream: S,
-    peer: SocketAddr,
-    gateway: Arc<Gateway>,
-    scheme: &'static str,
-    watcher: Watcher,
-) where
+/// What every request on one connection shares.
+#[derive(Clone)]
+pub struct Serving {
+    pub gateway: Arc<Gateway>,
+    pub peer: SocketAddr,
+    pub after: AfterTasks,
+}
+
+async fn connection<S>(stream: S, serving: Serving, scheme: &'static str, watcher: Watcher)
+where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let service = service_fn(move |request| respond(request, peer, gateway.clone(), scheme));
+    let service = service_fn(move |request| respond(request, serving.clone(), scheme));
     let builder = Builder::new(TokioExecutor::new());
     let serving = builder.serve_connection_with_upgrades(TokioIo::new(stream), service);
     let _ = watcher.watch(serving.into_owned()).await;

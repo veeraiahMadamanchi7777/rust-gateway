@@ -40,6 +40,13 @@ impl TlsFixture {
         issued
     }
 
+    /// A certificate for `localhost` that expired, from the test CA.
+    pub fn expired(&mut self) -> Issued {
+        let issued = self.ca().issue_expired("localhost", &["localhost"]);
+        self.issued.insert("expired".into(), issued.clone());
+        issued
+    }
+
     pub fn seen(&self) -> Vec<TlsSeen> {
         let backend = self.backend.as_ref().expect("no TLS backend was started");
         backend.seen()

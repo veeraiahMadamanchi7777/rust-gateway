@@ -51,6 +51,11 @@ pub struct TargetProperties {
     pub response_streaming: bool,
     /// `response.payload.parse.limit`, in bytes.
     pub response_limit: usize,
+    /// `allow.tls.session.resumption`.
+    pub tls_resumption: bool,
+    /// `use.proxy.host.header.with.target.uri`: the Host header names
+    /// the target; when false the client's Host header is sent on.
+    pub target_host_header: bool,
 }
 
 struct Reader<'a>(Option<&'a Element>);
@@ -90,6 +95,8 @@ impl TargetProperties {
             request_streaming: false,
             response_streaming: false,
             response_limit: crate::limits::DEFAULT_LIMIT,
+            tls_resumption: true,
+            target_host_header: true,
         }
     }
 
@@ -108,6 +115,8 @@ impl TargetProperties {
             request_streaming: flag(read.get("request.streaming.enabled"), false),
             response_streaming: flag(read.get("response.streaming.enabled"), false),
             response_limit: parse_limit(limit, read.get(limit))?,
+            tls_resumption: flag(read.get("allow.tls.session.resumption"), true),
+            target_host_header: flag(read.get("use.proxy.host.header.with.target.uri"), true),
         })
     }
 }

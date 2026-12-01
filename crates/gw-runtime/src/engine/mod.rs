@@ -8,6 +8,7 @@ mod flows;
 mod forward;
 pub(crate) mod invoker;
 mod post_client;
+pub(crate) mod request_limits;
 mod route;
 mod skip;
 pub mod step_runner;
@@ -63,6 +64,14 @@ impl Gateway {
         body: Option<BodyStream>,
         client: ClientInfo,
     ) -> Handled {
+        if let Err(fault) = request_limits::check_request(&request) {
+            let response = fault::response_for(&fault);
+            return Handled {
+                response,
+                body: None,
+                after: None,
+            };
+        }
         let deployment = self.handle.load();
         match deployment.route(&client.host, &request.path) {
             Some(matched) => exchange::run(matched, request, body, &client).await,

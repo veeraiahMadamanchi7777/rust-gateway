@@ -22,7 +22,9 @@ fn query(raw: Option<&str>) -> Vec<(String, String)> {
 pub fn to_message(parts: &Parts) -> Message {
     let mut message = Message::request(parts.method.as_str(), parts.uri.path());
     message.query = query(parts.uri.query());
-    for (name, value) in &parts.headers {
+    // `X-Apigee-*` is reserved: a client cannot send it.
+    let reserved = |name: &str| name.starts_with("x-apigee-");
+    for (name, value) in parts.headers.iter().filter(|(n, _)| !reserved(n.as_str())) {
         let value = String::from_utf8_lossy(value.as_bytes());
         message.headers.add(name.as_str(), &value);
     }

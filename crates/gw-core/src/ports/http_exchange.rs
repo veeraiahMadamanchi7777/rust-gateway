@@ -26,6 +26,10 @@ pub struct TlsOptions {
     pub protocols: Vec<String>,
     /// Checked against the peer certificate instead of the host name.
     pub common_name: Option<String>,
+    /// `common_name` is a pattern such as `*.example.com`.
+    pub wildcard_match: bool,
+    /// Every connection makes a full handshake (no session resumption).
+    pub no_session_resumption: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]

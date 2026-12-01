@@ -428,3 +428,168 @@ Feature: Request and response payloads: forwarding, size limits and streaming
     When I send GET /v1/weather/reports
     Then the response status is 500
     And the response body is "broken"
+
+  # Apigee: reference/endpoint-properties-reference (TargetEndpoint Transport Property Specification, request.streaming.enabled)
+  Scenario: With request streaming a policy in the target request flow does not get the payload
+    Given this policy XML:
+      """
+      <AssignMessage name="AM-Seen">
+        <Set><Headers><Header name="X-Seen-Body">[{request.content}]</Header></Headers></Set>
+        <AssignTo createNew="false" type="request"/>
+      </AssignMessage>
+      """
+    And this proxy endpoint XML:
+      """
+      <ProxyEndpoint name="default">
+        <HTTPProxyConnection>
+          <BasePath>/v1/weather</BasePath>
+          <Properties>
+            <Property name="request.streaming.enabled">true</Property>
+          </Properties>
+        </HTTPProxyConnection>
+        <RouteRule name="default"><TargetEndpoint>default</TargetEndpoint></RouteRule>
+      </ProxyEndpoint>
+      """
+    And this target endpoint XML:
+      """
+      <TargetEndpoint name="default">
+        <PreFlow name="PreFlow"><Request><Step><Name>AM-Seen</Name></Step></Request></PreFlow>
+        <HTTPTargetConnection>
+          <URL>http://mocktarget.apigee.net</URL>
+          <Properties>
+            <Property name="request.streaming.enabled">true</Property>
+          </Properties>
+        </HTTPTargetConnection>
+      </TargetEndpoint>
+      """
+    And the inline bundle is deployed to "test"
+    When I send POST /v1/weather/reports with body:
+      """
+      sunny
+      """
+    Then the backend received a request with header "X-Seen-Body" equal to "[]"
+    And the backend received a request with the body:
+      """
+      sunny
+      """
+
+  # Apigee: reference/endpoint-properties-reference (TargetEndpoint Transport Property Specification, response.streaming.enabled)
+  Scenario: With response streaming a policy in the target response flow does not get the payload
+    Given this policy XML:
+      """
+      <AssignMessage name="AM-Seen">
+        <Set><Headers><Header name="X-Seen-Body">[{response.content}]</Header></Headers></Set>
+        <AssignTo createNew="false" type="response"/>
+      </AssignMessage>
+      """
+    And this proxy endpoint XML:
+      """
+      <ProxyEndpoint name="default">
+        <HTTPProxyConnection>
+          <BasePath>/v1/weather</BasePath>
+          <Properties>
+            <Property name="response.streaming.enabled">true</Property>
+          </Properties>
+        </HTTPProxyConnection>
+        <RouteRule name="default"><TargetEndpoint>default</TargetEndpoint></RouteRule>
+      </ProxyEndpoint>
+      """
+    And this target endpoint XML:
+      """
+      <TargetEndpoint name="default">
+        <PreFlow name="PreFlow"><Response><Step><Name>AM-Seen</Name></Step></Response></PreFlow>
+        <HTTPTargetConnection>
+          <URL>http://mocktarget.apigee.net</URL>
+          <Properties>
+            <Property name="response.streaming.enabled">true</Property>
+          </Properties>
+        </HTTPTargetConnection>
+      </TargetEndpoint>
+      """
+    And the inline bundle is deployed to "test"
+    And the backend responds with the body:
+      """
+      cloudy
+      """
+    When I send GET /v1/weather/reports
+    Then the response header "X-Seen-Body" is "[]"
+    And the response body is "cloudy"
+
+  # Apigee: reference/endpoint-properties-reference (ProxyEndpoint Transport Property Specification, response.streaming.enabled)
+  Scenario: With response streaming a policy in the proxy response flow does not get the payload
+    Given this policy XML:
+      """
+      <AssignMessage name="AM-Seen">
+        <Set><Headers><Header name="X-Seen-Body">[{response.content}]</Header></Headers></Set>
+        <AssignTo createNew="false" type="response"/>
+      </AssignMessage>
+      """
+    And this proxy endpoint XML:
+      """
+      <ProxyEndpoint name="default">
+        <PreFlow name="PreFlow"><Response><Step><Name>AM-Seen</Name></Step></Response></PreFlow>
+        <HTTPProxyConnection>
+          <BasePath>/v1/weather</BasePath>
+          <Properties>
+            <Property name="response.streaming.enabled">true</Property>
+          </Properties>
+        </HTTPProxyConnection>
+        <RouteRule name="default"><TargetEndpoint>default</TargetEndpoint></RouteRule>
+      </ProxyEndpoint>
+      """
+    And this target endpoint XML:
+      """
+      <TargetEndpoint name="default">
+        <HTTPTargetConnection>
+          <URL>http://mocktarget.apigee.net</URL>
+          <Properties>
+            <Property name="response.streaming.enabled">true</Property>
+          </Properties>
+        </HTTPTargetConnection>
+      </TargetEndpoint>
+      """
+    And the inline bundle is deployed to "test"
+    And the backend responds with the body:
+      """
+      cloudy
+      """
+    When I send GET /v1/weather/reports
+    Then the response header "X-Seen-Body" is "[]"
+    And the response body is "cloudy"
+
+  # Apigee: reference/endpoint-properties-reference (ProxyEndpoint Transport Property Specification, response.streaming.enabled)
+  Scenario: With response streaming on the target only, the proxy response flow still gets the payload
+    Given this policy XML:
+      """
+      <AssignMessage name="AM-Seen">
+        <Set><Headers><Header name="X-Seen-Body">[{response.content}]</Header></Headers></Set>
+        <AssignTo createNew="false" type="response"/>
+      </AssignMessage>
+      """
+    And this proxy endpoint XML:
+      """
+      <ProxyEndpoint name="default">
+        <PreFlow name="PreFlow"><Response><Step><Name>AM-Seen</Name></Step></Response></PreFlow>
+        <HTTPProxyConnection><BasePath>/v1/weather</BasePath></HTTPProxyConnection>
+        <RouteRule name="default"><TargetEndpoint>default</TargetEndpoint></RouteRule>
+      </ProxyEndpoint>
+      """
+    And this target endpoint XML:
+      """
+      <TargetEndpoint name="default">
+        <HTTPTargetConnection>
+          <URL>http://mocktarget.apigee.net</URL>
+          <Properties>
+            <Property name="response.streaming.enabled">true</Property>
+          </Properties>
+        </HTTPTargetConnection>
+      </TargetEndpoint>
+      """
+    And the inline bundle is deployed to "test"
+    And the backend responds with the body:
+      """
+      cloudy
+      """
+    When I send GET /v1/weather/reports
+    Then the response header "X-Seen-Body" is "[cloudy]"
+
