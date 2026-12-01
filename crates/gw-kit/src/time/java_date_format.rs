@@ -4,8 +4,8 @@
 //! Names are English; week years follow the US rule (weeks start on
 //! Sunday, week 1 holds 1 January).
 
+use super::time_zone::TimeZone;
 use crate::civil_time::{civil_from_days, days_from_civil};
-use crate::time_zone::TimeZone;
 
 const MONTHS: [&str; 12] = [
     "January",

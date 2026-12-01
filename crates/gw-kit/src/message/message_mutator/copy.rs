@@ -2,7 +2,7 @@ use super::picks::{headers_to_pairs, nth, pairs_to_headers};
 use super::selection::{flag, Selection};
 use super::version::{read_version, write_version};
 use super::MutateError;
-use crate::variable_writer::set_pair;
+use crate::message::variable_writer::set_pair;
 use crate::{form, ElementReader, MessageRef};
 use gw_core::{ConfigError, Message, MessageContext, Variables};
 

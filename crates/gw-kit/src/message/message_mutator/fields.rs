@@ -1,5 +1,5 @@
 use super::MutateError;
-use crate::variable_writer::set_pair;
+use crate::message::variable_writer::set_pair;
 use crate::{form, render_checked, ElementReader};
 use gw_core::{ConfigError, Message, Variables};
 use gw_expr::Template;
