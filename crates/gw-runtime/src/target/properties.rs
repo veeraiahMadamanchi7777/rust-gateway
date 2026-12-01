@@ -30,10 +30,6 @@ impl Retain {
     pub fn keeps(&self, name: &str) -> bool {
         self.enabled || self.listed.iter().any(|l| l.eq_ignore_ascii_case(name))
     }
-
-    pub fn keeps_all(&self) -> bool {
-        self.enabled
-    }
 }
 
 pub struct TargetProperties {

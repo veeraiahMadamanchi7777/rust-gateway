@@ -27,8 +27,6 @@ pub enum EntityKind {
     /// A certificate, or key and certificate, in a keystore (Apigee
     /// `Alias`); the record name is `keystore.alias`.
     KeystoreAlias,
-    /// A named cache of an environment (Apigee cache resource).
-    Cache,
     /// An AppGroup (Apigee `AppGroup`).
     AppGroup,
     /// A resource file at environment or organization scope; the record
