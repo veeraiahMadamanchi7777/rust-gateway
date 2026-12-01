@@ -110,3 +110,13 @@ fn a_target_server_reads_apigees_json_with_strings_or_bare_values() {
     assert!(!server.enabled);
     assert!(TargetServer::from_json(&serde_json::json!({"name": "t3"})).is_err());
 }
+
+#[test]
+fn payload_limits_are_10m_by_default_and_between_10m_and_30m() {
+    use gw_runtime::limits::{parse_limit, DEFAULT_LIMIT};
+    assert_eq!(parse_limit("x", None), Ok(DEFAULT_LIMIT));
+    assert_eq!(parse_limit("x", Some("30M")), Ok(30 * 1024 * 1024));
+    assert!(parse_limit("x", Some("9M")).is_err());
+    assert!(parse_limit("x", Some("31M")).is_err());
+    assert!(parse_limit("x", Some("big")).is_err());
+}

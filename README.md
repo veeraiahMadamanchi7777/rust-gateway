@@ -35,8 +35,9 @@ rust-gateway run --config examples/config/gateway.yaml
 [`examples/config/gateway.yaml`](examples/config/gateway.yaml) sets the
 traffic and management listeners (TLS optional), the organization, the
 data directory, the stores (`file` for one instance, `redis` for several),
-the admin token, and the environments and environment groups to create at
-first start. Every instance loads its deployment from the stores before it
+the admin token, the shutdown grace period, and the environments and environment
+groups to create at first start. On SIGTERM or SIGINT the gateway stops accepting,
+lets requests in flight finish for the grace period, then exits. Every instance loads its deployment from the stores before it
 accepts traffic and follows the change feed afterwards: deployments, flow
 hooks, target servers and environment groups take effect without a
 restart, and API keys, apps and products are read live by the policies.
@@ -104,8 +105,9 @@ Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
 - ServiceCallout does not support `LocalTargetConnection`, `SSLInfo` or `LoadBalancer`.
 - MessageLogging has no Syslog over TLS and no Cloud Logging.
 - JavaScript's `httpClient` and `crypto` objects are unfinished.
-- Targets: the connect timeout is not per target, HTTPS to backends is untested and
-  `SSLInfo` beyond `enabled` is ignored. Shutdown is not graceful.
+- Targets: `CommonName` `wildcardMatch` and some transport properties (compression,
+  `use.proxy`, ...) are not applied; health monitors do not use TLS settings.
+  Without a `TrustStore` a backend must chain to a public CA.
 - `convert` leaves stale files in its output directory.
 
 ## Layout

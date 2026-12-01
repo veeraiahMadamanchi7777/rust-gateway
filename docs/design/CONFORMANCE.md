@@ -129,8 +129,90 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 | The target URL plus the path suffix is called; query parameters are passed on | covered: `compat.feature`, `api_key.feature` (`@assumed` for the URL form) |
 | Flow order (PreFlow, conditional flows, PostFlow, PostClientFlow; request and response) | not-covered |
 | `DefaultFaultRule`, `AlwaysEnforce`, fault rule evaluation order | not-covered |
-| Load balancing, `MaxFailures`, health monitors, retries, timeouts, backend down | not-covered |
-| Target `SSLInfo` | not-supported: `@gap-target-sslinfo` in `compat.feature` |
+| Load balancing, `MaxFailures`, health monitors, retries, backend down | not-covered |
+| Timeouts, `success.codes`, retained headers | see "Endpoint transport properties" below |
+| Target `SSLInfo` | see "Backend TLS" below; `compat.feature` (mtls-backend, two-way TLS with references) |
+
+## Endpoint transport properties (`reference/endpoint-properties-reference`)
+
+Scenarios are in `crates/gw-runtime/tests/features/`.
+
+| Behaviour | Status |
+|---|---|
+| `io.timeout.millis`: a slower backend gets 504 Gateway Timeout; a faster one is answered | covered: `target_timeouts.feature` |
+| Fault code `messaging.adaptors.http.flow.GatewayTimeout`, fault string `Gateway Timeout` | covered (`@assumed`: not on the page): `target_timeouts.feature` |
+| `connect.timeout.millis`: 503 when the connection is not made in time; per target | covered: `target_timeouts.feature` |
+| Fault code `messaging.adaptors.http.flow.ServiceUnavailable` for a connect timeout | covered (`@assumed`): `target_timeouts.feature` |
+| Defaults `io.timeout.millis` 55000, `connect.timeout.millis` 3000, `keepalive.timeout.millis` 60000 | not-covered (applied; too slow to pin in a scenario) |
+| `keepalive.timeout.millis`: idle pooled connections are closed after it | not-covered (applied as the pool's idle timeout) |
+| 504 instead of 503 for a connect timeout behind a LoadBalancer; up to three retries with `RetryEnabled` | not-covered (the gateway retries once per remaining server and answers 503) |
+| 408 Request Timeout when reading the client's request times out | not-supported |
+| `api.timeout` (proxy endpoint): 504 when the whole proxy takes longer; none by default | covered: `target_timeouts.feature` |
+| `io.timeout.millis` reduced to what is left of `api.timeout`; the 300 s ingress timeout | not-covered (`api.timeout` bounds the whole pipeline instead) |
+| `success.codes`: default 1xx-3xx success, 4xx/5xx error; `1xx,2xx,3xx,400`; `400` alone; `2XX, 1XX, 505` | covered: `success_codes.feature` |
+| A status outside `success.codes` raises `ErrorResponseCode` and returns the backend's response | covered (`@assumed`: fault not named on the page): `success_codes.feature` |
+| `request.retain.headers`, `request.retain.headers.enabled` | covered: `retained_headers.feature` |
+| `response.retain.headers`, `response.retain.headers.enabled` | covered: `retained_headers.feature` |
+| `retain.queryparams`, `retain.queryparams.enabled` | covered: `retained_headers.feature` |
+| `request.streaming.enabled`, `response.streaming.enabled` (both endpoints), default false | covered: `payloads.feature`; `crates/gw-runtime/tests/streaming.rs` shows bodies flowing while still being sent |
+| With streaming, payload policies of that endpoint's flow do not get the body | covered for the proxy request flow: `payloads.feature`; other three flows not-covered |
+| `request.payload.parse.limit` / `response.payload.parse.limit`: default 10M, raised by the property | covered: `payloads.feature` |
+| Limits outside 10M..30M | covered (`@assumed`: refused at deployment): `payloads.feature` |
+| Over the limit: `protocol.http.TooBigBody`, fault string `Body buffer overflow` (`develop/enabling-streaming`) | covered: `payloads.feature`; statuses 413 (request) and 502 (response) are `@assumed` |
+| The 30 MB system limit for buffered messages; 10 KB request line; 60 KB headers (`reference/limits`) | not-covered (the configurable limit, at most 30M, is the only body limit; no URL or header limit of the gateway's own) |
+| `allow.post.without.content.length`, `allow.put.without.content.length`, `allow.tls.session.resumption`, `ignore.allow.header.for.405`, `supports.http11`, `use.proxy`, `use.proxy.tunneling`, `use.proxy.host.header.with.target.uri`, `compression.algorithm` (target) | not-supported (reported by `migrate-check`) |
+| `X-Forwarded-For`, `compression.algorithm`, `HTTPHeader.allowDuplicates`, `HTTPHeader.multiValued`, `request.queryparams.ignore.content.type.charset` (proxy) | not-supported (reported by `migrate-check`) |
+| `X-Apigee-*` request headers removed | not-covered |
+
+## Backend TLS (`reference/api-proxy-configuration-reference#advancedtargetendpoint`, `system-administration/options-configuring-tls`, `deploy/load-balancing-across-backend-servers`)
+
+Scenarios are in `crates/gw-runtime/tests/features/`, against a TLS backend with a test CA.
+
+| Behaviour | Status |
+|---|---|
+| `TrustStore`: the backend is trusted when its chain ends in the store; otherwise not called | covered: `target_tls.feature` |
+| `Enabled`: an `http://` URL is called without TLS even when true | covered: `target_tls.feature` |
+| `Enabled` false with an `https://` URL: TLS is used and the block ignored | not-covered |
+| No `TrustStore` | covered (`@assumed`: public web roots, stricter than Apigee): `target_tls.feature` |
+| `ClientAuthEnabled` (default false) with `KeyStore` and `KeyAlias`: two-way TLS | covered: `target_mtls.feature`, `compat.feature` |
+| `KeyStore` and `KeyAlias` required when `ClientAuthEnabled` is true | covered: `target_mtls.feature` (refused at deployment) |
+| `IgnoreValidationErrors` (default false) | covered: `target_tls.feature` |
+| `Enforce` true: strict validation, `IgnoreValidationErrors` ignored | covered: `target_tls.feature` |
+| `Enforce` for expired and self-signed certificates specifically | not-covered |
+| The environment flag `features.SSLInfo.Enforce` | not-supported |
+| `Protocols` (all when absent); TLS 1.0/1.1 give `SslHandshakeFailed` | covered: `target_tls.feature` |
+| `Ciphers` (all when absent), Java names | covered: `target_tls.feature` (TLS 1.3 names `@assumed`) |
+| `CommonName` checked against the certificate | covered: `target_tls.feature` |
+| `CommonName@wildcardMatch`, `commonName.wildcardMatch` | not-supported (reported by `migrate-check` for a bundle; ignored in a target server record) |
+| SNI subject mismatch cannot be ignored | not-supported (`IgnoreValidationErrors` ignores it too) |
+| `ref://` references for `KeyStore` and `TrustStore`; changing a reference needs no redeploy | covered: `target_mtls.feature`, `compat.feature` |
+| Flow variables in `Enabled`, `ClientAuthEnabled`, `KeyStore`, `KeyAlias`, `TrustStore` | covered: `target_mtls.feature` |
+| Handshake failure: `messaging.adaptors.http.flow.SslHandshakeFailed` | covered: `target_tls.feature` (status 503 `@assumed`) |
+| Target server `sSLInfo`: `enabled`, `clientAuthEnabled`, `keyStore`, `keyAlias`, `trustStore`, `ignoreValidationErrors`, `enforce`, `protocols`, `ciphers`, `commonName.value`; booleans bare or as strings | covered: `target_server_tls.feature` |
+| The target server's `sSLInfo` takes precedence over the endpoint's `SSLInfo` | covered: `target_server_tls.feature` |
+| A target server without `sSLInfo` uses the endpoint's | covered (`@assumed`): `target_server_tls.feature` |
+| Health monitor `UseTargetServerSSLInfo` | not-supported |
+| A new certificate needs a new keystore and a reference change (expiry handling) | not-covered |
+| The `clientAuth` extended key usage requirement for client certificates | not-covered |
+
+## LocalTargetConnection (`fundamentals/connecting-proxies-other-proxies`, `reference/api-proxy-configuration-reference#targetendpoint`)
+
+| Behaviour | Status |
+|---|---|
+| `<APIProxy>` with `<ProxyEndpoint>` | covered: `crates/gw-runtime/tests/features/local_target.feature` |
+| `<Path>` | covered: `local_target.feature` |
+| `<Path>`, `<APIProxy>` and `<ProxyEndpoint>` as message templates | covered: `local_target.feature` |
+| Verb, headers and body reach the chained proxy | covered: `local_target.feature` |
+| Path suffix and query passed on; a proxy that is not deployed gives 404 | covered (`@assumed`): `local_target.feature` |
+| Neither `<APIProxy>` nor `<Path>` | covered (`@gateway-only`, refused at deployment) |
+| The client IP of a chained call is local; chained calls counted separately; no Debug for the name form | not-covered |
+
+## Graceful shutdown (gateway-only)
+
+| Behaviour | Status |
+|---|---|
+| Stop accepting; requests in flight finish within the grace period; idle connections close at once; the rest is cut off when it ends | covered: `crates/gw-runtime/tests/features/graceful_shutdown.feature` |
+| `rust-gateway run` does this on SIGTERM and SIGINT; `shutdown_grace_seconds` defaults to 30 | unit and end-to-end tests: `crates/gateway/tests/config.rs`, `tests/e2e/binary.rs` |
 
 ## Not yet tabled
 

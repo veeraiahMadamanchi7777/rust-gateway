@@ -81,7 +81,8 @@ Reported by the earlier sessions; none fixed here unless marked.
 
 - Runtime: connect timeout is not per target; HTTPS to backends is untested and
   `SSLInfo` beyond `enabled` is ignored; graceful shutdown is not graceful (listeners
-  are aborted); `LocalTargetConnection` `Path` is untested.
+  are aborted); `LocalTargetConnection` `Path` is untested. **All fixed** (runtime
+  hardening session, below).
 - Quota: `Distributed` and `Synchronous` are ignored (the counter store decides);
   the rolling window is approximate. ResetQuota cannot reach product-based quotas.
 - OAuthV2: no authorization code or implicit grants, no `InvalidateToken`,
@@ -122,7 +123,7 @@ Found in this session:
 - `@known-gap` scenarios (remove the tags when the gap is closed):
   `@gap-quota-distributed-synchronous` (Quota `Distributed`, `Synchronous`),
   `@gap-target-sslinfo` (target `SSLInfo`, and the `keepalive.timeout.millis`
-  property), `@gap-extractvariables-xmlpayload` (ExtractVariables `XMLPayload`).
+  property; **closed**, tags removed), `@gap-extractvariables-xmlpayload` (ExtractVariables `XMLPayload`).
 - Found by `migrate-check` while building the tables (not acted on, so reported):
   ExtractVariables `IgnoreUnresolvedVariables`; `CacheLookupTimeoutInSeconds`
   (checked, never applied); a disabled Syslog `SSLInfo` block; GenerateJWT / VerifyJWT
@@ -133,3 +134,48 @@ Found in this session:
   `BufferMessage` and file rotation; ServiceCallout properties other than
   `success.codes` are accepted without a report.
 - The table matches by element name, not full path (see `MIGRATION.md`).
+
+## Runtime hardening session
+
+- Done: graceful shutdown (`ServerHandle::shutdown_gracefully`, `Instance::shutdown`,
+  `shutdown_grace_seconds`, SIGTERM and SIGINT in `run`); backend TLS from `<SSLInfo>`
+  and target server `sSLInfo`; per-target timeouts, `api.timeout`, `success.codes`, the
+  retain properties; `LocalTargetConnection` with templates; request bodies forwarded,
+  payload size limits and streaming. Tables in `CONFORMANCE.md`.
+- Contract additions: `gw_core::ports::{Exchange, Answer, ConnectOptions, TlsOptions,
+  BodyReader, BodyStream, read_all}` and `HttpClient::exchange` (default: buffer and
+  call `send`, so existing clients keep working); `HttpError::{tls, tls_reason, too_big,
+  is_too_big}` (carried inside `Connect` and `Io`, no new variant);
+  `EntityKind::Keystore`; `gw_kit::entities::{Keystore, KeystoreAlias, Reference,
+  TlsStores}`; `gw_runtime::Gateway::handle_stream`, `Handled::body`, `Bodies`,
+  `limits`; `DeployError::Endpoint`; `gateway::Instance::{shutdown, entities}`;
+  `gw_testkit::{TestCa, Issued, TlsBackend}`; `GatewayWorld::{keep, tls,
+  shutdown_took, in_flight_cut_off}`, `Reroute::send_https_to`.
+- Keystore records (`gw_kit::entities::keystore`): `EntityKind::Keystore` in
+  `Scope::Environment(env)`, named by the keystore, body `{"name", "aliases":
+  [{"alias", "certPem", "keyPem"?}]}` with PEM as text (`certPem` is the certificate
+  followed by its chain); a truststore is a keystore whose every certificate is
+  trusted. `EntityKind::Reference` in the same scope, body Apigee's `Reference`
+  (`name`, `description`, `resourceType`, `refers`). Both are loaded with the
+  snapshot, so a change is in service once the change feed has delivered it. The
+  management API for them belongs to another session; the scenarios write the records
+  directly.
+- Assumed (tagged `@assumed` in the scenarios): without a `TrustStore` the backend
+  must chain to a public CA, and the host name is always checked unless
+  `IgnoreValidationErrors` is true. Apigee is laxer on both, so a bundle that relies
+  on that needs a `TrustStore` or `IgnoreValidationErrors`. A keystore, alias or
+  reference that does not exist fails the call (503 `SslHandshakeFailed`) rather than
+  the deployment. Statuses: 503 for a failed handshake, 413 and 502 for
+  `TooBigBody`. A payload limit outside 10M..30M refuses the deployment.
+- Streaming follows the properties, not the policies: an endpoint with
+  `request.streaming.enabled` or `response.streaming.enabled` passes the body on
+  unread and its policies see an empty body; an endpoint without it buffers up to its
+  limit. A streamed request is not retried on another target server. PostClientFlow
+  and observers see the response without a streamed body.
+- Known gaps left: `CommonName` `wildcardMatch`; the environment flag
+  `features.SSLInfo.Enforce`; health monitors ignore TLS settings
+  (`UseTargetServerSSLInfo`) and so cannot check a backend with a private CA;
+  the unapplied transport properties listed in `CONFORMANCE.md`; proxy endpoint
+  properties outside Apigee's reference (such as `allow.http10`) are not judged by
+  `migrate-check`; ServiceCallout does not use `SSLInfo` (it can now, through
+  `HttpClient::exchange`); PostClientFlow tasks are not awaited at shutdown.

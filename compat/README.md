@@ -14,7 +14,7 @@ the gap means removing the tag, not changing the bundle.
 | `oauth-token` | OAuthV2 `GenerateAccessToken` (client credentials) and `VerifyAccessToken`, a proxy with no target |
 | `js-headers` | Javascript with a `jsc` resource and a property |
 | `sf-security` + `catalog-v1` | a shared flow bundle called through FlowCallout |
-| `mtls-backend` | target `SSLInfo` (key store, trust store), a target property the gateway does not apply |
+| `mtls-backend` | target `SSLInfo` (two-way TLS, key store and trust store through references), `keepalive.timeout.millis` |
 | `soap-orders` | ExtractVariables `XMLPayload` with namespaces and XPath |
 
 Add a bundle when a session meets Apigee configuration that is not

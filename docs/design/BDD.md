@@ -73,6 +73,9 @@ async fn main() {
 }
 ```
 
+A `Scenario Outline` cannot hold XML in a docstring: Cucumber reads `<Element>` as
+an outline placeholder. Write such scenarios out one by one.
+
 `crates/gateway/tests/features/` holds the worked examples: `api_key.feature`
 and `quota.feature` (converted from the end-to-end tests), `migration.feature`
 and `compat.feature`.
@@ -150,6 +153,46 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the backend received a request without the query parameter "<name>"`
 - `Then the backend received a request with the body:` + docstring
 - `Then the gateway called the URL "<url>"` (as the bundle named it)
+
+**Other backends** (`steps/stalled_backend.rs`, `steps/tls_backend.rs`)
+
+- `Given a backend that never accepts connections` (sets `${stalled.backend}`, a
+  `host:port` on which a connection attempt hangs: for connect timeouts)
+- `Given a TLS backend` (certificate for `localhost` from the scenario's test CA;
+  sets `${tls.backend}` = `localhost:<port>` and `${tls.backend.port}`). Also
+  `a TLS backend that requires a client certificate`, `a TLS backend whose
+  certificate is for "<name>"`, `a TLS backend whose certificate is from an unknown
+  CA`, `a TLS backend that accepts TLSv1.2 only`. Once one is started, the
+  gateway's `https` calls to a real host go to it (over TLS) instead of the mock
+  backend.
+- `Given the target server "<name>" in "<env>" points at the TLS backend with sSLInfo:`
+  + the `sSLInfo` JSON as Apigee's API takes it
+- `Then the TLS backend received <n> request(s)` / `received a request with path "<path>"`
+- `Then the TLS backend saw the client certificate "<common name>"` / `saw no client certificate`
+- `Then the TLS backend negotiated the protocol "<TLSv1.2>"` / `the cipher "<Java name>"`
+
+**Keystores and references** (`steps/keystores.rs`; written as records, not through
+the management API)
+
+- `Given the truststore "<name>" in "<env>" holds the test CA` / `holds another CA`
+- `Given the keystore "<name>" in "<env>" holds the certificate "<common name>" under the alias "<alias>"`
+  (issued by the test CA; `holds the untrusted certificate ...` for one from another CA)
+- `Given the reference "<name>" in "<env>" refers to the keystore "<keystore>"`
+
+**Large bodies** (`steps/big_bodies.rs`)
+
+- `When I send <POST|PUT|PATCH|DELETE> <path> with a body of <n> MB`
+- `Given the backend responds with a body of <n> MB`
+- `Then the backend received a request with a body of <n> MB`
+- `Then the response body has <n> MB`
+
+**Shutdown** (`steps/shutdown.rs`)
+
+- `When the gateway shuts down with a grace period of <n> ms`
+- `When I send GET <path> and the gateway shuts down with a grace period of <n> ms while it is in flight`
+- `Then the request in flight was cut off`
+- `Then the shutdown took less than <n> ms`
+- `Then the gateway accepts no new connections`
 
 **Requests** (`steps/requests.rs`)
 
