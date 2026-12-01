@@ -98,13 +98,15 @@ pub async fn run(
         None => tokens::access(services, &presented).await?,
     };
     let token = attempt!(usable(stored, config, now));
-    let consumer = match Consumer::find(services, &token.client_id).await? {
+    let max_age = Some(config.cache_expiry.max_age(ctx));
+    let consumer = match Consumer::find_within(services, &token.client_id, max_age).await? {
         Ok(consumer) => consumer,
         Err(spec) => return Ok(Err(denied(spec))),
     };
     let target = RequestTarget::of(ctx, services);
     let products = &consumer.credential.api_products;
-    let authorized = match product_match::authorize(services, products, &target).await? {
+    let authorized = product_match::authorize_within(services, products, &target, max_age);
+    let authorized = match authorized.await? {
         Ok(authorized) => authorized,
         Err(spec) if spec == key_faults::MISSING_PRODUCT_ASSOCIATION => {
             return Ok(Err(denied(faults::APIPRODUCT_DOESNOT_EXIST)))

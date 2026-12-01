@@ -3,6 +3,7 @@
 
 use super::config_check;
 use super::jwt_config::{self, JwtConfig};
+use crate::security::cache_expiry::CacheExpiry;
 use gw_core::{ConfigError, PolicyDef};
 use gw_kit::{ElementReader, RefOrValue};
 
@@ -52,6 +53,7 @@ pub struct OAuthConfig {
     /// For VerifyAccessToken: scopes of which the token needs one.
     pub required_scopes: Vec<String>,
     pub access_token_prefix: Option<String>,
+    pub cache_expiry: CacheExpiry,
     pub tokens: Vec<TokenSpec>,
     /// Variables that replace the default location of a parameter.
     pub locations: Locations,
@@ -186,6 +188,7 @@ pub fn read(def: &PolicyDef) -> Result<OAuthConfig, ConfigError> {
         attributes: attributes(&reader)?,
         required_scopes: scopes.split_whitespace().map(str::to_string).collect(),
         access_token_prefix: reader.text("AccessTokenPrefix").map(str::to_string),
+        cache_expiry: CacheExpiry::read(&reader, u64::MAX)?,
         tokens: tokens(&reader),
         locations: locations(&reader, verifying),
     };

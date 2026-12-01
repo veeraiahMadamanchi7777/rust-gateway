@@ -12,6 +12,8 @@ use tokio::task::JoinHandle;
 pub struct FeedProgress {
     published: Arc<AtomicU64>,
     applied: Arc<AtomicU64>,
+    /// Other followers of the feed that must have caught up too.
+    also: Vec<Arc<AtomicU64>>,
 }
 
 impl FeedProgress {
@@ -19,7 +21,15 @@ impl FeedProgress {
         FeedProgress {
             published: Arc::default(),
             applied,
+            also: Vec::new(),
         }
+    }
+
+    /// Also wait for another follower of the feed, which counts the
+    /// changes it has acted on in `applied`.
+    pub fn and_applied(mut self, applied: Arc<AtomicU64>) -> Self {
+        self.also.push(applied);
+        self
     }
 
     /// Count every change on `changes` as published.
@@ -38,8 +48,10 @@ impl FeedProgress {
     }
 
     fn caught_up(&self, level: u64) -> bool {
+        let done = |applied: &Arc<AtomicU64>| applied.load(Ordering::SeqCst) >= level;
         self.published.load(Ordering::SeqCst) == level
-            && self.applied.load(Ordering::SeqCst) >= level
+            && done(&self.applied)
+            && self.also.iter().all(done)
     }
 
     /// Return once every change published so far has been applied and no

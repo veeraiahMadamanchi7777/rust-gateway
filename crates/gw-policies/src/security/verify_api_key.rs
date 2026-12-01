@@ -1,6 +1,7 @@
 //! VerifyAPIKey: checks the API key of a request and that one of the
 //! key's API products allows the proxy, path and method being called.
 
+use super::cache_expiry::CacheExpiry;
 use super::consumer::Consumer;
 use super::faults::{self, FAMILY};
 use super::{consumer_vars, product_match};
@@ -14,6 +15,7 @@ struct VerifyApiKey {
     name: String,
     reference: String,
     source: CredentialSource,
+    cache_expiry: CacheExpiry,
 }
 
 pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
@@ -26,6 +28,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
         name: def.name.clone(),
         reference: reference.to_string(),
         source: CredentialSource::variable(reference),
+        cache_expiry: CacheExpiry::read(&reader, 180)?,
     }))
 }
 
@@ -45,13 +48,16 @@ impl Policy for VerifyApiKey {
             let fault = faults::FAILED_TO_RESOLVE_API_KEY;
             return Err(self.fail(ctx, fault, &[&self.reference]));
         };
-        let consumer = match Consumer::find(&services, &key).await.map_err(unavailable)? {
+        let max_age = Some(self.cache_expiry.max_age(ctx));
+        let found = Consumer::find_within(&services, &key, max_age).await;
+        let consumer = match found.map_err(unavailable)? {
             Ok(consumer) => consumer,
             Err(denied) => return Err(self.fail(ctx, denied, &[])),
         };
         let target = RequestTarget::of(ctx, &services);
         let products = &consumer.credential.api_products;
-        let authorized = product_match::authorize(&services, products, &target).await;
+        let authorized = product_match::authorize_within(&services, products, &target, max_age);
+        let authorized = authorized.await;
         let authorized = match authorized.map_err(unavailable)? {
             Ok(authorized) => authorized,
             Err(denied) => return Err(self.fail(ctx, denied, &[])),

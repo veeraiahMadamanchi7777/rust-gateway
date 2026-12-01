@@ -107,7 +107,12 @@ pub const POLICIES: &[PolicySupport] = &[
     },
     PolicySupport {
         kind: "VerifyAPIKey",
-        reads: &["APIKey", "APIKey@ref"],
+        reads: &[
+            "APIKey",
+            "APIKey@ref",
+            "CacheExpiryInSeconds",
+            "CacheExpiryInSeconds@ref",
+        ],
     },
     PolicySupport {
         kind: "VerifyJWT",

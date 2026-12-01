@@ -7,9 +7,10 @@ use crate::observability::Observability;
 use crate::progress::FeedProgress;
 use crate::wiring::Wiring;
 use gw_control::{BuildCheck, StoreLoader};
-use gw_core::PolicyRegistry;
+use gw_core::ports::EntityStore;
+use gw_kit::entity_cache::EntityCache;
 use gw_mgmt::MgmtState;
-use gw_runtime::{DeploymentBuilder, FeedSubscriber, Gateway, Ports, ServerHandle};
+use gw_runtime::{DeploymentBuilder, FeedSubscriber, Gateway, ServerHandle};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -29,25 +30,6 @@ pub struct Instance {
     tasks: Vec<JoinHandle<()>>,
 }
 
-fn builder(
-    config: &GatewayConfig,
-    stores: &gw_store::Stores,
-    wiring: Wiring,
-    observe: &Observability,
-) -> DeploymentBuilder {
-    let mut registry = PolicyRegistry::default();
-    gw_policies::register_all(&mut registry);
-    let ports = Ports {
-        entities: stores.entities.clone(),
-        counters: stores.counters.clone(),
-        cache: stores.cache.clone(),
-        clock: wiring.clock,
-        http: wiring.http,
-    };
-    let builder = DeploymentBuilder::new(registry, observe.counted(ports));
-    builder.with_observer(Arc::new(observe.observers(config)))
-}
-
 fn tls(config: &GatewayConfig) -> Result<Option<tokio_rustls::TlsAcceptor>, String> {
     let Some(tls) = &config.traffic.tls else {
         return Ok(None);
@@ -63,21 +45,30 @@ fn text<E: std::fmt::Display>(error: E) -> String {
 }
 
 /// Load the first snapshot and follow the change feed: the deployment,
-/// the progress tests wait on, and the KVM cache.
+/// the progress tests wait on, the KVM cache and the consumer record cache.
 async fn follow_feeds(
     config: &GatewayConfig,
     stores: &gw_store::Stores,
     loader: Arc<dyn gw_runtime::SnapshotLoader>,
     builder: Arc<DeploymentBuilder>,
+    records: Arc<EntityCache>,
 ) -> Result<(Arc<Gateway>, FeedProgress, Vec<JoinHandle<()>>), String> {
+    let record_changes = stores.feed.subscribe().await.map_err(text)?;
     let changes = stores.feed.subscribe().await.map_err(text)?;
     let changes = config.version_check(changes, stores.entities.clone());
     let subscriber = FeedSubscriber::bootstrap(loader, builder);
     let subscriber = subscriber.await.map_err(text)?;
     let gateway = Arc::new(Gateway::new(subscriber.handle()));
-    let progress = FeedProgress::new(subscriber.applied());
+    let records_applied = Arc::default();
+    let progress =
+        FeedProgress::new(subscriber.applied()).and_applied(Arc::clone(&records_applied));
     let counted = progress.count(stores.feed.subscribe().await.map_err(text)?);
     let mut tasks = vec![counted, tokio::spawn(subscriber.follow(changes))];
+    tasks.push(crate::entity_feed::follow(
+        record_changes,
+        records,
+        records_applied,
+    ));
     let kvm_changes = stores.feed.subscribe().await.map_err(text)?;
     tasks.push(crate::kvm_feed::follow(kvm_changes, stores.cache.clone()));
     Ok((gateway, progress, tasks))
@@ -106,10 +97,11 @@ async fn bind(addr: std::net::SocketAddr, what: &str) -> Result<TcpListener, Str
 fn management_state(
     config: &GatewayConfig,
     stores: &gw_store::Stores,
+    entities: Arc<dyn EntityStore>,
     check: Arc<BuildCheck>,
 ) -> Result<MgmtState, String> {
     let token = config.admin_token()?;
-    let (entities, blobs) = (stores.entities.clone(), stores.blobs.clone());
+    let blobs = stores.blobs.clone();
     let state = MgmtState::new(&config.organization, entities, blobs, &token);
     Ok(state
         .with_cache(stores.cache.clone())
@@ -145,14 +137,17 @@ impl Instance {
             entities.clone(),
             blobs.clone(),
         ));
-        let builder = Arc::new(builder(config, &stores, wiring, &observe));
+        let (records, writes) = crate::policy_ports::records(config, &stores, &wiring);
+        let builder = Arc::new(crate::policy_ports::builder(
+            config, &stores, wiring, &observe, &records,
+        ));
         let counted = observe.loader(loader.clone());
-        let (gateway, progress, mut tasks) =
-            follow_feeds(config, &stores, counted, builder.clone()).await?;
+        let feeds = follow_feeds(config, &stores, counted, builder.clone(), records);
+        let (gateway, progress, mut tasks) = feeds.await?;
         let traffic = bind(config.traffic.listen, "traffic").await?;
         let server = gw_runtime::serve(traffic, gateway, tls(config)?);
         let check = Arc::new(BuildCheck::new(loader.clone(), builder));
-        let state = management_state(config, &stores, check)?;
+        let state = management_state(config, &stores, writes.clone(), check)?;
         let management = bind(config.management.listen, "management").await?;
         let management_addr = management.local_addr().map_err(text)?;
         tasks.push(serve_management(management, state, &observe));
@@ -161,7 +156,7 @@ impl Instance {
             management: management_addr,
             progress,
             loader,
-            entities: stores.entities.clone(),
+            entities: writes,
             server,
             tasks,
         })

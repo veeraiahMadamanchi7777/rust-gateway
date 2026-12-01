@@ -85,6 +85,7 @@ mod time_zone;
 
 pub use java_date_format::JavaDateFormat;
 pub use time_zone::TimeZone;
+pub mod entity_cache;
 pub mod kvm_cache;
 mod xpath;
 

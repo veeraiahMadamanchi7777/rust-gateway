@@ -39,6 +39,15 @@ pub struct GatewayConfig {
     /// finish before their connections are closed.
     #[serde(default = "default_grace")]
     pub shutdown_grace_seconds: u64,
+    /// The longest time, in seconds, a cached API key, app, developer or
+    /// product is used by VerifyAPIKey and VerifyAccessToken (whose own
+    /// `CacheExpiryInSeconds` may ask for less). 0 turns the cache off.
+    #[serde(default = "default_entity_cache")]
+    pub entity_cache_seconds: u64,
+}
+
+fn default_entity_cache() -> u64 {
+    180
 }
 
 fn default_version_check() -> u64 {

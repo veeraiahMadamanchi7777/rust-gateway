@@ -76,6 +76,8 @@ pub const POLICIES: &[PolicySupport] = &[
             "Attribute@display",
             "Scope",
             "AccessTokenPrefix",
+            "CacheExpiryInSeconds",
+            "CacheExpiryInSeconds@ref",
             "ClientId",
             "UserName",
             "PassWord",

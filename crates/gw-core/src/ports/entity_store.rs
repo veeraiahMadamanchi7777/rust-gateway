@@ -19,6 +19,18 @@ pub enum Expected {
 pub trait EntityStore: Send + Sync {
     async fn get(&self, key: &EntityKey) -> StoreResult<Option<Record>>;
 
+    /// As [`get`](Self::get), but a copy read no more than `max_age` ago
+    /// may be returned instead, if the store keeps one. Stores without a
+    /// read cache read the record.
+    async fn get_within(
+        &self,
+        key: &EntityKey,
+        max_age: std::time::Duration,
+    ) -> StoreResult<Option<Record>> {
+        let _ = max_age;
+        self.get(key).await
+    }
+
     async fn list(&self, org: &str, scope: &Scope, kind: EntityKind) -> StoreResult<Vec<Record>>;
 
     /// Write a record and return its new version.

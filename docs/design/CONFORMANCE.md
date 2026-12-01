@@ -30,8 +30,10 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 | Unknown key: `InvalidApiKey`, 401 | covered: `api_key.feature` (status), `compat.feature` (fault name) |
 | Revoked key: `ApiKeyNotApproved`, 401; approved again works | covered: `api_key.feature` |
 | Error codes `oauth.v2.FailedToResolveAPIKey`, `oauth.v2.InvalidApiKey` in the default fault body | not-covered |
-| `InvalidApiKeyForGivenResource` (product does not allow the proxy, path or environment), 401 | not-covered |
-| `DeveloperStatusNotActive`, `invalid_client-app_not_approved`, `consumer_key_missing_api_product_association` | not-covered |
+| `InvalidApiKeyForGivenResource` (product does not allow the proxy, path or environment), 401 | covered: `api_key_cache.feature` (a deleted product) |
+| `DeveloperStatusNotActive` 401, `invalid_client-app_not_approved` 401, `consumer_key_missing_api_product_association` 400 | covered: `api_key_cache.feature` |
+| `<CacheExpiryInSeconds ref>`: the cache TTL, 1 to 180, default 180; the variable wins over the literal | covered: `api_key_cache.feature`; a literal outside 1..180 refused at deployment (`@assumed`) |
+| Revoked key, revoked app, inactive developer, product removed from the key or deleted: refused on the next call although the records were cached (this gateway drops them on every change, so the TTL is only a safety net) | covered: `api_key_cache.feature`; on a second instance once the change feed delivers the change: `api_key_cache_cluster.feature` |
 | Flow variables `verifyapikey.{policy}.*` (`client_id`, `developer.app.name`, `apiproduct.*`, ...) | covered in part: `compat.feature` (`developer.app.name`, the product quota variables) |
 | `verifyapikey.{policy}.failed` | not-covered |
 
@@ -156,6 +158,7 @@ Scenarios are in `cache_policies.feature`.
 | `RFCCompliantRequestResponse` | covered: `oauth_refresh.feature`, `oauth_jwt_access_token.feature` |
 | Authorization code and implicit grants, `InvalidateToken`, `ValidateToken`, JWT access tokens | covered: `oauth_authorization_code.feature`, `oauth_verify.feature`, `oauth_jwt_access_token.feature` |
 | GetOAuthV2Info, SetOAuthV2Info, DeleteOAuthV2Info, RevokeOAuthV2 | covered: `oauth_info.feature`, `oauth_revoke.feature` |
+| `<CacheExpiryInSeconds ref>` for `VerifyAccessToken` (default 180; positive integer) | covered: `oauth_verify.feature`; 0 refused at deployment (`@assumed`). The cache holds the key, app, developer and products, not the token record: a revoked token is refused at once |
 
 ## JavaScript (`reference/policies/javascript-policy`, `reference/javascript-object-model`)
 
