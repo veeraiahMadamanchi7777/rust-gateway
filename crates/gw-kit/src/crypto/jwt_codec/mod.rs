@@ -1,7 +1,9 @@
 //! Signed JSON Web Tokens: split and decode, sign, and check a signature.
+//! Encrypted ones are in [`jwe`].
 //! Claim checks (expiry, issuer, audience) stay with the caller, because
 //! they need the gateway's `Clock`, not the system time.
 
+pub mod jwe;
 mod key;
 
 pub use key::JwtKey;
@@ -40,6 +42,17 @@ impl DecodedJwt {
 
     pub fn key_id(&self) -> Option<&str> {
         self.header.get("kid").and_then(Value::as_str)
+    }
+
+    /// A token known only by its header and claims, such as a decrypted
+    /// JWE; it has no signature to verify.
+    pub fn from_parts(header: Map<String, Value>, claims: Map<String, Value>) -> DecodedJwt {
+        DecodedJwt {
+            header,
+            claims,
+            signing_input: String::new(),
+            signature: String::new(),
+        }
     }
 }
 
@@ -93,7 +106,7 @@ fn algorithm(name: &str) -> Result<Algorithm, JwtError> {
     Algorithm::from_str(name).map_err(|_| JwtError::UnsupportedAlgorithm(name.to_string()))
 }
 
-fn json_part(part: &str) -> Result<Map<String, Value>, JwtError> {
+pub(crate) fn json_part(part: &str) -> Result<Map<String, Value>, JwtError> {
     let bytes = URL_SAFE_NO_PAD
         .decode(part.trim_end_matches('='))
         .map_err(|e| JwtError::Malformed(e.to_string()))?;

@@ -16,6 +16,16 @@ serde_json = { version = "1", features = ["preserve_order"] }
 jsonwebtoken = { version = "10", default-features = false, features = ["rust_crypto", "use_pem"] }
 base64 = "0.22"
 roxmltree = "0.21"
+# JWE: josekit on its pure-Rust (RustCrypto) backends, without OpenSSL.
+josekit = { version = "0.11", default-features = false, features = [
+    "aes-cbc-hmac-rustcrypto", "aes-gcm-rustcrypto", "aes-kw-rustcrypto", "ec-rustcrypto",
+    "hmac-rustcrypto", "pbkdf2-rustcrypto", "rsa-rustcrypto",
+    # Required by josekit for a build without OpenSSL; unused by the gateway.
+    "ed25519-dalek", "ed448-goldilocks-plus", "x25519-dalek", "x448-goldilocks-plus",
+] }
+pkcs8 = { version = "0.11", features = ["encryption", "pem", "std"] }
+spki = { version = "0.8", features = ["std"] }
+x509-cert = "0.3"
 
 [dev-dependencies]
 gw-testkit.workspace = true
