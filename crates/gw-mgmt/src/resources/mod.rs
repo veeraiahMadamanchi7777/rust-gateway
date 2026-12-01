@@ -23,5 +23,6 @@ pub mod kvm_entries;
 pub mod kvm_scope;
 pub mod kvms;
 pub mod new_key;
+pub mod references;
 pub mod target_servers;
 pub mod tokens;

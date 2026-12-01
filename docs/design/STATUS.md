@@ -62,7 +62,9 @@ Read from the Apigee REST reference (docs.cloud.google.com/apigee/docs/reference
   `CertInfo` formats (`subject` and `issuer` as `CN=..`, Java signature names, `publicKey`
   as the key algorithm, `basicConstraints` as `CA:true`, the serial in decimal), errors
   (404, 409, 400), the body of `getCertificate`, `csr` and `update` (PEM text).
-- Not built: environments other than create/list/get/delete, caches, references,
+- References: create, get, update, delete and list (`CONFORMANCE.md`); `refers` must name a
+  keystore of the environment.
+- Not built: environments other than create/list/get/delete, caches,
   app groups, `generateDeployChangeReport`, trace sessions over the API.
 
 ## `rust-gateway apply`: verified and assumed

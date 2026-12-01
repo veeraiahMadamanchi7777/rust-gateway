@@ -1090,6 +1090,21 @@ aliases (`gw_kit::entities::Keystore`), the record the runtime reads.
 | `aliases.update`: a new certificate, `ignoreExpiryValidation` required | covered (the certificate as the request body is `@assumed`; a `file` form field is also taken) |
 | Uploaded keystores serve a target's `SSLInfo` (`TrustStore`, `KeyStore`, `KeyAlias`) | covered: `management_keystores_tls.feature` |
 
+## Management API: references (`reference/apis/apigee/rest/v1/organizations.environments.references`)
+
+Scenarios are in `management_references.feature` and `management_references_tls.feature`. Stored as
+the `EntityKind::Reference` record (`gw_kit::entities::Reference`) the runtime reads for `ref://`.
+
+| Behaviour | Status |
+|---|---|
+| `create` returns the `Reference` (`name`, `description`, `resourceType`, `refers`) | covered |
+| `get`; `list` as a JSON array of names; `delete` returns the reference | covered |
+| `update` has PUT semantics: the body replaces the whole reference | covered |
+| `refers` must be a keystore of the environment; `resourceType` `KeyStore` or `TrustStore`; `name` `[\w\s-.]+`; `refers` required | covered (status 400 `@assumed`) |
+| `refers` of "the given resourceType" | not-supported: keystores and truststores are one kind of record here, so the type is not compared |
+| Unknown reference 404, taken name 409 | covered, `@assumed` |
+| A changed reference is used by the next call without a redeployment | covered: `management_references_tls.feature` |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,
