@@ -20,7 +20,7 @@ was verified against Apigee, and the known gaps:
 
 ```sh
 cargo build --release                       # target/release/rust-gateway
-cargo build --release --features javascript # with the JavaScript policy (QuickJS)
+cargo build --release --no-default-features --features redis  # without the JavaScript policy
 cargo test --workspace                      # the end-to-end tests use redis-server if installed
 ./scripts/check-sizes.sh                    # the project's file and function size rules
 ```
@@ -102,7 +102,7 @@ Besides the admin token, an admin can create named tokens with a role under
 | Traffic | Quota, SpikeArrest, ResponseCache, PopulateCache, LookupCache, InvalidateCache, ResetQuota |
 | Security | VerifyAPIKey, OAuthV2, BasicAuthentication, AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC, JSONThreatProtection, XMLThreatProtection, RegularExpressionProtection |
 | Mediation | AssignMessage, ExtractVariables, RaiseFault, KeyValueMapOperations, AccessEntity, JSONToXML, XMLToJSON |
-| Extension | ServiceCallout, FlowCallout, MessageLogging, AssertCondition, JavaScript (feature `javascript`) |
+| Extension | ServiceCallout, FlowCallout, MessageLogging, AssertCondition, JavaScript (QuickJS; feature `javascript`, on by default) |
 
 Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
 
@@ -116,9 +116,11 @@ Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
   `consumerkey_scope` entities.
 - AssignMessage: `PropertySetRef` and `<Set><Authentication>` are refused; `<Version>` is
   kept as a flow variable and does not change the HTTP version sent to the backend.
-- ServiceCallout does not support `LocalTargetConnection`, `SSLInfo` or `LoadBalancer`.
-- MessageLogging has no Syslog over TLS and no Cloud Logging.
-- JavaScript's `httpClient` and `crypto` objects are unfinished.
+- ServiceCallout has no Google `<Authentication>` (refused by name).
+- MessageLogging has no Cloud Logging (refused by name); Syslog over TLS trusts the
+  public web roots and `SSL_CERT_FILE`, not a `<TrustStore>`.
+- JavaScript runs on QuickJS, not Rhino: no E4X (`.@attr`, use `['@attr']`), no
+  `crypto.wsSecRsaSign` / `wsSecRsaValidate`, and its `<SSLInfo>` is not read.
 - Targets: some transport properties (`compression.algorithm`, `supports.http11`, ...)
   are not applied. Without a `TrustStore` a backend must chain to a public CA.
 
