@@ -60,17 +60,19 @@ crate root.
 | `message` | `PatternExtractor` — `{name}` capture patterns; `JsonPath`; `form`; `ConversionIo` | ExtractVariables, path matching, JSONToXML, XMLToJSON |
 | `faults` | `FaultSpec` and `fault_catalog!` — name, error code, status, message per fault | every policy |
 | `traffic` | `RateWindow` + `CounterStore` | SpikeArrest, Quota, ResetQuota |
-| `traffic` | `CacheKeyBuilder` + `CacheStore`; `kvm_cache` | ResponseCache, PopulateCache, LookupCache, InvalidateCache, KVM read cache, management API |
+| `traffic` | `CacheKeyBuilder` + `CacheStore` | ResponseCache, PopulateCache, LookupCache, InvalidateCache |
 | `crypto` | `CredentialSource` — read a key or token from header, query or variable | VerifyAPIKey, OAuthV2, BasicAuthentication, JWT |
 | `crypto` | `JwtCodec` | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
 | `time` | `civil_time`, `parse_http_date`, `JavaDateFormat`, `TimeZone` | Quota, caches, JWT, JavaScript `crypto.dateFormat`, MessageLogging |
 | `xml` | `XPath`, `XmlDoc` — XPath 1.0 over `roxmltree`, with declared namespace prefixes (what is and is not supported: `gw-kit/src/xml/xpath/mod.rs`) | ExtractVariables, RegularExpressionProtection |
-| `net` | `SslInfo` (`<SSLInfo>`); `apply_cors_response_headers` | targets, ServiceCallout, MessageLogging; CORS and the gateway's response hook |
+| `net` | `apply_cors_response_headers` | CORS and the gateway's response hook |
 
 Outbound HTTP goes through the `HttpClient` port in `gw-core`, not a kit module. The records
-several crates share (consumer records, keystores, target servers) are in `gw-domain`, not
-the kit. `gw-testkit` (dev only) holds the mock backend, test CA, fake clock and in-memory
-services every crate's tests use.
+several crates share (consumer records, keystores, target servers), `SslInfo` (`<SSLInfo>`,
+used by targets and ServiceCallout) and `kvm_cache` (the KVM read cache keys the policy, the
+management API and the gateway's change feed agree on) are in `gw-domain`, not the kit.
+`gw-testkit` (dev only) holds the mock backend, test CA, fake clock and in-memory services
+every crate's tests use.
 
 ## Crate layout
 
@@ -82,21 +84,22 @@ gw-core      values, Element, Fault, message + context types, ports (traits),
 gw-expr      conditions, templates, path/glob patterns           -> core
 gw-bundle    typed bundle model, XML/YAML loaders, validation    -> core, expr
 gw-domain    shared records: consumers, tokens, keystores,
-             references, TLS stores, target servers; their cache -> core
+             references, TLS stores, target servers; their cache,
+             the KVM read cache keys, SslInfo                    -> core, expr
 gw-store     memory, file and Redis adapters for the ports       -> core
-gw-kit       the reusable building blocks above, by group        -> core, expr, domain
+gw-kit       the reusable building blocks above, by group        -> core, expr
 gw-policies  one file per policy, built from kit pieces          -> core, expr, domain, kit, store
-gw-runtime   listener, router, StepRunner, targets, observers    -> core, expr, bundle, domain, kit
+gw-runtime   listener, router, StepRunner, targets, observers    -> core, expr, bundle, domain
 gw-control   control-plane records, StoreLoader, VersionCheck    -> core, bundle, runtime
-gw-mgmt      management REST API                                 -> core, bundle, domain, kit,
+gw-mgmt      management REST API                                 -> core, bundle, domain,
                                                                     control, runtime
 gateway      binary: wiring (registry, adapters, config, hooks)  -> all of the above
 gw-testkit   shared test helpers (dev-dependency)                -> core, store
 gw-bdd       Cucumber harness and step library (dev-dependency)  -> gateway and below
 ```
 
-The runtime takes from gw-kit only `SslInfo`; the CORS headers reach it as a response hook
-the gateway registers (`DeploymentBuilder::with_response_hook`).
+The runtime does not depend on gw-kit; the CORS headers reach it as a response hook the
+gateway registers (`DeploymentBuilder::with_response_hook`).
 
 `gw-policies` never depends on `gw-runtime`: policies see only the `Policy` trait and the
 context from `gw-core`. That is what makes them testable alone and safe to write in parallel.

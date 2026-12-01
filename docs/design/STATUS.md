@@ -12,8 +12,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 | `gw-core` | Contracts: values, elements, messages, faults, context, `Policy`, registry, ports, `SKIP_TO_RESPONSE`. |
 | `gw-expr` | Conditions, message templates, path and glob patterns. |
 | `gw-bundle` | Bundle model, XML/YAML loading, directory/zip sources, zip packing, validation, conversion, deploy-time token replacement. |
-| `gw-domain` | The records several crates agree on: developers, apps, API products, keys, tokens, keystores, aliases, references, TLS stores, target servers; the consumer record cache. |
-| `gw-kit` | Shared building blocks, grouped by job: `config`, `message`, `faults`, `traffic`, `crypto`, `time`, `xml`, `net`. |
+| `gw-domain` | The records several crates agree on: developers, apps, API products, keys, tokens, keystores, aliases, references, TLS stores, target servers; `SslInfo` (TLS settings of targets and ServiceCallout); the consumer record cache and the KVM read cache keys (`kvm_cache`). |
+| `gw-kit` | Shared building blocks, grouped by job: `config`, `message`, `faults`, `traffic`, `crypto`, `time`, `xml`, `net` (CORS response headers). |
 | `gw-store` | Memory, file and Redis adapters behind the ports. |
 | `gw-policies` | The policies; `register_all` registers them; `supported` lists what each one reads. |
 | `gw-runtime` | Listener, router, flow engine, fault rules, targets, shared flows, flow hooks, observers, `FeedSubscriber`. |
