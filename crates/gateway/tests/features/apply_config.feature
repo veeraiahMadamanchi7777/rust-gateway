@@ -100,18 +100,45 @@ Feature: apply loads the Apigee Maven config plugin's configuration
       When I call the management API GET /environments/test/keystores/testKeyStorename
       Then the management API JSON at "aliases" has 0 items
 
+  # Apigee: apigee-config-maven-plugin README#sample-project
+  # Apigee: apigee-config-maven-plugin samples/EdgeConfig/resources/edge/org/appGroups.json
+  Rule: Resource files and AppGroups (multi-file form)
+
+    Background:
+      When I apply the Apigee config "compat/edge-config/multi"
+      Then the apply succeeds
+
+    Scenario: An environment resource file is uploaded from the file it names
+      When I call the management API GET /environments/test/resourcefiles/jsc/set-header.js
+      Then the management API status is 200
+      And the management API reply text contains "context"
+
+    Scenario: An AppGroup, its app and an imported key are created
+      When I call the management API GET /appgroups/appGroup1
+      Then the management API JSON at "channelUri" is "marketplace"
+      And the management API JSON at "attributes[0].value" is "public"
+      When I call the management API GET /appgroups/appGroup1/apps/appGroupApp1
+      Then the management API JSON at "callbackUrl" is "http://weatherapp.com"
+      When I call the management API GET /appgroups/appGroup1/apps/appGroupApp1/keys/abcd
+      Then the management API JSON at "consumerSecret" is "xyz"
+      And the management API JSON at "apiProducts[0].apiproduct" is "weatherProduct"
+
+    @assumed
+    # Assumed: the README says apply creates or updates; applying twice succeeds and changes nothing
+    Scenario: Applying resource files and AppGroups twice succeeds
+      When I apply the Apigee config "compat/edge-config/multi"
+      Then the apply succeeds
+      When I call the management API GET /appgroups/appGroup1/apps
+      Then the management API JSON at "appGroupApps" has 1 items
+
   Rule: Entities whose management resources are not built yet are named
 
     @assumed
-    # Assumed: the plugin's README does not say what a server without the entity does; this gateway names what it did not apply
-    Scenario: Resource file, cache and AppGroup entities are reported, not sent
+    # Assumed: Apigee X has no method that creates a cache (caches.list and caches.delete only); the entry is named as not applied
+    Scenario: Cache entities are reported, not sent
       When I apply the Apigee config "compat/edge-config/multi"
       Then the apply succeeds
-      And apply reports "environment test resourcefiles: not supported by this gateway"
       And apply reports "environment test caches: not supported by this gateway"
-      And apply reports "organization appGroups: not supported by this gateway"
-      And apply reports "organization appGroupApps: not supported by this gateway"
-      And apply reports "organization importAppGroupAppKeys: not supported by this gateway"
       When I call the management API GET /apiproducts
       Then the management API status is 200
 

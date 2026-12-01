@@ -50,6 +50,7 @@ pub fn router(state: MgmtState) -> Router {
         .merge(debug_sessions::routes())
         .merge(caches::routes())
         .merge(resource_files::routes())
+        .merge(app_groups::routes())
         .merge(tokens::routes())
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

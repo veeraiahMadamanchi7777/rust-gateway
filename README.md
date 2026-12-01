@@ -97,9 +97,9 @@ is loaded with:
 rust-gateway apply examples/config/apigee --url http://127.0.0.1:9080 --org acme
 ```
 
-`apply` also takes the plugin's single-file `edge.json`, and reads keystores, aliases
-(PEM files), references, resource files, caches and AppGroups in either form. What it
-has no resource for is listed as not applied.
+`apply` also takes the plugin's single-file `edge.json`, and applies keystores, aliases
+(PEM files), references, resource files and AppGroups in either form. What it
+has no resource for (caches, reports, ...) is listed as not applied.
 
 ## Management API
 
@@ -108,7 +108,9 @@ Under `/v1/organizations/{org}`, with `Authorization: Bearer <admin token>`:
 `environments/{env}/targetservers`, `envgroups` and their `attachments`,
 `environments/{env}/flowhooks/{hook}`, `keyvaluemaps` and their `entries` at
 organization, environment and proxy scope, `apiproducts`, `developers`,
-`developers/{d}/apps` and their `keys` (create, approve, revoke, products).
+`developers/{d}/apps` and their `keys` (create, approve, revoke, products), attributes,
+`environments/{env}/keystores` with their `aliases`, `references`, `resourcefiles`,
+`caches`, debug sessions, deployment lists, and `appgroups` with their apps and keys.
 Errors use Google's `{"error": {"code", "message", "status"}}` shape.
 
 Besides the admin token, an admin can create named tokens with a role under

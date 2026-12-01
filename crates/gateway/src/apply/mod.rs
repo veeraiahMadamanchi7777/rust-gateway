@@ -14,11 +14,15 @@
 //! env/<env>/keystores.json    [{ name }]
 //! env/<env>/aliases.json       [{ alias, keystorename, format: keycertfile, certFilePath, keyFilePath }]
 //! env/<env>/references.json   [Reference]
+//! env/<env>/resourcefiles.json [{ name, type, file }]
+//! org/appGroups.json           [AppGroup]
+//! org/appGroupApps.json        { "<AppGroup>": [AppGroupApp] }
+//! org/importAppGroupAppKeys.json { "<AppGroup>": [{name, consumerKey, consumerSecret, apiProducts}] }
 //! api/<proxy>/kvms.json        (as org/kvms.json)
 //! ```
 //!
-//! Resource files, caches and AppGroups are read and reported as not
-//! supported: their management resources are not built yet.
+//! Caches are read and reported as not supported: Apigee X has no
+//! method that creates one.
 //!
 //! Files with a suffix (`kvms-targets.json`) are read like the plain
 //! file. The single-file form, `edge.json`, holds the same entities
@@ -30,6 +34,7 @@
 mod env;
 mod kvms;
 mod org;
+mod resource_files;
 mod source;
 mod tls;
 
@@ -89,6 +94,9 @@ const ORG_KINDS: &[&str] = &[
     "developerApps",
     "importKeys",
     "kvms",
+    "appGroups",
+    "appGroupApps",
+    "importAppGroupAppKeys",
 ];
 const ENV_KINDS: &[&str] = &[
     "targetServers",
@@ -97,6 +105,7 @@ const ENV_KINDS: &[&str] = &[
     "keystores",
     "aliases",
     "references",
+    "resourcefiles",
 ];
 
 /// The kinds of a section the gateway has no resource for.
@@ -127,6 +136,7 @@ pub async fn apply_config(client: &MgmtClient, config: &Config) -> Result<Applie
         let tls = tls::apply(client, config, name, section).await?;
         counts.extend(tls.counts);
         skipped.extend(tls.skipped);
+        counts.push(resource_files::apply(client, config, name, section).await?);
     }
     let maps = kvms::apply(client, &config.org, "/keyvaluemaps").await?;
     counts.push(("organization kvms".into(), maps));

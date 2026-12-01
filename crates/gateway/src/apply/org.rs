@@ -1,5 +1,5 @@
 //! The organization: API products, developers, their apps and imported
-//! keys.
+//! keys, AppGroups, their apps and imported keys.
 
 use super::{name_of, upsert, Counts, Section};
 use crate::client::{ok, MgmtClient};
@@ -93,10 +93,19 @@ pub async fn apply(client: &MgmtClient, section: &Section) -> Result<Counts, Str
     }
     let apps = owned_apps(client, section, "developerApps", "developers").await?;
     let keys = owned_keys(client, section, "importKeys", "developers").await?;
+    let groups = section.items("appGroups");
+    for group in &groups {
+        upsert(client, "/appgroups", &name_of(group, "name")?, group).await?;
+    }
+    let group_apps = owned_apps(client, section, "appGroupApps", "appgroups").await?;
+    let group_keys = owned_keys(client, section, "importAppGroupAppKeys", "appgroups").await?;
     Ok(vec![
         ("api products".into(), products.len()),
         ("developers".into(), developers.len()),
         ("developer apps".into(), apps),
         ("imported keys".into(), keys),
+        ("AppGroups".into(), groups.len()),
+        ("AppGroup apps".into(), group_apps),
+        ("imported AppGroup keys".into(), group_keys),
     ])
 }

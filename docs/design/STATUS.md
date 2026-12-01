@@ -64,7 +64,7 @@ Read from the Apigee REST reference (docs.cloud.google.com/apigee/docs/reference
   (404, 409, 400), the body of `getCertificate`, `csr` and `update` (PEM text).
 - References: create, get, update, delete and list (`CONFORMANCE.md`); `refers` must name a
   keystore of the environment.
-- Not built: app groups, `generateDeployChangeReport`.
+- Not built: `generateDeployChangeReport`.
 
 ## `rust-gateway apply`: verified and assumed
 
@@ -78,8 +78,7 @@ like the plain ones (the plugin's matching rule is not documented; assumed).
 
 Assumed: the shape of `org/importKeys.json` (`{email: {app: [{consumerKey,
 consumerSecret, apiProducts}]}}`; the plugin has no sample). Not loaded
-(reported by name): `caches.json`, `resourcefiles.json`, `appGroups*.json`,
-`importAppGroupAppKeys.json`, `reports.json`. apigeecli's export/import folder layout is not documented, so it is
+(reported by name): `caches.json`, `reports.json`. apigeecli's export/import folder layout is not documented, so it is
 not supported.
 
 ## Known gaps
@@ -254,11 +253,9 @@ files. Details of each:
   `text()`; anything else is an error); a rule that matches nothing is a warning; no
   configuration for the profile deploys the bundle unchanged.
 - **`apply`** reads the single-file `edge.json`. It applies `keystores`, `aliases`
-  (`keycertfile` only; other formats are reported) and `references` (management API
-  session). It reports `resourcefiles`, `caches`, `appGroups`, `appGroupApps` and
-  `importAppGroupAppKeys` by name as not applied, because their management resources
-  were never committed (see "Lost work" below); the session had written code that sent
-  them to endpoints that do not exist, which made `apply` fail part-way. Verified against the config
+  (`keycertfile` only; other formats are reported), `references`, `resourcefiles`,
+  `appGroups`, `appGroupApps` and `importAppGroupAppKeys` (management API session), and
+  reports `caches` by name as not applied (Apigee X has no cache create method). Verified against the config
   plugin's README and samples (`samples/APIandConfig/HelloWorld/edge.json`,
   `samples/EdgeConfig/resources/edge/**`): `importKeys` is `{email: [{name,
   consumerKey, consumerSecret, apiProducts}]}` (the shape assumed earlier was wrong; it
@@ -274,7 +271,9 @@ files. Details of each:
   developer apps and keys against the reference, developer, app and API product attributes.
   environments (update, properties, `Operation` answers), deployment lists and debug sessions
   (recorded per process through `gateway::Observability::trace`), caches (list, delete) and
-  environment resource files (the runtime does not read them yet). Still open: AppGroups.
+  environment resource files (the runtime does not read them yet), AppGroups with their apps
+  and keys (VerifyAPIKey does not accept AppGroup app keys), and `apply` of resource files
+  and AppGroups. Caches in the config plugin's files stay reported: Apigee X cannot create one.
 - Contract additions: `gw_core::ports::EntityKind::{Keystore, KeystoreAlias, Cache,
   AppGroup, ResourceFile, MgmtToken}`; `gw_runtime::{Rebuild,
   SnapshotLoader::apply_scoped, DeploymentBuilder::rebuild}`; `gw_kit::kvm_cache`;
@@ -409,3 +408,25 @@ files. Details of each:
   `<SSLInfo>`, E4X syntax, `apigee.edge.flowhook.name`, Cloud Logging, Google
   authentication in ServiceCallout, time zones beyond UTC, fixed offsets and the US
   zones in `crypto.dateFormat`.
+
+## Management API session (`claude/t1b-management-api`)
+
+- Built against the Apigee REST reference, one scenario per documented method, parameter,
+  field and error (tables in `CONFORMANCE.md`): keystores and aliases (PEM `keycertfile`),
+  references, paging and `expand`, developer apps and keys, attributes of developers, apps
+  and API products, environments (update, properties, `Operation` answers), deployment
+  lists, debug sessions, caches, environment resource files, AppGroups with apps and keys;
+  `apply` of keystores, aliases, references, resource files and AppGroups.
+- `EntityKind::KeystoreAlias` is unused: aliases live inside the keystore record the
+  runtime reads. `EntityKind::Cache` is unused: a cache is a `<CacheResource>` of a
+  deployed bundle.
+- Gaps left: `pkcs12` / `selfsignedcert` aliases and encrypted keys (refused by name); a
+  debug session's `filter` (refused), and it records the proxy by name in the process that
+  serves the call; the runtime does not read environment resource files; VerifyAPIKey does
+  not accept AppGroup app keys; scopes are not checked against the API products.
+- Contract additions: `gw_control::records::Environment::more` (every other `Environment`
+  field, kept); `gateway::Observability::trace` and `MgmtState::{trace, debug, with_trace}`
+  (the trace observer is now among the gateway's observers); `gw_mgmt` dependencies
+  `x509-parser`, `rcgen`, `rustls-pki-types`, `base64`, `time`, `gw-runtime`; BDD steps in
+  `mgmt_forms.rs`, `mgmt_json_checks.rs`, `debug_data.rs`. Nothing added to `gw-core` or
+  `gw-kit`.

@@ -258,6 +258,11 @@ the management API)
 - `When I call the management API <POST|PUT> <path> with the text:` + docstring
 - `Then the management API reply text is "<text>"` / `contains "<text>"` (a reply that is not JSON)
 
+**Debug sessions** (`steps/debug_data.rs`; on a `DebugSessionTransaction` reply)
+
+- `Then the debug transaction has an "<point id>" point for "<policy>"`
+- `Then the debug transaction ends with a response of status "<n>"`
+
 **Management API value shapes** (`steps/mgmt_json_checks.rs`)
 
 - `Then the management API JSON at "<path>" is a string of digits` (an `int64` as Google APIs write it)

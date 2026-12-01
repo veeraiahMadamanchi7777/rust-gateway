@@ -1196,6 +1196,25 @@ Scenarios are in `management_caches.feature` and `management_resource_files.feat
 | The `name` pattern `[a-zA-Z0-9:/\!@#$%^&{}[]()+-=,.~'\` ]{1,255}` | not-covered: only the length is checked |
 | Environment resource files used by policies (`jsc://` not in the bundle) | not-supported: the runtime reads a bundle's own resources only |
 
+## Management API: AppGroups (`reference/apis/apigee/rest/v1/organizations.appgroups`, `...apps`, `...apps.keys`, `...keys.apiproducts`)
+
+Scenarios are in `management_app_groups.feature` and `management_app_group_apps.feature`. One
+`EntityKind::AppGroup` record per group holds its apps and keys.
+
+| Behaviour | Status |
+|---|---|
+| `appgroups.create`: `appGroupId`, `organization`, `status` `active`, `createdAt` as a string | covered; the name characters `A-Z0-9._-$ %` (status of others `@assumed`) |
+| `appgroups.list`: `appGroups`, `totalSize`, `pageSize` / `pageToken`, `filter` on `status`, `channelId`, `channelUri` | covered (`status` filter) |
+| `appgroups.update`: replaces the group; `action=active|inactive` | covered |
+| `appgroups.get`, `appgroups.delete` | covered |
+| `getBalance`, `getMonetizationConfig`, `updateMonetizationConfig` | not-supported (no route) |
+| `apps.create` (a key for the API products), `get`, `list` (`appGroupApps`), `delete` | covered |
+| `apps.update`: attributes replaced, a key for a new API product, the name cannot change; `action=approve|revoke` | covered (refusing a rename `@assumed`) |
+| `keys.create` (approved, no API products), `get`, `delete` | covered |
+| `keys.updateAppGroupAppKey`: `action`, `apiProducts` appended, `appGroupAppKey.scopes` / `.attributes` replaced | covered |
+| `keys.apiproducts.updateAppGroupAppKeyApiProduct` (`{}`), `keys.apiproducts.delete` (the key) | covered |
+| AppGroup app keys accepted by VerifyAPIKey | not-supported: they are not in the consumer key index, and the policy needs a developer |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,
@@ -1217,7 +1236,8 @@ JSONThreatProtection, AssertCondition, the management API resources without a se
 | `targetServers`, `flowhooks` (`flowHookPoint`, or `name` as in the `edge.json` sample) | covered: `apply_config.feature` |
 | `keystores`, `aliases` (`format: keycertfile`, `certFilePath`, `keyFilePath`, `password`) and `references`, in that order | covered: `apply_config.feature`; applying twice replaces an existing alias (`@assumed`) |
 | `aliases` in the `selfsignedcert` and `pkcs12` formats | not-supported: reported by name as not applied (`apply_config.feature`, `@gateway-only`) |
-| `resourcefiles`, `caches`, `appGroups`, `appGroupApps`, `importAppGroupAppKeys` | not-supported: read and reported by name as not applied, because their management resources are not built (`apply_config.feature`, `@assumed`) |
+| `resourcefiles` (`{name, type, file}`), `appGroups`, `appGroupApps` (grouped by AppGroup), `importAppGroupAppKeys` | covered: `apply_config.feature`; applying twice succeeds (`@assumed`) |
+| `caches` | not-supported: Apigee X has no method that creates a cache; reported by name as not applied (`apply_config.feature`, `@assumed`) |
 | `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs` | not-supported: listed as not applied (`apply_config.feature`) |
 | `-Dapigee.config.options` create / update / delete / sync; `exportAppKeys` | not-supported: `apply` always creates or updates |
 | `-Dapigee.kvm.override`, `-Dapigee.app.ignoreAPIProducts` | not-supported |
