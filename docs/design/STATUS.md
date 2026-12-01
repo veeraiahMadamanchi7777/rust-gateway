@@ -67,7 +67,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 - Security: VerifyAPIKey and OAuthV2 (every documented operation: authorization code,
   implicit, password, client credentials, refresh, `VerifyAccessToken`, `InvalidateToken`,
   `ValidateToken`, JWT access tokens), GetOAuthV2Info, SetOAuthV2Info, DeleteOAuthV2Info,
-  RevokeOAuthV2, VerifyJWT / GenerateJWT / DecodeJWT (signed tokens), HMAC,
+  RevokeOAuthV2, VerifyJWT / GenerateJWT / DecodeJWT (signed tokens, and encrypted
+  tokens (JWE) with every documented key and content encryption algorithm), HMAC,
   BasicAuthentication, AccessControl, CORS, JSONThreatProtection, XMLThreatProtection,
   RegularExpressionProtection (including `XMLPayload`).
 - Consumer records: VerifyAPIKey and VerifyAccessToken read the key index, app, developer
@@ -175,9 +176,9 @@ Policies
   of an authorization code) have not been reviewed (first notes in
   `docs/design/drafts/jwe/oauth_assumed_review_notes.md`); scopes are not checked against
   the API products.
-- JWT: signed tokens only, no JWE (an uncompiled draft is in `docs/design/drafts/jwe/`);
-  `CriticalHeaders`, `KnownHeaders`, `IgnoreIssuedAt`, `MaxLifespan` and a
-  `TimeAllowance` reference are not acted on.
+- JWT: `CriticalHeaders`, `KnownHeaders`, `IgnoreIssuedAt`, `MaxLifespan` and a
+  `TimeAllowance` reference are not acted on (every `crit` name of an encrypted JWT is
+  accepted); nested signed-then-encrypted JWTs are not generated.
 - VerifyAPIKey does not accept AppGroup app keys. The API-key benchmark slowdown is parked;
   what was measured is in `benches/README.md`.
 - XPath: `$variable` references, the other axes, `id()` and `lang()` are refused when the

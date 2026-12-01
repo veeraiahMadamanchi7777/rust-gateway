@@ -129,7 +129,9 @@ Besides the admin token, an admin can create named tokens with a role under
 Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
 
 - OAuthV2 has no authorization code or implicit grant, `InvalidateToken`,
-  `ValidateToken` or JWT access tokens. JWT policies handle signed tokens only (no JWE).
+  `ValidateToken` or JWT access tokens. JWT policies handle signed and encrypted
+  (JWE) tokens, but do not act on `CriticalHeaders`, `KnownHeaders`, `IgnoreIssuedAt`,
+  `MaxLifespan` or a `TimeAllowance` reference.
 - XPath (ExtractVariables, RegularExpressionProtection) has no `parent`, `ancestor`,
   `following` or `preceding` axes (as on Apigee) and no `$variable` references.
 - AccessEntity has no AppGroup, authorization code, request token, verifier or

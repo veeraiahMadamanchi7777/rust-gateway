@@ -62,7 +62,7 @@ crate root.
 | `traffic` | `RateWindow` + `CounterStore` | SpikeArrest, Quota, ResetQuota |
 | `traffic` | `CacheKeyBuilder` + `CacheStore` | ResponseCache, PopulateCache, LookupCache, InvalidateCache |
 | `crypto` | `CredentialSource` — read a key or token from header, query or variable | VerifyAPIKey, OAuthV2, BasicAuthentication, JWT |
-| `crypto` | `JwtCodec` | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
+| `crypto` | `JwtCodec`; `jwe` (`encrypt`, `decrypt`, `header`, `JweKey`, `PemKey`): encrypted JWTs on josekit's RustCrypto backends | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
 | `time` | `civil_time`, `parse_http_date`, `JavaDateFormat`, `TimeZone` | Quota, caches, JWT, JavaScript `crypto.dateFormat`, MessageLogging |
 | `xml` | `XPath`, `XmlDoc` — XPath 1.0 over `roxmltree`, with declared namespace prefixes (what is and is not supported: `gw-kit/src/xml/xpath/mod.rs`) | ExtractVariables, RegularExpressionProtection |
 | `net` | `apply_cors_response_headers` | CORS and the gateway's response hook |
