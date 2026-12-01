@@ -12,7 +12,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use gw_control::records::env_key;
 use gw_core::ports::{EntityKey, EntityKind, Scope};
-use gw_kit::entities::Reference;
+use gw_domain::entities::Reference;
 
 type One = Path<(String, String, String)>;
 

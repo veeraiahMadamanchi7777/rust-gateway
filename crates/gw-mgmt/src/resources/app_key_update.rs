@@ -10,7 +10,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::Json;
 use bytes::Bytes;
-use gw_kit::entities::{Attribute, Credential, ProductRef};
+use gw_domain::entities::{Attribute, Credential, ProductRef};
 use serde_json::Value;
 
 fn body_of(bytes: &[u8]) -> Value {

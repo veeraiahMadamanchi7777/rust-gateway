@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 use gw_core::ports::{EntityKey, EntityKind, EntityStore, Expected, Record, Scope, StoreResult};
-use gw_kit::entity_cache::{CachedEntities, EntityCache};
+use gw_domain::entity_cache::{CachedEntities, EntityCache};
 use gw_testkit::FakeClock;
 use serde_json::json;
 use std::collections::HashMap;

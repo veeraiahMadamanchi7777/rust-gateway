@@ -11,7 +11,7 @@ use super::generate::requested_scope;
 use super::issue::{issue, now_millis, Grant};
 use super::{params, report, Outcome};
 use gw_core::{MessageContext, Services};
-use gw_kit::entities::{tokens, RefreshToken};
+use gw_domain::entities::{tokens, RefreshToken};
 
 /// The refresh token of the request, as a stored and still usable record.
 async fn presented(

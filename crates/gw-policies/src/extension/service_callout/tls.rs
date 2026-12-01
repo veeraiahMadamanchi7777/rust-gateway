@@ -5,8 +5,9 @@
 
 use gw_core::ports::TlsOptions;
 use gw_core::{MessageContext, Services};
-use gw_kit::entities::TlsStores;
-use gw_kit::{SslInfo, TargetServerRecord};
+use gw_domain::entities::TlsStores;
+use gw_domain::TargetServerRecord;
+use gw_kit::SslInfo;
 
 /// What decides TLS for one attempt.
 pub enum TlsSource<'a> {

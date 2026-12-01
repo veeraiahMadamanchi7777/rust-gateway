@@ -4,7 +4,7 @@ use crate::target::TargetContext;
 use async_trait::async_trait;
 use gw_core::ports::{ConnectOptions, Exchange, HttpClient, OutboundRequest, TlsOptions};
 use gw_core::{Element, Message, MessageContext};
-use gw_kit::entities::TlsStores;
+use gw_domain::entities::TlsStores;
 use std::sync::Arc;
 
 /// `<HTTPMonitor>`: sends `<Request>` and compares the answer with

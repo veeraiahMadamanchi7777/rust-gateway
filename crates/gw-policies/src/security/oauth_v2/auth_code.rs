@@ -8,7 +8,7 @@ use super::generate::{attributes, end_user, requested_scope};
 use super::issue::{new_token, now_millis};
 use super::{params, redirect, scopes, Outcome};
 use gw_core::{MessageContext, Services};
-use gw_kit::entities::{tokens, AuthorizationCode};
+use gw_domain::entities::{tokens, AuthorizationCode};
 
 /// The request's `response_type`, which has to be `expected`.
 pub fn response_type(

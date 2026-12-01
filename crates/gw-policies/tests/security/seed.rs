@@ -1,5 +1,5 @@
 //! Consumer records for the tests, in the shape documented in
-//! `gw_kit::entities` (Apigee's management API JSON).
+//! `gw_domain::entities` (Apigee's management API JSON).
 
 use crate::common::World;
 use gw_core::ports::EntityKind;

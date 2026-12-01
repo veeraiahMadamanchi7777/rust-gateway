@@ -2,7 +2,7 @@
 //! management API JSON.
 
 use gw_core::ports::EntityKind;
-use gw_kit::entities::{self, App, Developer};
+use gw_domain::entities::{self, App, Developer};
 use gw_testkit::TestServices;
 use serde_json::json;
 

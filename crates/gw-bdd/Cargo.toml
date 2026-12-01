@@ -9,6 +9,7 @@ description = "Dev-only: the shared Cucumber harness and step library (see docs/
 workspace = true
 
 [dependencies]
+gw-domain.workspace = true
 gw-kit.workspace = true
 gateway = { path = "../gateway" }
 gw-bundle.workspace = true

@@ -4,7 +4,7 @@
 
 use crate::security::consumer::Consumer;
 use gw_core::MessageContext;
-use gw_kit::entities::{AccessToken, RefreshToken};
+use gw_domain::entities::{AccessToken, RefreshToken};
 
 /// A token pair as the profile shows it. Either half may be missing.
 pub struct Profile<'a> {

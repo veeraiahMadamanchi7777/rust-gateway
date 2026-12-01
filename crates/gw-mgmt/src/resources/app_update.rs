@@ -15,7 +15,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use bytes::Bytes;
-use gw_kit::entities::App;
+use gw_domain::entities::App;
 use serde::Deserialize;
 use serde_json::Value;
 

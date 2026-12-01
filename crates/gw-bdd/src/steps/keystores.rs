@@ -1,5 +1,5 @@
 //! Keystores, truststores and references of an environment, written as
-//! the records the runtime reads (`gw_kit::entities::Keystore` and
+//! the records the runtime reads (`gw_domain::entities::Keystore` and
 //! `Reference`). They go straight to the record store: these steps do
 //! not depend on the management API for keystores.
 

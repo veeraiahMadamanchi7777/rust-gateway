@@ -4,7 +4,7 @@
 use super::faults::{self, denied, refuse, Refusal};
 use super::jwt_config::JwtConfig;
 use gw_core::{MessageContext, Variables};
-use gw_kit::entities::AccessToken;
+use gw_domain::entities::AccessToken;
 use gw_kit::{DecodedJwt, JwtCodec, JwtError, JwtKey};
 use serde_json::{json, Map, Value};
 

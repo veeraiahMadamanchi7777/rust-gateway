@@ -29,7 +29,7 @@ pub struct Environment {
     pub hooks: FlowHooks,
     pub observer: Arc<dyn FlowObserver>,
     /// The keystores, truststores and references `<SSLInfo>` names.
-    pub tls: Arc<gw_kit::entities::TlsStores>,
+    pub tls: Arc<gw_domain::entities::TlsStores>,
     /// `features.SSLInfo.Enforce` of the environment, when set.
     pub ssl_enforce: Option<bool>,
 }

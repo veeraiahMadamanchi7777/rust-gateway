@@ -11,7 +11,7 @@ use axum::extract::{Path, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use gw_core::ports::EntityKind;
-use gw_kit::entities::{key, App, Attribute};
+use gw_domain::entities::{key, App, Attribute};
 use serde_json::Value;
 
 type OneApp = Path<(String, String, String)>;
@@ -69,7 +69,7 @@ async fn one(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResult<J
 async fn delete(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let (developer, current) = consumers::app(&s, &d, &a).await?;
-    gw_kit::entities::delete_app(s.entities.as_ref(), &o, &current.body).await?;
+    gw_domain::entities::delete_app(s.entities.as_ref(), &o, &current.body).await?;
     let mut developer = consumers::developer(&s, &developer.developer_id).await?;
     developer.body.apps.retain(|name| name != &a);
     let developer_key = key(&o, EntityKind::Developer, &developer.body.developer_id);

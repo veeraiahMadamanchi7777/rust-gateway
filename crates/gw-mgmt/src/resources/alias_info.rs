@@ -2,7 +2,7 @@
 //! with a private key, `CERT` without) and `certsInfo`, one `CertInfo`
 //! per certificate of the chain, read from the PEM.
 
-use gw_kit::entities::KeystoreAlias;
+use gw_domain::entities::KeystoreAlias;
 use serde_json::{json, Value};
 use std::time::{SystemTime, UNIX_EPOCH};
 use x509_parser::certificate::X509Certificate;

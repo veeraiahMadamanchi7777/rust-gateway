@@ -1,13 +1,13 @@
 //! The deployment builder of an instance: the policy registry and the
 //! ports policies run against, with the store metrics and the consumer
-//! record cache (`gw_kit::entity_cache`) in front of the entity store.
+//! record cache (`gw_domain::entity_cache`) in front of the entity store.
 
 use crate::config::GatewayConfig;
 use crate::observability::Observability;
 use crate::wiring::Wiring;
 use gw_core::ports::EntityStore;
 use gw_core::PolicyRegistry;
-use gw_kit::entity_cache::{CachedEntities, EntityCache};
+use gw_domain::entity_cache::{CachedEntities, EntityCache};
 use gw_runtime::{DeploymentBuilder, Ports};
 use std::sync::Arc;
 use std::time::Duration;

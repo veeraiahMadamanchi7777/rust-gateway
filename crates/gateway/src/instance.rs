@@ -8,7 +8,7 @@ use crate::progress::FeedProgress;
 use crate::wiring::Wiring;
 use gw_control::{BuildCheck, StoreLoader};
 use gw_core::ports::EntityStore;
-use gw_kit::entity_cache::EntityCache;
+use gw_domain::entity_cache::EntityCache;
 use gw_mgmt::MgmtState;
 use gw_runtime::{DeploymentBuilder, FeedSubscriber, Gateway, ServerHandle};
 use std::net::SocketAddr;

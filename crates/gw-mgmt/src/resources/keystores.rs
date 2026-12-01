@@ -1,6 +1,6 @@
 //! `environments/{env}/keystores`: keystores and truststores. Each is one
 //! `EntityKind::Keystore` record in the environment, holding its aliases
-//! whole (`gw_kit::entities::Keystore`), which the runtime reads. The API
+//! whole (`gw_domain::entities::Keystore`), which the runtime reads. The API
 //! shows Apigee's `Keystore`: the name and the alias names.
 
 use super::environments;
@@ -13,7 +13,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use gw_control::records::env_key;
 use gw_core::ports::{EntityKey, EntityKind, Scope};
-use gw_kit::entities::Keystore;
+use gw_domain::entities::Keystore;
 use serde::Deserialize;
 use serde_json::{json, Value};
 

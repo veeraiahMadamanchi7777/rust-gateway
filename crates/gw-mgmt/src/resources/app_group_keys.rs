@@ -11,7 +11,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use gw_kit::entities::{Attribute, Credential};
+use gw_domain::entities::{Attribute, Credential};
 use serde::Deserialize;
 use serde_json::{json, Value};
 

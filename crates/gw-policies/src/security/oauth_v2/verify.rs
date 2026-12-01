@@ -10,7 +10,7 @@ use crate::security::consumer::Consumer;
 use crate::security::product_match::{self, RequestTarget};
 use crate::security::{consumer_vars, faults as key_faults};
 use gw_core::{MessageContext, Services};
-use gw_kit::entities::{tokens, AccessToken};
+use gw_domain::entities::{tokens, AccessToken};
 use gw_kit::CredentialSource;
 
 /// The token in the variable `<AccessToken>` names. It is the whole

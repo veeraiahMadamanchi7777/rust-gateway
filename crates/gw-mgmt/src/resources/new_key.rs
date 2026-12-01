@@ -5,7 +5,7 @@ use crate::ids;
 use crate::records;
 use crate::state::MgmtState;
 use gw_core::ports::EntityKind;
-use gw_kit::entities::{key, Credential, ProductRef};
+use gw_domain::entities::{key, Credential, ProductRef};
 use serde_json::Value;
 
 /// A key that expires `expires_in_ms` from now, or never when negative.

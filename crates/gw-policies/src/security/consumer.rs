@@ -4,7 +4,7 @@
 use super::faults;
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::Services;
-use gw_kit::entities::{self, App, Credential, Developer};
+use gw_domain::entities::{self, App, Credential, Developer};
 use gw_kit::FaultSpec;
 use std::time::{Duration, UNIX_EPOCH};
 

@@ -8,7 +8,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::records::{self, Versioned};
 use crate::state::MgmtState;
 use gw_core::ports::{EntityKey, EntityKind};
-use gw_kit::entities::{key, Attribute, Credential};
+use gw_domain::entities::{key, Attribute, Credential};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 

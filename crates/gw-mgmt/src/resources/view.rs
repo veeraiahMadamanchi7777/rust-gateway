@@ -2,7 +2,7 @@
 //! fields (`createdAt`, `lastModifiedAt`, `issuedAt`, `expiresAt`) are
 //! strings, as Google APIs write them. The records keep numbers.
 
-use gw_kit::entities::{App, Credential, Developer};
+use gw_domain::entities::{App, Credential, Developer};
 use serde_json::{json, Value};
 
 const TIMES: [&str; 4] = ["createdAt", "lastModifiedAt", "issuedAt", "expiresAt"];

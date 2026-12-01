@@ -12,6 +12,7 @@ default = ["javascript"]
 javascript = ["dep:rquickjs"]
 
 [dependencies]
+gw-domain.workspace = true
 gw-core.workspace = true
 gw-expr.workspace = true
 gw-kit.workspace = true

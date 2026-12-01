@@ -1,6 +1,6 @@
 //! Keystore and reference records: Apigee-style JSON in, PEM out.
 
-use gw_kit::entities::{Keystore, Reference, TlsStores};
+use gw_domain::entities::{Keystore, Reference, TlsStores};
 use serde_json::json;
 
 fn stores() -> TlsStores {

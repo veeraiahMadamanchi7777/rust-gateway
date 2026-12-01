@@ -1,6 +1,6 @@
 //! `apiproducts`. Bodies are Apigee's `ApiProduct`, kept as given so
 //! fields this gateway does not use survive; the policies read them
-//! through `gw_kit::entities::ApiProduct`.
+//! through `gw_domain::entities::ApiProduct`.
 
 use crate::error::{ApiError, ApiResult};
 use crate::ids::now_millis;
@@ -12,7 +12,7 @@ use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use gw_core::ports::{EntityKind, Scope};
-use gw_kit::entities::key;
+use gw_domain::entities::key;
 use serde::Deserialize;
 use serde_json::{json, Value};
 

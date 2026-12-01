@@ -7,7 +7,7 @@ use super::alias_pem::{self, Checks};
 use crate::error::{ApiError, ApiResult};
 use crate::paging::flag;
 use axum::extract::{FromRequest, Multipart, Request};
-use gw_kit::entities::KeystoreAlias;
+use gw_domain::entities::KeystoreAlias;
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]

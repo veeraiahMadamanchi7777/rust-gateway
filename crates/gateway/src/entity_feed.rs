@@ -1,11 +1,11 @@
-//! Keeps this instance's consumer record cache (`gw_kit::entity_cache`)
+//! Keeps this instance's consumer record cache (`gw_domain::entity_cache`)
 //! honest when keys, apps, developers or products are changed by another
 //! instance: each such change on the feed drops the record, and a resync
 //! empties the cache. Writes made through this instance already dropped
 //! the record when they were made.
 
 use gw_core::ports::{Change, ChangeStream};
-use gw_kit::entity_cache::{is_cached, EntityCache};
+use gw_domain::entity_cache::{is_cached, EntityCache};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::task::JoinHandle;

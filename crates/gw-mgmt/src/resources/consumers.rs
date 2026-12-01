@@ -6,7 +6,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::records::{self, Versioned};
 use crate::state::MgmtState;
 use gw_core::ports::{EntityKind, Scope};
-use gw_kit::entities::{key, App, Developer};
+use gw_domain::entities::{key, App, Developer};
 
 pub async fn developer(state: &MgmtState, id_or_email: &str) -> ApiResult<Versioned<Developer>> {
     let store = state.entities.as_ref();
@@ -73,7 +73,7 @@ pub async fn save_app(state: &MgmtState, app: &App, version: Option<u64>) -> Api
         Some(version) => gw_core::ports::Expected::Version(version),
         None => gw_core::ports::Expected::Absent,
     };
-    gw_kit::entities::save_app_with(state.entities.as_ref(), &state.organization, app, expected)
+    gw_domain::entities::save_app_with(state.entities.as_ref(), &state.organization, app, expected)
         .await?;
     Ok(())
 }

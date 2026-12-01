@@ -3,7 +3,8 @@
 
 use gw_core::ConfigError;
 use gw_core::Services;
-use gw_kit::{ElementReader, TargetServerRecord};
+use gw_domain::TargetServerRecord;
+use gw_kit::ElementReader;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use tokio::sync::OnceCell;
 

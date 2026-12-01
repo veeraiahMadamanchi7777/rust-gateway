@@ -23,7 +23,7 @@ async fn new_credential(
     s: &MgmtState,
     products: &[String],
     body: &Value,
-) -> ApiResult<gw_kit::entities::Credential> {
+) -> ApiResult<gw_domain::entities::Credential> {
     let mut credential = new_key::credential(None, None, new_key::number(&body["keyExpiresIn"]));
     credential.api_products = new_key::products(s, products).await?;
     Ok(credential)
@@ -99,7 +99,7 @@ async fn key_for_new(
     g: &str,
     a: &str,
     body: &Value,
-) -> ApiResult<Option<gw_kit::entities::Credential>> {
+) -> ApiResult<Option<gw_domain::entities::Credential>> {
     let mut group = load(s, g).await?.body;
     let app = group.app_mut(a)?;
     let held = app.credentials.iter().flat_map(|c| c.api_products.iter());

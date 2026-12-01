@@ -11,7 +11,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, Request, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use gw_kit::entities::{Keystore, KeystoreAlias};
+use gw_domain::entities::{Keystore, KeystoreAlias};
 use serde_json::Value;
 
 pub type InStore = Path<(String, String, String)>;

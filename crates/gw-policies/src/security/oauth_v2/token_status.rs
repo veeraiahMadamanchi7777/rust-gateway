@@ -7,7 +7,7 @@ use super::faults::{self, denied, refuse};
 use super::issue::now_millis;
 use super::{params, Outcome};
 use gw_core::{MessageContext, Services};
-use gw_kit::entities::tokens;
+use gw_domain::entities::tokens;
 
 /// The reason recorded on a token revoked by InvalidateToken.
 const REVOKED: &str = "TOKEN_REVOKED";

@@ -5,7 +5,7 @@
 use crate::security::consumer::Consumer;
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::Services;
-use gw_kit::entities::{self, ApiProduct};
+use gw_domain::entities::{self, ApiProduct};
 
 /// The scopes the app recognizes, in order, without repeats.
 pub async fn recognized(services: &Services, consumer: &Consumer) -> StoreResult<Vec<String>> {

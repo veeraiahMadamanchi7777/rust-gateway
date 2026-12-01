@@ -58,8 +58,6 @@ mod cors_headers;
 
 pub use cors_headers::{apply_cors_response_headers, CORS_VARS};
 
-pub mod entities;
-
 mod per_instance;
 
 pub use per_instance::PerInstance;
@@ -68,16 +66,11 @@ mod http_date;
 
 pub use http_date::parse_http_date;
 
-mod target_server;
-
-pub use target_server::TargetServerRecord;
-
 mod java_date_format;
 mod time_zone;
 
 pub use java_date_format::JavaDateFormat;
 pub use time_zone::TimeZone;
-pub mod entity_cache;
 pub mod kvm_cache;
 mod xpath;
 

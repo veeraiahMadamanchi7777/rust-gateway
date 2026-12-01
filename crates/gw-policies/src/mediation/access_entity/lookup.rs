@@ -1,11 +1,11 @@
 //! Finds the entity an AccessEntity policy names, in the shared consumer
-//! records of `gw_kit::entities`. Records are read as stored (JSON), so a
+//! records of `gw_domain::entities`. Records are read as stored (JSON), so a
 //! profile shows every field a record has, also those this gateway does
 //! not use itself.
 
 use gw_core::ports::{EntityKind, EntityStore, StoreResult};
+use gw_domain::entities::{self, KeyIndex};
 use gw_expr::pattern::{compile, PatternKind};
-use gw_kit::entities::{self, KeyIndex};
 use serde_json::{json, Value as Json};
 
 /// An identifier type and its value, such as `("consumerkey", "abc")`.

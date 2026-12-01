@@ -65,7 +65,7 @@ async fn a_new_app_gets_a_key_the_policies_can_find() {
     );
 
     let store = api.test.stores.entities.as_ref();
-    let (found, credential) = gw_kit::entities::find_key(store, ORG, &key)
+    let (found, credential) = gw_domain::entities::find_key(store, ORG, &key)
         .await
         .unwrap()
         .unwrap();
@@ -146,7 +146,7 @@ async fn keys_are_revoked_approved_imported_and_deleted() {
 
     assert_eq!(api.call(Method::DELETE, &mine, None).await.0, 200);
     let store = api.test.stores.entities.as_ref();
-    assert!(gw_kit::entities::find_key(store, ORG, "my-key")
+    assert!(gw_domain::entities::find_key(store, ORG, "my-key")
         .await
         .unwrap()
         .is_none());

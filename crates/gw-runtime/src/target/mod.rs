@@ -36,7 +36,7 @@ pub struct TargetContext<'a> {
     pub servers: &'a BTreeMap<String, TargetServer>,
     pub http: Arc<dyn HttpClient>,
     /// Keystores and references, for health checks over TLS.
-    pub tls: Arc<gw_kit::entities::TlsStores>,
+    pub tls: Arc<gw_domain::entities::TlsStores>,
 }
 
 /// Bodies that are streamed rather than held in the context: the

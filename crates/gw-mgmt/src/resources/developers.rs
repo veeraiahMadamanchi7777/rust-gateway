@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
 use gw_core::ports::EntityKind;
-use gw_kit::entities::{key, Developer};
+use gw_domain::entities::{key, Developer};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -108,7 +108,7 @@ async fn delete(State(s): State<MgmtState>, Path((o, d)): OneDeveloper) -> ApiRe
     check_org(&s, &o)?;
     let current = consumers::developer(&s, &d).await?.body;
     for app in consumers::apps_of(&s, &current.developer_id).await? {
-        gw_kit::entities::delete_app(s.entities.as_ref(), &o, &app).await?;
+        gw_domain::entities::delete_app(s.entities.as_ref(), &o, &app).await?;
     }
     records::delete(
         s.entities.as_ref(),

@@ -1,6 +1,6 @@
 //! Entity profiles as AccessEntity stores them in its variable.
 //!
-//! Records are the consumer records of `gw_kit::entities`, in the shape
+//! Records are the consumer records of `gw_domain::entities`, in the shape
 //! of Apigee's management API. The XML form follows the page's "Example
 //! entity profile XML": the same element names in the same order, since
 //! XPath expressions written for Apigee run over it. A field the record

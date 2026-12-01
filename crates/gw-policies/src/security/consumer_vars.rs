@@ -10,7 +10,7 @@
 use super::consumer::Consumer;
 use super::product_match::{Authorized, RequestTarget};
 use gw_core::MessageContext;
-use gw_kit::entities::Attribute;
+use gw_domain::entities::Attribute;
 
 fn set_all(ctx: &mut MessageContext, prefix: &str, values: &[(&str, &str)]) {
     for (name, value) in values {

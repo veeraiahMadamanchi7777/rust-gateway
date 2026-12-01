@@ -69,7 +69,7 @@ impl DeploymentBuilder {
     ) -> Result<Arc<Environment>, DeployError> {
         let servers = load_servers(self.ports.entities.as_ref(), org, &spec.name).await?;
         let entities = self.ports.entities.as_ref();
-        let tls = gw_kit::entities::TlsStores::load(entities, org, &spec.name).await;
+        let tls = gw_domain::entities::TlsStores::load(entities, org, &spec.name).await;
         let tls = Arc::new(tls.map_err(|e| DeployError::Store(e.to_string()))?);
         let ssl_enforce = super::env_settings::ssl_enforce(entities, org, &spec.name).await?;
         let targets = TargetContext {

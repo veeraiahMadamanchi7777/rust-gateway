@@ -1,6 +1,6 @@
 //! VerifyAPIKey's `<CacheExpiryInSeconds ref="..">n</CacheExpiryInSeconds>`:
 //! how old a cached key, app, developer or product may be when the policy
-//! uses it (`gw_kit::entity_cache`). Apigee: an integer from 1 to 180,
+//! uses it (`gw_domain::entity_cache`). Apigee: an integer from 1 to 180,
 //! 180 when the element is absent; the variable, when set, wins over the
 //! literal.
 

@@ -936,6 +936,7 @@ dependencies = [
  "gw-bundle",
  "gw-control",
  "gw-core",
+ "gw-domain",
  "gw-kit",
  "gw-mgmt",
  "gw-policies",
@@ -1051,6 +1052,7 @@ dependencies = [
  "gateway",
  "gw-bundle",
  "gw-core",
+ "gw-domain",
  "gw-kit",
  "gw-policies",
  "gw-runtime",
@@ -1107,6 +1109,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gw-domain"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "gw-core",
+ "gw-testkit",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "gw-expr"
 version = "0.1.0"
 dependencies = [
@@ -1129,6 +1144,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "gw-core",
+ "gw-domain",
  "gw-expr",
  "gw-testkit",
  "jsonwebtoken",
@@ -1151,6 +1167,7 @@ dependencies = [
  "gw-bundle",
  "gw-control",
  "gw-core",
+ "gw-domain",
  "gw-kit",
  "gw-runtime",
  "gw-testkit",
@@ -1174,6 +1191,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "gw-core",
+ "gw-domain",
  "gw-expr",
  "gw-kit",
  "gw-store",
@@ -1205,6 +1223,7 @@ dependencies = [
  "gw-bdd",
  "gw-bundle",
  "gw-core",
+ "gw-domain",
  "gw-expr",
  "gw-kit",
  "http",

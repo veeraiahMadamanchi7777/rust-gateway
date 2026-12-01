@@ -9,7 +9,7 @@ use super::{finish, Outcome};
 use crate::security::oauth_v2::{denied, now_millis, Refusal};
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Services};
-use gw_kit::entities::tokens;
+use gw_domain::entities::tokens;
 use gw_kit::ElementReader;
 use std::sync::Arc;
 

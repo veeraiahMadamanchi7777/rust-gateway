@@ -8,7 +8,7 @@ use super::issue::{now_millis, Grant};
 use super::{params, Outcome};
 use crate::security::consumer::Consumer;
 use gw_core::{MessageContext, Services};
-use gw_kit::entities::{tokens, AuthorizationCode};
+use gw_domain::entities::{tokens, AuthorizationCode};
 
 const INVALID_CODE: &str = "Invalid Authorization Code";
 

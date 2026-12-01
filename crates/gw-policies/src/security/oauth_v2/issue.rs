@@ -7,7 +7,7 @@ use super::{jwt_token, params};
 use crate::security::consumer::Consumer;
 use gw_core::ports::StoreResult;
 use gw_core::{MessageContext, Services};
-use gw_kit::entities::{tokens, AccessToken, RefreshToken};
+use gw_domain::entities::{tokens, AccessToken, RefreshToken};
 use std::collections::BTreeMap;
 use std::time::UNIX_EPOCH;
 

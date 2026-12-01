@@ -7,7 +7,7 @@ use crate::ids;
 use crate::records;
 use crate::state::MgmtState;
 use gw_core::ports::EntityKind;
-use gw_kit::entities::{key, Attribute};
+use gw_domain::entities::{key, Attribute};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 

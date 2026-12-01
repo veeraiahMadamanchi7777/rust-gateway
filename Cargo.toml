@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/gw-core", "crates/gw-expr", "crates/gw-bundle", "crates/gw-kit", "crates/gateway", "crates/gw-store", "crates/gw-testkit", "crates/gw-runtime", "crates/gw-policies", "crates/gw-control", "crates/gw-mgmt", "crates/gw-bdd"]
+members = ["crates/gw-core", "crates/gw-expr", "crates/gw-bundle", "crates/gw-kit", "crates/gateway", "crates/gw-store", "crates/gw-testkit", "crates/gw-runtime", "crates/gw-policies", "crates/gw-control", "crates/gw-mgmt", "crates/gw-bdd", "crates/gw-domain"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +12,7 @@ gw-core = { path = "crates/gw-core" }
 gw-expr = { path = "crates/gw-expr" }
 gw-bundle = { path = "crates/gw-bundle" }
 gw-kit = { path = "crates/gw-kit" }
+gw-domain = { path = "crates/gw-domain" }
 gw-store = { path = "crates/gw-store" }
 gw-testkit = { path = "crates/gw-testkit" }
 anyhow = "1"

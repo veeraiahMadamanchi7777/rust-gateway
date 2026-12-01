@@ -9,7 +9,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::Json;
 use gw_core::ports::{EntityKind, Scope};
-use gw_kit::entities::Developer;
+use gw_domain::entities::Developer;
 use serde::Deserialize;
 use serde_json::{json, Value};
 

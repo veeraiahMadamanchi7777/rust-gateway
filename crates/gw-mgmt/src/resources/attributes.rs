@@ -9,7 +9,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use gw_kit::entities::Attribute;
+use gw_domain::entities::Attribute;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;

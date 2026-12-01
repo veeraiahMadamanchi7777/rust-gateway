@@ -9,7 +9,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use gw_kit::entities::{App, Credential};
+use gw_domain::entities::{App, Credential};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -67,7 +67,7 @@ async fn create(
         let message = "a consumer key and secret hold letters, numbers, `_` and `-` only";
         return Err(ApiError::invalid(message));
     }
-    if gw_kit::entities::find_key(s.entities.as_ref(), &o, &credential.consumer_key)
+    if gw_domain::entities::find_key(s.entities.as_ref(), &o, &credential.consumer_key)
         .await?
         .is_some()
     {
