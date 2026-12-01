@@ -8,6 +8,7 @@ pub mod backend_received;
 pub mod bundles;
 pub mod consumers;
 pub mod convert;
+pub mod header_values;
 pub mod inline;
 pub mod management;
 pub mod migration;
