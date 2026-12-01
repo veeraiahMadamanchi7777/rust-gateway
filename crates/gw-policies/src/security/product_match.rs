@@ -8,6 +8,7 @@ use gw_core::{MessageContext, Services, Variables};
 use gw_expr::pattern::{compile, PatternKind};
 use gw_kit::entities::{self, ApiProduct, OperationConfig, ProductRef};
 use gw_kit::FaultSpec;
+use std::time::Duration;
 
 /// What a request asks for, as far as products are concerned.
 pub struct RequestTarget {
@@ -94,6 +95,16 @@ pub async fn authorize(
     products: &[ProductRef],
     target: &RequestTarget,
 ) -> StoreResult<Result<Authorized, FaultSpec>> {
+    authorize_within(services, products, target, None).await
+}
+
+/// As [`authorize`], accepting products cached no more than `max_age` ago.
+pub async fn authorize_within(
+    services: &Services,
+    products: &[ProductRef],
+    target: &RequestTarget,
+    max_age: Option<Duration>,
+) -> StoreResult<Result<Authorized, FaultSpec>> {
     if products.is_empty() {
         return Ok(Err(faults::MISSING_PRODUCT_ASSOCIATION));
     }
@@ -101,7 +112,9 @@ pub async fn authorize(
         .iter()
         .filter(|p| p.status.eq_ignore_ascii_case("approved"));
     for name in approved.map(|p| p.apiproduct.as_str()) {
-        let product = entities::load::<ApiProduct>(services, EntityKind::ApiProduct, name).await?;
+        let product =
+            entities::load_within::<ApiProduct>(services, EntityKind::ApiProduct, name, max_age);
+        let product = product.await?;
         let allowed = product.and_then(|p| allows(&p, target).map(|operation| (p, operation)));
         if let Some((product, operation)) = allowed {
             return Ok(Ok(Authorized { product, operation }));

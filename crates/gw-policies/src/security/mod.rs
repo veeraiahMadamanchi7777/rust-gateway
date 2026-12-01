@@ -12,6 +12,7 @@ macro_rules! attempt {
 
 mod access_control;
 mod basic_authentication;
+mod cache_expiry;
 mod consumer;
 mod consumer_vars;
 pub mod cors;

@@ -51,9 +51,9 @@ Maximum throughput on two cores: pass-through about 25k req/s, the policy chain 
 VerifyAPIKey + Quota 6-7k (memory and Redis alike). Gateway memory stays at 15-24 MB.
 Above those rates the queue grows and latency is in seconds (see the full tables).
 
-The API-key setups are limited by VerifyAPIKey reading the key, app, developer and
+The API-key setups were limited by VerifyAPIKey reading the key, app, developer and
 product from the entity store on every request (four reads; with Redis records, four
-round trips), not by Quota.
+round trips), not by Quota. That is now cached; see below.
 
 ## The SpikeArrest 429s (before and after)
 
@@ -93,3 +93,33 @@ command runs inside the counter's Lua script). The remaining gap in the Quota ro
 largest with Redis, is not explained; Redis shares a core with nginx in this setup,
 which may make it sensitive to the slightly longer script. Worth a profile on a quieter
 machine.
+
+## The consumer record cache (`results/cache-before/`, `results/cache-after/`)
+
+VerifyAPIKey (and VerifyAccessToken) now keep the key, app, developer and product they
+read in a short-lived in-process cache, dropped on every change (`STATUS.md`).
+`cache-before` is `36ab114` (the branch's starting point), `cache-after` the branch with
+the cache; same machine, same pinning, same release profile, one full `run.sh` each,
+one straight after the other. The same caveats as above apply: one run per cell, and
+run-to-run variation near 20%.
+
+| Setup | Max req/s before | Max req/s after |
+|---|---|---|
+| Pass-through | 22356 | 23219 |
+| Policy chain | 18221 | 20472 |
+| VerifyAPIKey + Quota (memory) | 6404 | 14505 |
+| VerifyAPIKey + Quota (Redis, Distributed + Synchronous) | 6617 | 10177 |
+
+At fixed rates (added latency over the backend, ms):
+
+| Setup | Rate | Added p50 before / after | Added p99 before / after | CPU before / after |
+|---|---|---|---|---|
+| VerifyAPIKey + Quota (memory) | 1000/s | 0.39 / 0.16 | 0.96 / 0.35 | 0.39 / 0.16 cores |
+| VerifyAPIKey + Quota (memory) | 5000/s | 1.00 / 0.31 | 252.86 / 0.96 | 1.39 / 0.65 cores |
+| VerifyAPIKey + Quota (memory) | 10000/s | saturated (6456/s) / 0.79 | - / 2.78 | 1.77 / 1.27 cores |
+| VerifyAPIKey + Quota (Redis) | 1000/s | 0.44 / 0.29 | 1.89 / 0.65 | 0.31 / 0.22 cores |
+| VerifyAPIKey + Quota (Redis) | 5000/s | 0.97 / 0.58 | 6.61 / 2.92 | 1.37 / 0.92 cores |
+
+The differences are far outside the noise. Key-checked traffic in memory is now about
+60% of pass-through (it was about 30%); with Redis the remaining cost is mostly the
+Quota counter's round trip on every request (`Distributed` and `Synchronous`).

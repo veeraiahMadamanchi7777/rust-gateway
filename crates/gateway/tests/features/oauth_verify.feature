@@ -266,6 +266,43 @@ Feature: OAuthV2 VerifyAccessToken, InvalidateToken and ValidateToken
       When I send GET /oauth/resource
       Then the response status is 401
 
+    # Apigee: security/oauth/validating-and-invalidating-access-tokens#understandingtokenrevocation
+    # Apigee: reference/policies/oauthv2-policy#cache_expiry
+    Scenario: A key revoked after its token was verified stops the token on the next call
+      Given the request header "Authorization" is "Bearer ${token}"
+      When I send GET /oauth/resource
+      Then the response status is 200
+      Given the key of app "mobile-app" of developer "ada@example.com" is revoked
+      When I send GET /oauth/resource
+      Then the response status is 401
+
+    # Apigee: reference/policies/oauthv2-policy#cache_expiry
+    Scenario: CacheExpiryInSeconds is read by VerifyAccessToken, as a value and from a variable
+      Given this policy XML:
+        """
+        <OAuthV2 name="OA-Verify">
+          <Operation>VerifyAccessToken</Operation>
+          <CacheExpiryInSeconds ref="request.header.ttl">60</CacheExpiryInSeconds>
+        </OAuthV2>
+        """
+      When I run migrate-check on the inline bundle
+      Then the migration report lists "OA-Verify" as "supported"
+      Given the inline bundle is deployed to "test"
+      And the request header "Authorization" is "Bearer ${token}"
+      When I send GET /oauth/resource with headers:
+        | ttl | 5 |
+      Then the response status is 200
+
+    # Apigee: reference/policies/oauthv2-policy#cache_expiry
+    @assumed
+    # Assumed: the page asks for a positive, nonzero integer but names no
+    # error; 0 refuses the deployment.
+    Scenario: A CacheExpiryInSeconds of 0 refuses the deployment
+      Given an OAuthV2 policy "OA-Verify" holding "<Operation>VerifyAccessToken</Operation><CacheExpiryInSeconds>0</CacheExpiryInSeconds>"
+      When I deploy the inline bundle to "test"
+      Then the deployment is refused
+      And the deployment error mentions "CacheExpiryInSeconds"
+
   Rule: Revoking and approving single tokens
 
     Background:
