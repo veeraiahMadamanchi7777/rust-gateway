@@ -172,10 +172,16 @@ Policies
   `CacheNotFound` are not implemented.
 - KeyValueMapOperations: `<InitialEntries>` are written the first time the policy runs
   after a deployment, not at the deployment itself.
-- OAuthV2: the behaviours its scenarios tag `@assumed` (for example the default lifetime
-  of an authorization code) have not been reviewed (first notes in
-  `docs/design/drafts/jwe/oauth_assumed_review_notes.md`); scopes are not checked against
-  the API products.
+- OAuthV2, where the gateway differs from the page named (not yet changed):
+  - InvalidateToken revokes a refresh token tied to a JWT access token, which
+    `security/oauth/validating-and-invalidating-access-tokens#revokingaccessandrefreshtokens-tokenstokenelement`
+    documents as a runtime error.
+  - `<CacheExpiryInSeconds>` is documented as 1 to 180 (`reference/policies/oauthv2-policy#cache_expiry`);
+    any positive literal deploys and is capped at 180 at runtime.
+  - A refresh asking for scopes that only partly overlap the token's is refused with
+    `Invalid Scope`, whereas generation filters them
+    (`security/oauth/working-scopes#howarescopesassignedtoaccesstokens`; the refresh `scope` is
+    a filter in `security/oauth/access-tokens#refreshinganaccesstoken-optionalparameters`).
 - JWT: `CriticalHeaders`, `KnownHeaders`, `IgnoreIssuedAt`, `MaxLifespan` and a
   `TimeAllowance` reference are not acted on (every `crit` name of an encrypted JWT is
   accepted); nested signed-then-encrypted JWTs are not generated.
@@ -279,4 +285,15 @@ Policies
   `javascript.{policy}.print`; a `Request` body argument.
 - MessageLogging: the unformatted syslog layout and the ALERT/ERROR/WARN priorities.
 - ServiceCallout: `expectedcn`.
-- OAuthV2: every scenario tagged `@assumed` (see Known gaps).
+- OAuthV2: its `@assumed` scenarios were reviewed against the pages. GetOAuthV2Info and
+  SetOAuthV2Info on a revoked token are documented and now cited; eight remain undocumented,
+  each with its reason in the scenario: an authorization code's default lifetime, single use,
+  binding to its app and the place of `state` in the redirect; the expiry fault of a JWT access
+  token and the error when revoking one; the cause of a refresh's `Invalid Scope`;
+  `CacheExpiryInSeconds` 0 refused at deployment.
+- OAuthV2: a token none of whose scopes the app still recognizes fails VerifyAccessToken with
+  `InvalidAPICallAsNoApiProductMatchFound` (401), checked after `<Scope>` and the product
+  match (`security/oauth/working-scopes#summary` says the call fails but names no fault).
+- GetOAuthV2Info and SetOAuthV2Info: an invalid or revoked token gets 500
+  `invalid_access_token`, as the policy pages' runtime errors say;
+  `reference/policies/oauth-http-status-code-reference` gives 404 for the same error.

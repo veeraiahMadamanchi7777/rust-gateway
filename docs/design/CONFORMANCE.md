@@ -158,6 +158,8 @@ Scenarios are in `cache_policies.feature`.
 | `RFCCompliantRequestResponse` | covered: `oauth_refresh.feature`, `oauth_jwt_access_token.feature` |
 | Authorization code and implicit grants, `InvalidateToken`, `ValidateToken`, JWT access tokens | covered: `oauth_authorization_code.feature`, `oauth_verify.feature`, `oauth_jwt_access_token.feature` |
 | GetOAuthV2Info, SetOAuthV2Info, DeleteOAuthV2Info, RevokeOAuthV2 | covered: `oauth_info.feature`, `oauth_revoke.feature` |
+| GetOAuthV2Info and SetOAuthV2Info refuse a revoked token with `invalid_access_token`, 500 (`get-oauth-v2-info-policy`, `#runtime-errors`; `set-oauth-v2-info-policy`, `#runtime-errors`; `oauth-http-status-code-reference` gives 404 instead) | covered: `oauth_info.feature` |
+| VerifyAccessToken: a token with scopes passes only while one of them is among the scopes the app recognizes (its own, or the union of its approved products'); a token without scopes is unaffected; the call fails when none of the products specify scopes (`security/oauth/working-scopes#summary`, `#howarescopesassignedtoaccesstokens`) | covered: `oauth_verify.feature`, `oauth_jwt_access_token.feature`; the fault (`InvalidAPICallAsNoApiProductMatchFound`, 401) and its place after `<Scope>` and the product match are `@assumed` |
 | `<CacheExpiryInSeconds ref>` for `VerifyAccessToken` (default 180; positive integer) | covered: `oauth_verify.feature`; 0 refused at deployment (`@assumed`). The cache holds the key, app, developer and products, not the token record: a revoked token is refused at once |
 
 ## JavaScript (`reference/policies/javascript-policy`, `reference/javascript-object-model`)
