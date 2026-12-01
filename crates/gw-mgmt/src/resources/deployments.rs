@@ -1,16 +1,16 @@
 //! Deploy and undeploy revisions of API proxies and shared flows, and
-//! list what is deployed.
+//! get one deployment. The lists are in `deployment_lists.rs`.
 
 use super::{bundles, environments};
 use crate::error::{ApiError, ApiResult};
-use crate::path::{check_org, env, org};
+use crate::path::{check_org, env};
 use crate::records;
 use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
-use axum::routing::{get, post};
+use axum::routing::post;
 use axum::{Json, Router};
 use gw_control::records::{env_key, now_millis, BundleType, Deployment};
-use gw_core::ports::{EntityKind, Scope};
+use gw_core::ports::EntityKind;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -100,37 +100,6 @@ async fn undeploy(kind: BundleType, state: MgmtState, target: Target) -> ApiResu
     Ok(Json(json!({})))
 }
 
-async fn in_environment(state: &MgmtState, e: &str) -> ApiResult<Vec<Deployment>> {
-    let scope = Scope::Environment(e.to_string());
-    records::list(
-        state.entities.as_ref(),
-        &state.organization,
-        &scope,
-        EntityKind::Deployment,
-    )
-    .await
-}
-
-async fn list_env(
-    State(s): State<MgmtState>,
-    Path((o, e)): Path<(String, String)>,
-) -> ApiResult<Json<Value>> {
-    check_org(&s, &o)?;
-    Ok(Json(
-        json!({ "deployments": in_environment(&s, &e).await? }),
-    ))
-}
-
-async fn list_org(State(s): State<MgmtState>, Path(o): Path<String>) -> ApiResult<Json<Value>> {
-    check_org(&s, &o)?;
-    let envs = super::environments::names(&s).await?;
-    let mut all = Vec::new();
-    for e in envs {
-        all.extend(in_environment(&s, &e).await?);
-    }
-    Ok(Json(json!({ "deployments": all })))
-}
-
 fn revision_routes(kind: BundleType) -> Router<MgmtState> {
     let path = env(&format!(
         "/{}/{{name}}/revisions/{{rev}}/deployments",
@@ -151,6 +120,4 @@ pub fn routes() -> Router<MgmtState> {
     Router::new()
         .merge(revision_routes(BundleType::Proxy))
         .merge(revision_routes(BundleType::SharedFlow))
-        .route(&env("/deployments"), get(list_env))
-        .route(&org("/deployments"), get(list_org))
 }

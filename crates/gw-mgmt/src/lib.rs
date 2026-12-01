@@ -31,6 +31,7 @@ pub fn router(state: MgmtState) -> Router {
         .merge(bundle_routes::routes(BundleType::Proxy))
         .merge(bundle_routes::routes(BundleType::SharedFlow))
         .merge(deployments::routes())
+        .merge(deployment_lists::routes())
         .merge(environments::routes())
         .merge(target_servers::routes())
         .merge(env_groups::routes())

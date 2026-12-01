@@ -1145,6 +1145,23 @@ Scenarios are in `management_developer_apps.feature`, `management_app_keys.featu
 | Developers hold at most 18 custom attributes | covered (status `@assumed`, 400) |
 | "Attributes are cached for 180 seconds" | not-covered: attribute writes are seen at once |
 
+## Management API: environments and deployment lists (`reference/apis/apigee/rest/v1/organizations.environments`, `...deployments/list`)
+
+Scenarios are in `management_environments.feature` and `management_deployment_lists.feature`.
+
+| Behaviour | Status |
+|---|---|
+| `create` answers a finished `Operation`; `name` query parameter; name pattern `^[.\p{Alnum}-_]{1,255}$` | covered (status of a bad name `@assumed`) |
+| Every `Environment` field kept (`properties`, `deploymentType`, `nodeConfig`, ...); `createdAt`, `state` output only | covered |
+| `update` (PUT) and `updateEnvironment` (POST): the whole environment; properties left out are removed | covered |
+| `deploymentType`, `apiProxyType` cannot be changed | covered (refusal `@assumed`, 400) |
+| A property set by update is in service at once (`features.SSLInfo.Enforce`) | covered |
+| `modifyEnvironment` (PATCH, `updateMask=nodeConfig`) answers an `Operation` | covered; another mask field is refused (`@assumed`) |
+| `delete` answers an `Operation` | covered |
+| `getDebugmask`, `getTraceConfig`, `getAddonsConfig`, IAM and security-actions methods | not-supported (no route) |
+| `deployments.list` (organization) and `environments.deployments.list` with `sharedFlows` | covered |
+| `apis.deployments.list`, `sharedflows.deployments.list`, `environments.apis.deployments.list`, `apis.revisions.deployments.list` (and the shared flow forms) | covered (the shared flow forms of the last two by the same code, no scenario) |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,
