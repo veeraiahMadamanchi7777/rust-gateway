@@ -420,3 +420,18 @@ files. Details of each:
   `gw_kit::entities::{load_within, load_from_within, find_key_within}`;
   `gateway::{entity_feed, policy_ports}`, `FeedProgress::and_applied`,
   `GatewayConfig::entity_cache_seconds`.
+
+Where this session stopped (the owner parked the rest for a shared-crate clean-up):
+
+1. Consumer record cache: **done** and merged into `claude/clever-einstein-2c2ney`, with the
+   scenarios for a revoked key, a revoked app, an inactive developer, a product removed from the
+   key, a deleted product or app, and two gateways on Redis (`api_key_cache.feature`,
+   `api_key_cache_cluster.feature`), and `CacheExpiryInSeconds` on both policies.
+2. The API-key slowdown: **parked**; what was measured and what is unknown is in
+   `benches/README.md` (no fix made).
+3. Encrypted JWT (JWE): **not done**. An uncompiled draft (code, scenarios, CONFORMANCE rows) is
+   in `docs/design/drafts/jwe/`.
+4. The remaining VerifyJWT / GenerateJWT options (`CriticalHeaders`, `KnownHeaders`,
+   `IgnoreIssuedAt`, `MaxLifespan`, `TimeAllowance ref`): **not started**.
+5. Review of the OAuth scenarios tagged `@assumed`: **not started** (first notes in
+   `docs/design/drafts/jwe/oauth_assumed_review_notes.md`).

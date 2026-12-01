@@ -123,3 +123,27 @@ At fixed rates (added latency over the backend, ms):
 The differences are far outside the noise. Key-checked traffic in memory is now about
 60% of pass-through (it was about 30%); with Redis the remaining cost is mostly the
 Quota counter's round trip on every request (`Distributed` and `Synchronous`).
+
+## The API-key slowdown after the operations branch: parked
+
+Measured with `alternate.sh` (10 alternating rounds per build, 10 s unthrottled each, same
+pinning; `8900fbb` against `9e7634e`, both with the release profile; raw results in
+`results/alternate-operations/`, A = `8900fbb`, B = `9e7634e`; medians, req/s):
+
+| Setup | 8900fbb | 9e7634e | B / A | Mann-Whitney |
+|---|---|---|---|---|
+| Pass-through | 27076 | 24139 | 0.89 | every B run below every A run (p < 0.001) |
+| VerifyAPIKey + Quota (memory) | 6999 | 6819 | 0.97 | p ≈ 0.05 |
+| VerifyAPIKey + Quota (Redis) | 6806 | 6423 | 0.94 | p ≈ 0.03 |
+
+So the difference is real but smaller than the 12-20% recorded above for the API-key
+setups, and it shows most clearly on pass-through: about 9 µs more CPU per request (at a
+fixed 10000 req/s, `perf stat` task-clock was 67-70 µs per request for `8900fbb` and
+65-76 µs for `9e7634e`, overlapping). A profile puts the metrics observer
+(`MetricsObserver` → `Flights::tick` on every flow event, 6-8% of the gateway's CPU) at the
+top of what is new, but a build with that observer's work removed was only about 1.5% faster
+on pass-through (10% and 6% on the API-key setups, which run policy steps), and making
+`Flights::tick` cheaper (no string key) changed nothing measurable. **Still unknown:** what
+accounts for the rest of the pass-through gap; the engine and listener did not change between
+the two commits. Not yet tried: `9e7634e` with no observer and no store wrappers at all (to
+tell code from code-layout effects). No fix was made; the work was parked for later.
