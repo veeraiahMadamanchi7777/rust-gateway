@@ -1,6 +1,7 @@
+use super::picks::{headers_to_pairs, pairs_to_headers, remove_nth, Pairs};
 use super::selection::{flag, Selection};
 use crate::{form, ElementReader};
-use gw_core::Message;
+use gw_core::{ConfigError, Message};
 
 /// A `<Remove>` element. An empty `<Remove/>` clears the whole message.
 pub struct RemoveSpec {
@@ -12,14 +13,14 @@ pub struct RemoveSpec {
 }
 
 impl RemoveSpec {
-    pub fn parse(reader: ElementReader<'_>) -> Self {
-        RemoveSpec {
+    pub fn parse(reader: ElementReader<'_>) -> Result<Self, ConfigError> {
+        Ok(RemoveSpec {
             everything: reader.element().children.is_empty(),
-            headers: Selection::parse(reader, "Headers", "Header"),
-            query: Selection::parse(reader, "QueryParams", "QueryParam"),
-            form: Selection::parse(reader, "FormParams", "FormParam"),
+            headers: Selection::parse(reader, "Headers", "Header")?,
+            query: Selection::parse(reader, "QueryParams", "QueryParam")?,
+            form: Selection::parse(reader, "FormParams", "FormParam")?,
             payload: flag(reader, "Payload"),
-        }
+        })
     }
 
     pub fn apply(&self, message: &mut Message) {
@@ -29,25 +30,26 @@ impl RemoveSpec {
             message.body.clear();
             return;
         }
-        let doomed: Vec<String> = message
-            .headers
-            .iter()
-            .filter(|(name, _)| self.headers.includes(name, true))
-            .map(|(name, _)| name.to_string())
-            .collect();
-        for name in doomed {
-            message.headers.remove(&name);
-        }
-        message
-            .query
-            .retain(|(n, _)| !self.query.includes(n, false));
-        if self.form != Selection::None {
+        let mut headers = headers_to_pairs(&message.headers);
+        strip(&mut headers, &self.headers, true);
+        pairs_to_headers(&headers, &mut message.headers);
+        strip(&mut message.query, &self.query, false);
+        // Form parameters live in a form body only.
+        if self.form != Selection::None && form::is_form(message) {
             let mut pairs = form::read(message);
-            pairs.retain(|(n, _)| !self.form.includes(n, false));
+            strip(&mut pairs, &self.form, false);
             form::write(message, &pairs);
         }
         if self.payload {
             message.body.clear();
         }
     }
+}
+
+/// Remove the selected names, and the single values picked by index.
+fn strip(pairs: &mut Pairs, selection: &Selection, ignore_case: bool) {
+    for pick in selection.indexed() {
+        remove_nth(pairs, pick, ignore_case);
+    }
+    pairs.retain(|(n, _)| !selection.includes(n, ignore_case));
 }

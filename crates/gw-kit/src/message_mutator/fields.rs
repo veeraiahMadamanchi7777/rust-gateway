@@ -51,30 +51,36 @@ impl Fields {
     }
 }
 
+/// The items of a group (`<Headers><Header/></Headers>`) and items
+/// written directly under the action (`<Add><FormParam/></Add>`).
 fn entries(
     reader: ElementReader<'_>,
     group: &str,
     item: &'static str,
 ) -> Result<Templates, ConfigError> {
-    let Some(group) = reader.child(group) else {
-        return Ok(Vec::new());
-    };
+    let grouped = reader.child(group);
+    let inner = grouped.map(|g| g.element().children_named(item).collect::<Vec<_>>());
+    let direct = reader.element().children_named(item);
     let mut out = Vec::new();
-    for entry in group.element().children_named(item) {
+    for entry in inner.unwrap_or_default().into_iter().chain(direct) {
         let name = entry
             .attr("name")
-            .ok_or_else(|| group.error(item, "needs a `name` attribute"))?;
-        let template = Template::parse(&entry.text).map_err(|e| group.error(item, &e.message))?;
+            .ok_or_else(|| reader.error(item, "needs a `name` attribute"))?;
+        let template = Template::parse(&entry.text).map_err(|e| reader.error(item, &e.message))?;
         out.push((name.to_string(), template));
     }
     Ok(out)
 }
 
 impl Rendered {
-    /// Append values, keeping what the message already has.
-    pub fn add_to(&self, message: &mut Message) {
+    /// Append values, keeping what the message already has. Query and
+    /// form parameters have no effect on a response.
+    pub fn add_to(&self, message: &mut Message, response: bool) {
         for (name, value) in &self.headers {
             message.headers.add(name, value);
+        }
+        if response {
+            return;
         }
         message.query.extend(self.query.iter().cloned());
         if !self.form.is_empty() {
@@ -84,10 +90,14 @@ impl Rendered {
         }
     }
 
-    /// Replace values of the same name.
-    pub fn set_on(&self, message: &mut Message) {
+    /// Replace values of the same name. Query and form parameters have no
+    /// effect on a response.
+    pub fn set_on(&self, message: &mut Message, response: bool) {
         for (name, value) in &self.headers {
             message.headers.set(name, value);
+        }
+        if response {
+            return;
         }
         for (name, value) in &self.query {
             set_pair(&mut message.query, name, value);

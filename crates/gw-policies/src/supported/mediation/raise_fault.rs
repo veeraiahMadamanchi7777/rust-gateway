@@ -29,6 +29,7 @@ pub const SUPPORT: PolicySupport = PolicySupport {
         "Verb",
         "StatusCode",
         "ReasonPhrase",
+        "Version",
         "Name",
         "Value",
         "Ref",

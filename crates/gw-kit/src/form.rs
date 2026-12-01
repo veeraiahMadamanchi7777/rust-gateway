@@ -68,3 +68,12 @@ pub fn write(message: &mut gw_core::Message, pairs: &[(String, String)]) {
         .headers
         .set("Content-Type", "application/x-www-form-urlencoded");
 }
+
+/// Whether the message carries a form: its Content-Type is
+/// `application/x-www-form-urlencoded`.
+pub fn is_form(message: &gw_core::Message) -> bool {
+    let content_type = message.headers.get("Content-Type").unwrap_or_default();
+    content_type
+        .to_ascii_lowercase()
+        .starts_with("application/x-www-form-urlencoded")
+}

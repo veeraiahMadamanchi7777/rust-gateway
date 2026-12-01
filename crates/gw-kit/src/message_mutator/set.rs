@@ -11,6 +11,7 @@ pub struct SetSpec {
     payload: Option<Payload>,
     path: Option<Template>,
     verb: Option<Template>,
+    version: Option<Template>,
     status: Option<Template>,
     reason: Option<Template>,
 }
@@ -21,6 +22,8 @@ pub struct RenderedSet<'a> {
     payload: Option<(&'a Payload, String)>,
     path: Option<String>,
     verb: Option<String>,
+    /// Written by the mutator, which knows the target's name.
+    pub version: Option<String>,
     status: Option<String>,
     reason: Option<String>,
 }
@@ -32,6 +35,7 @@ impl SetSpec {
             payload: Payload::parse(reader)?,
             path: reader.template("Path")?,
             verb: reader.template("Verb")?,
+            version: reader.template("Version")?,
             status: reader.template("StatusCode")?,
             reason: reader.template("ReasonPhrase")?,
         })
@@ -58,6 +62,7 @@ impl SetSpec {
             payload,
             path: text(&self.path)?,
             verb: text(&self.verb)?,
+            version: text(&self.version)?,
             status: text(&self.status)?,
             reason: text(&self.reason)?,
         })
@@ -65,22 +70,27 @@ impl SetSpec {
 }
 
 impl RenderedSet<'_> {
-    pub fn set_on(self, message: &mut Message) {
-        self.fields.set_on(message);
+    /// Path and verb are set on a request only, status and reason phrase
+    /// on a response only; elsewhere they have no effect.
+    pub fn set_on(self, message: &mut Message, response: bool) {
+        self.fields.set_on(message, response);
         if let Some((payload, text)) = self.payload {
             payload.write(text, message);
+        }
+        if response {
+            if let Some(code) = self.status.and_then(|s| s.trim().parse().ok()) {
+                message.status = code;
+            }
+            if let Some(reason) = self.reason {
+                message.reason = reason;
+            }
+            return;
         }
         if let Some(path) = self.path {
             message.path = path;
         }
         if let Some(verb) = self.verb {
             message.verb = verb;
-        }
-        if let Some(code) = self.status.and_then(|s| s.trim().parse().ok()) {
-            message.status = code;
-        }
-        if let Some(reason) = self.reason {
-            message.reason = reason;
         }
     }
 }
