@@ -62,6 +62,10 @@ async fn text_and_attribute_options_shape_the_json() {
         r##"{"a":{"#text":"value1","b":{"#text":"value2"}}}"##
     );
     assert_eq!(
+        convert("text", "<a>value1\n  <b>value2</b>\n</a>").await,
+        r##"{"a":{"#text":"value1\n","b":{"#text":"value2"}}}"##
+    );
+    assert_eq!(
         convert("attributes", r#"<a attrib1="value1" attrib2="value2"/>"#).await,
         r#"{ "result":{"a":{"FOO_BLOCK":{"BAR_attrib1":"value1","BAR_attrib2":"value2"}}}}"#
     );
@@ -102,6 +106,12 @@ async fn a_format_is_a_named_set_of_options() {
         both.contains("<Format>") && both.contains("<Options>"),
         "{both}"
     );
+    let neither = config_error("xml_to_json/neither.xml");
+    assert!(neither.contains("EitherOptionOrFormat"), "{neither}");
+    let unknown = config_error("xml_to_json/format_unknown.xml");
+    assert!(unknown.contains("UnknownFormat"), "{unknown}");
+    let block_only = config_error("xml_to_json/namespace_block_only.xml");
+    assert!(block_only.contains("NamespaceBlockName"), "{block_only}");
 }
 
 #[tokio::test]

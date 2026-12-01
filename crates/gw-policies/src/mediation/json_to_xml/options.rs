@@ -46,8 +46,13 @@ impl Options {
 #[derive(Default)]
 pub struct Parts<'a> {
     pub attributes: Vec<(String, String)>,
-    pub text: String,
-    pub children: Vec<(&'a String, &'a serde_json::Value)>,
+    /// Text and child elements, in the order of the JSON.
+    pub content: Vec<Content<'a>>,
+}
+
+pub enum Content<'a> {
+    Text(String),
+    Child(&'a String, &'a serde_json::Value),
 }
 
 fn plain(value: &serde_json::Value) -> String {
@@ -79,9 +84,9 @@ pub fn split<'a>(map: &'a serde_json::Map<String, serde_json::Value>, o: &Option
         } else if let Some(name) = prefixed.and_then(|p| key.strip_prefix(p)) {
             parts.attributes.push((name.to_string(), plain(value)));
         } else if o.text_node.as_ref() == Some(key) {
-            parts.text.push_str(&plain(value));
+            parts.content.push(Content::Text(plain(value)));
         } else {
-            parts.children.push((key, value));
+            parts.content.push(Content::Child(key, value));
         }
     }
     parts

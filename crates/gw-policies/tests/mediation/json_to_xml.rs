@@ -63,7 +63,7 @@ async fn attribute_namespace_text_and_null_options_shape_the_xml() {
         "occupation": "explorer", "#text": "25", "First%%%Name": "I_AM_NULL"}}"##;
     assert_eq!(
         convert("options", attributes).await,
-        "<person firstName=\"John\" lastName=\"Smith\">25<occupation>explorer</occupation>\
+        "<person firstName=\"John\" lastName=\"Smith\"><occupation>explorer</occupation>25\
          <First_Name></First_Name></person>"
     );
 }
@@ -115,6 +115,11 @@ async fn runtime_faults_follow_the_error_reference() {
     assert_eq!(
         fault_code("from_string", &mut missing).await,
         code("SourceUnavailable")
+    );
+    let fault = j2x("from_string").execute(&mut ctx()).await.unwrap_err();
+    assert_eq!(
+        fault.message,
+        "JSONToXML[J2X-string]: Source json.text is not available"
     );
     let mut number = ctx();
     number.set("json.text", 7);
