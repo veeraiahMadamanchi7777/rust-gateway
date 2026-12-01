@@ -172,10 +172,22 @@ Found in this session:
   unread and its policies see an empty body; an endpoint without it buffers up to its
   limit. A streamed request is not retried on another target server. PostClientFlow
   and observers see the response without a streamed body.
-- Known gaps left: `CommonName` `wildcardMatch`; the environment flag
-  `features.SSLInfo.Enforce`; health monitors ignore TLS settings
-  (`UseTargetServerSSLInfo`) and so cannot check a backend with a private CA;
-  the unapplied transport properties listed in `CONFORMANCE.md`; proxy endpoint
-  properties outside Apigee's reference (such as `allow.http10`) are not judged by
-  `migrate-check`; ServiceCallout does not use `SSLInfo` (it can now, through
-  `HttpClient::exchange`); PostClientFlow tasks are not awaited at shutdown.
+- Known gaps left: the unapplied transport properties listed in `CONFORMANCE.md`
+  (`supports.http11`, `compression.algorithm`, `allow.*.without.content.length`,
+  `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset property); 408
+  for a slow client request; 504 and Apigee's three retries for a connect timeout
+  behind a load balancer; the client IP of a chained call is the original client's;
+  proxy endpoint properties outside Apigee's reference (such as `allow.http10`) are
+  not judged by `migrate-check`; ServiceCallout does not use `SSLInfo` (it can,
+  through `HttpClient::exchange`, but `gw-policies` belongs to another session).
+- Gaps closed in a second pass: a name mismatch is no longer excused by
+  `IgnoreValidationErrors`; `Enforce` for expired and self-signed certificates;
+  `CommonName` `wildcardMatch` (assumed meaning: a leading `*.` matches a wildcard
+  certificate for that domain); `features.SSLInfo.Enforce`, read from the
+  environment record's `properties.property` list (the management API for
+  environments should keep that field); `UseTargetServerSSLInfo`;
+  `allow.tls.session.resumption`; `X-Forwarded-For`;
+  `use.proxy.host.header.with.target.uri`; `X-Apigee-*` dropped; URL and header
+  size limits (status and codes `@assumed`); the shutdown waits for PostClientFlow.
+  Contract additions: `TlsOptions::{wildcard_match, no_session_resumption}`,
+  `Environment::ssl_enforce`, `TargetContext::tls`.

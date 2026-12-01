@@ -155,14 +155,19 @@ Scenarios are in `crates/gw-runtime/tests/features/`.
 | `response.retain.headers`, `response.retain.headers.enabled` | covered: `retained_headers.feature` |
 | `retain.queryparams`, `retain.queryparams.enabled` | covered: `retained_headers.feature` |
 | `request.streaming.enabled`, `response.streaming.enabled` (both endpoints), default false | covered: `payloads.feature`; `crates/gw-runtime/tests/streaming.rs` shows bodies flowing while still being sent |
-| With streaming, payload policies of that endpoint's flow do not get the body | covered for the proxy request flow: `payloads.feature`; other three flows not-covered |
+| With streaming, payload policies of that endpoint's flow do not get the body (all four flows) | covered: `payloads.feature` |
 | `request.payload.parse.limit` / `response.payload.parse.limit`: default 10M, raised by the property | covered: `payloads.feature` |
 | Limits outside 10M..30M | covered (`@assumed`: refused at deployment): `payloads.feature` |
 | Over the limit: `protocol.http.TooBigBody`, fault string `Body buffer overflow` (`develop/enabling-streaming`) | covered: `payloads.feature`; statuses 413 (request) and 502 (response) are `@assumed` |
-| The 30 MB system limit for buffered messages; 10 KB request line; 60 KB headers (`reference/limits`) | not-covered (the configurable limit, at most 30M, is the only body limit; no URL or header limit of the gateway's own) |
-| `allow.post.without.content.length`, `allow.put.without.content.length`, `allow.tls.session.resumption`, `ignore.allow.header.for.405`, `supports.http11`, `use.proxy`, `use.proxy.tunneling`, `use.proxy.host.header.with.target.uri`, `compression.algorithm` (target) | not-supported (reported by `migrate-check`) |
-| `X-Forwarded-For`, `compression.algorithm`, `HTTPHeader.allowDuplicates`, `HTTPHeader.multiValued`, `request.queryparams.ignore.content.type.charset` (proxy) | not-supported (reported by `migrate-check`) |
-| `X-Apigee-*` request headers removed | not-covered |
+| 10 KB request URL (414 `TooBigLine`, code `@assumed`); 60 KB request headers (431) and response headers (502) `TooBigHeaders` (`reference/limits`) | covered: `request_headers.feature` |
+| The 30 MB system limit for buffered messages | covered in effect: the configurable limit is at most 30M |
+| `allow.tls.session.resumption` (default true) | covered: `target_tls_validation.feature` |
+| `use.proxy.host.header.with.target.uri` (default true) | covered: `request_headers.feature` |
+| `use.proxy`, `use.proxy.tunneling` (hybrid's forward proxy, which the gateway does not have) | accepted without effect |
+| `allow.post.without.content.length`, `allow.put.without.content.length`, `ignore.allow.header.for.405`, `supports.http11`, `compression.algorithm` (target) | not-supported (reported by `migrate-check`) |
+| `X-Forwarded-For` (default false) | covered: `request_headers.feature` (the client's address, `@assumed`) |
+| `compression.algorithm`, `HTTPHeader.allowDuplicates`, `HTTPHeader.multiValued`, `request.queryparams.ignore.content.type.charset` (proxy) | not-supported (reported by `migrate-check`) |
+| `X-Apigee-*` request headers removed | covered: `request_headers.feature` |
 
 ## Backend TLS (`reference/api-proxy-configuration-reference#advancedtargetendpoint`, `system-administration/options-configuring-tls`, `deploy/load-balancing-across-backend-servers`)
 
@@ -172,26 +177,26 @@ Scenarios are in `crates/gw-runtime/tests/features/`, against a TLS backend with
 |---|---|
 | `TrustStore`: the backend is trusted when its chain ends in the store; otherwise not called | covered: `target_tls.feature` |
 | `Enabled`: an `http://` URL is called without TLS even when true | covered: `target_tls.feature` |
-| `Enabled` false with an `https://` URL: TLS is used and the block ignored | not-covered |
+| `Enabled` false with an `https://` URL: TLS is used and the block ignored; absent means on for https | covered: `target_tls_validation.feature` |
 | No `TrustStore` | covered (`@assumed`: public web roots, stricter than Apigee): `target_tls.feature` |
 | `ClientAuthEnabled` (default false) with `KeyStore` and `KeyAlias`: two-way TLS | covered: `target_mtls.feature`, `compat.feature` |
 | `KeyStore` and `KeyAlias` required when `ClientAuthEnabled` is true | covered: `target_mtls.feature` (refused at deployment) |
 | `IgnoreValidationErrors` (default false) | covered: `target_tls.feature` |
 | `Enforce` true: strict validation, `IgnoreValidationErrors` ignored | covered: `target_tls.feature` |
-| `Enforce` for expired and self-signed certificates specifically | not-covered |
-| The environment flag `features.SSLInfo.Enforce` | not-supported |
+| Expired and self-signed certificates: refused, accepted with `IgnoreValidationErrors`, refused again with `Enforce` | covered: `target_tls_validation.feature` |
+| The environment flag `features.SSLInfo.Enforce` overrides `Enforce` both ways | covered: `target_tls_validation.feature` (the flag is read from the environment record's `properties`) |
 | `Protocols` (all when absent); TLS 1.0/1.1 give `SslHandshakeFailed` | covered: `target_tls.feature` |
 | `Ciphers` (all when absent), Java names | covered: `target_tls.feature` (TLS 1.3 names `@assumed`) |
 | `CommonName` checked against the certificate | covered: `target_tls.feature` |
-| `CommonName@wildcardMatch`, `commonName.wildcardMatch` | not-supported (reported by `migrate-check` for a bundle; ignored in a target server record) |
-| SNI subject mismatch cannot be ignored | not-supported (`IgnoreValidationErrors` ignores it too) |
+| `CommonName@wildcardMatch`, `commonName.wildcardMatch` | covered (`@assumed` meaning): `target_tls_validation.feature` |
+| A name mismatch cannot be ignored with `IgnoreValidationErrors` | covered: `target_tls_validation.feature` |
 | `ref://` references for `KeyStore` and `TrustStore`; changing a reference needs no redeploy | covered: `target_mtls.feature`, `compat.feature` |
 | Flow variables in `Enabled`, `ClientAuthEnabled`, `KeyStore`, `KeyAlias`, `TrustStore` | covered: `target_mtls.feature` |
 | Handshake failure: `messaging.adaptors.http.flow.SslHandshakeFailed` | covered: `target_tls.feature` (status 503 `@assumed`) |
 | Target server `sSLInfo`: `enabled`, `clientAuthEnabled`, `keyStore`, `keyAlias`, `trustStore`, `ignoreValidationErrors`, `enforce`, `protocols`, `ciphers`, `commonName.value`; booleans bare or as strings | covered: `target_server_tls.feature` |
 | The target server's `sSLInfo` takes precedence over the endpoint's `SSLInfo` | covered: `target_server_tls.feature` |
 | A target server without `sSLInfo` uses the endpoint's | covered (`@assumed`): `target_server_tls.feature` |
-| Health monitor `UseTargetServerSSLInfo` | not-supported |
+| Health monitor `UseTargetServerSSLInfo` (default false) | covered: `health_monitor_tls.feature` |
 | A new certificate needs a new keystore and a reference change (expiry handling) | not-covered |
 | The `clientAuth` extended key usage requirement for client certificates | not-covered |
 
@@ -211,7 +216,7 @@ Scenarios are in `crates/gw-runtime/tests/features/`, against a TLS backend with
 
 | Behaviour | Status |
 |---|---|
-| Stop accepting; requests in flight finish within the grace period; idle connections close at once; the rest is cut off when it ends | covered: `crates/gw-runtime/tests/features/graceful_shutdown.feature` |
+| Stop accepting; requests in flight and their PostClientFlow finish within the grace period; idle connections close at once; the rest is cut off when it ends | covered: `crates/gw-runtime/tests/features/graceful_shutdown.feature` |
 | `rust-gateway run` does this on SIGTERM and SIGINT; `shutdown_grace_seconds` defaults to 30 | unit and end-to-end tests: `crates/gateway/tests/config.rs`, `tests/e2e/binary.rs` |
 
 ## Not yet tabled

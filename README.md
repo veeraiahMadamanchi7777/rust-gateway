@@ -105,9 +105,8 @@ Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
 - ServiceCallout does not support `LocalTargetConnection`, `SSLInfo` or `LoadBalancer`.
 - MessageLogging has no Syslog over TLS and no Cloud Logging.
 - JavaScript's `httpClient` and `crypto` objects are unfinished.
-- Targets: `CommonName` `wildcardMatch` and some transport properties (compression,
-  `use.proxy`, ...) are not applied; health monitors do not use TLS settings.
-  Without a `TrustStore` a backend must chain to a public CA.
+- Targets: some transport properties (`compression.algorithm`, `supports.http11`, ...)
+  are not applied. Without a `TrustStore` a backend must chain to a public CA.
 - `convert` leaves stale files in its output directory.
 
 ## Layout
