@@ -158,6 +158,22 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the backend received a request with the body:` + docstring
 - `Then the gateway called the URL "<url>"` (as the bundle named it)
 
+**After the response** (`steps/eventually.rs`, `steps/matching.rs`)
+
+- `Then the backend eventually receives <n> request(s)` (waits up to two seconds:
+  a call the flow did not wait for)
+- `Then the backend received a request with a body matching:` + regex docstring
+- `Then the backend received a request with a header "<name>" matching:` + regex docstring
+
+**Syslog** (`steps/syslog.rs`; a syslog server of the scenario, port `${syslog.port}`)
+
+- `Given a syslog server listening on UDP` / `TCP` / `TLS` (TLS: a certificate for
+  `localhost` the gateway's syslog client trusts)
+- `Given a syslog server listening on TCP that waits <n> ms before reading`
+- `Then the syslog server receives the line:` + docstring (waits up to three seconds)
+- `Then the syslog server receives a line matching:` + regex docstring
+- `Then the syslog server has received <n> line(s)` (now, without waiting)
+
 **Other backends** (`steps/stalled_backend.rs`, `steps/tls_backend.rs`)
 
 - `Given a backend that never accepts connections` (sets `${stalled.backend}`, a

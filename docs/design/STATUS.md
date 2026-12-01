@@ -97,10 +97,12 @@ Reported by the earlier sessions; none fixed here unless marked.
 - AccessEntity: developer, app, API product and consumer key only — **mostly fixed**: every
   documented identifier of those four; AppGroup, authorization code, request token, verifier and
   `consumerkey_scope` are refused by name.
-- ServiceCallout: `LocalTargetConnection`, `SSLInfo` and `LoadBalancer` unsupported.
-- MessageLogging: Syslog over TLS and Cloud Logging unsupported.
-- JavaScript: `httpClient` and `crypto` unfinished; the policy is behind the
-  `javascript` feature (`cargo build --features javascript`).
+- ServiceCallout: `LocalTargetConnection`, `SSLInfo` and `LoadBalancer` unsupported —
+  **fixed** (JavaScript and callouts session); Google `<Authentication>` is refused.
+- MessageLogging: Syslog over TLS and Cloud Logging unsupported — **TLS fixed**;
+  Cloud Logging is refused by name.
+- JavaScript: `httpClient` and `crypto` unfinished — **fixed**; the `javascript`
+  feature is on by default.
 - `validate` did not check policy kinds — **fixed**: it now checks them against the
   gateway's registry.
 - `convert` leaves stale files in the output directory.
@@ -289,8 +291,8 @@ files. Details of each:
   for a slow client request; 504 and Apigee's three retries for a connect timeout
   behind a load balancer; the client IP of a chained call is the original client's;
   proxy endpoint properties outside Apigee's reference (such as `allow.http10`) are
-  not judged by `migrate-check`; ServiceCallout does not use `SSLInfo` (it can,
-  through `HttpClient::exchange`, but `gw-policies` belongs to another session).
+  not judged by `migrate-check`; ServiceCallout does not use `SSLInfo` — **fixed**
+  by the JavaScript and callouts session, through `HttpClient::exchange`.
 - Gaps closed in a second pass: a name mismatch is no longer excused by
   `IgnoreValidationErrors`; `Enforce` for expired and self-signed certificates;
   `CommonName` `wildcardMatch` (assumed meaning: a leading `*.` matches a wildcard
@@ -302,3 +304,44 @@ files. Details of each:
   size limits (status and codes `@assumed`); the shutdown waits for PostClientFlow.
   Contract additions: `TlsOptions::{wildcard_match, no_session_resumption}`,
   `Environment::ssl_enforce`, `TargetContext::tls`.
+
+## JavaScript and callouts session (`claude/t1-javascript-callout`)
+
+- JavaScript: the object model of `reference/javascript-object-model` (context,
+  session for the whole request, request and response with `asJSON`, `asXML`,
+  `asForm` and `url`, properties, print, crypto with `dateFormat`, httpClient with
+  Request, exchanges and callbacks) and the policy page's faults. The JavaScript
+  half of the model is in `extension/javascript/prelude/`, the native half in
+  `host.rs`.
+- Engines are reused: each policy's scripts are checked at deployment; on each
+  worker thread an engine (QuickJS runtime, object model, compiled program) is built
+  on first use and kept until its policy is dropped. What a script leaves on the
+  global object is removed after each run; an engine stopped by `timeLimit` is
+  thrown away. `cargo bench -p gw-policies --bench javascript_engine`: about 20 µs
+  per execution reused, about 1.3 ms when the engine is built (the old cost of
+  every request); 64x.
+- The `javascript` feature is on by default in the gateway binary (it already was,
+  through gw-policies' defaults). QuickJS needs a C compiler; rquickjs-sys ships its
+  bindings, so no libclang. `--no-default-features --features redis` leaves it out.
+- ServiceCallout: `LoadBalancer` over the environment's target servers (algorithms,
+  `MaxFailures`, `IsFallback`, `RetryEnabled`; the server records are read on the
+  first call and the policy is rebuilt when they change), `LocalTargetConnection`,
+  `SSLInfo` (the runtime's reader, moved to `gw_kit::SslInfo` unchanged), and no
+  `<Response>`: the call is started and the flow does not wait.
+- MessageLogging: the line is framed and put in a buffer of 2500 per policy; a
+  background task writes it (keeping its TCP or TLS connection), so logging never
+  delays or fails a request. Lines are dropped when the buffer is full. Syslog over
+  TLS trusts the web roots, `SSL_CERT_FILE` and `message_logging::trust_also`; its
+  `KeyStore` and `TrustStore` are not read (reported).
+- FlowCallout: `apigee.edge.sharedflow.name` while the shared flow runs.
+- Contract additions: `gw_core::ports::FlowInvoker::call_proxy` (default refuses) and
+  `LocalProxy`; `gw_kit::{TargetServerRecord, JavaDateFormat, TimeZone, SslInfo}`
+  (`SslInfo` moved from gw-runtime, which re-exports it); `TargetServerRecord::ssl`.
+- Assumed (tagged in the features): the time limit's fault code; which errors are
+  `ScriptExecutionFailedLineNumber` and `ScriptSecurityError`; the unformatted syslog
+  layout and the ALERT/ERROR/WARN priorities; `expectedcn`; a `Request` body argument;
+  `print()` output kept in `javascript.{policy}.print`.
+- Not done: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, the JavaScript policy's
+  `<SSLInfo>`, E4X syntax, `apigee.edge.flowhook.name`, Cloud Logging, Google
+  authentication in ServiceCallout, time zones beyond UTC, fixed offsets and the US
+  zones in `crypto.dateFormat`.

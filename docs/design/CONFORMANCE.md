@@ -80,11 +80,34 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 
 ## JavaScript (`reference/policies/javascript-policy`, `reference/javascript-object-model`)
 
+Files: `javascript_policy.feature`, `javascript_object_model.feature`, `javascript_httpclient.feature`.
+
 | Behaviour | Status |
 |---|---|
-| `<ResourceURL>jsc://...`, `context.getVariable` / `setVariable`, `properties.<name>` | covered: `compat.feature` |
-| `IncludeURL`, `timeLimit`, `ScriptExecutionFailed`, the `request` / `response` objects | not-covered |
-| `httpClient`, `crypto` | not-supported (unfinished) |
+| `<ResourceURL>jsc://...`, `context.getVariable` / `setVariable`, `properties.<name>` | covered: `compat.feature`, `javascript_object_model.feature` |
+| The three documented samples: target-rewrite, the property sample, the `<Source>` sample | covered: `javascript_policy.feature` |
+| `<Source>` wins over `<ResourceURL>`; `<IncludeURL>` files run first, in order | covered: `javascript_policy.feature` |
+| `timeLimit`: "Javascript runtime exceeded limit of Nms"; the default when absent (200 ms) | covered (fault code and default `@assumed`): `javascript_policy.feature` |
+| `ScriptExecutionFailed` with `Type: message. (file:line)` for RangeError, ReferenceError, SyntaxError, TypeError, URIError | covered: `javascript_policy.feature` |
+| A thrown non-error value; `ScriptExecutionFailedLineNumber`; `ScriptSecurityError` | covered (`@assumed`: which errors get which code): `javascript_policy.feature` |
+| `fault.name`, `javascript.{policy}.failed`, the documented fault rule | covered: `javascript_policy.feature` |
+| Deployment errors `InvalidResourceUrlFormat`, `InvalidResourceUrlReference`, `WrongResourceType`, `NoResourceURLOrSource` | covered: `javascript_policy.feature` |
+| `context.flow` in the four flows, with the page's two examples | covered: `javascript_object_model.feature` |
+| `context.session` across the policies of one request, empty for the next | covered: `javascript_object_model.feature` |
+| `context.removeVariable`; `setVariable("target.url")` | covered: `javascript_object_model.feature` |
+| Request `headers`, `queryParams` (multi-value, `[i]`, `length()`), `method`, `body.asJSON`, `body.asForm`, `url` read and set | covered: `javascript_object_model.feature` |
+| Response `headers`, `status.code`, `status.message`, `content` read and set | covered: `javascript_object_model.feature` |
+| `content.asXML` as a string (comments removed) and walked by element name | covered (E4X `.@attr` is not parsed; `['@attr']` reads an attribute): `javascript_object_model.feature` |
+| `properties` (the JS-1 and JS-2 examples), read-only between requests | covered (read-only `@assumed`): `javascript_object_model.feature` |
+| `print()` (the debug example) | covered (output kept in `javascript.{policy}.print`, `@assumed`: no Debug tool) |
+| `crypto.getSHA1`, `getSHA256`, `getSHA512`, `getMD5`, `getHash`, `update`, `digest`, `digest64`; the crypto sample | covered: `javascript_object_model.feature` |
+| `crypto.dateFormat(format, [timezone], [time])` with the page's patterns | covered: `javascript_object_model.feature` (zones: UTC, GMT offsets, US zones) |
+| `httpClient.get`, `send`, `Request`, the exchange (`isComplete`, `waitForComplete`, `isSuccess`, `isError`, `getResponse`, `getError`), callbacks, parallel requests | covered: `javascript_httpclient.feature` |
+| 4xx/5xx is not an `isError()`; a refused connection is | covered: `javascript_httpclient.feature` |
+| `Request(url, verb, headers, body)`; waiting counts towards `timeLimit` | covered (`@assumed`): `javascript_httpclient.feature` |
+| `crypto.wsSecRsaSign`, `crypto.wsSecRsaValidate` | not-supported (a call fails and says so; `@gateway-only` scenario) |
+| `<SSLInfo>` for httpClient, `languageVersion` | not-supported (reported by `migrate-check`) |
+| `request.content.asJSON` converting large integers in place | not-covered |
 
 ## FlowCallout and shared flows (`reference/policies/flow-callout-policy`)
 
@@ -92,7 +115,58 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 |---|---|
 | The shared flow's steps run in the calling proxy's flow | covered: `compat.feature` |
 | A fault in the shared flow stops the proxy with that fault | covered: `compat.feature` |
-| `<Parameters>`; flow hooks | not-covered |
+| The String-Handler sample with `<Parameters>` | covered: `flow_callout.feature` |
+| `<Parameter>` with `value`, `ref`, a literal and a `{variable}` | covered: `flow_callout.feature` |
+| Parameters "visible only during the shared flow's execution" | covered: `flow_callout.feature` |
+| `apigee.edge.sharedflow.name` during the shared flow, and only then | covered: `flow_callout.feature` |
+| One shared flow calling another | covered: `flow_callout.feature` |
+| `flow.SharedFlowNotFound`, 500 | covered: `flow_callout.feature` |
+| A FlowCallout without `<SharedFlowBundle>` is refused at deployment | covered (`@assumed`): `flow_callout.feature` |
+| `apigee.edge.flowhook.name`; flow hooks | not-covered |
+
+## ServiceCallout (`reference/policies/service-callout-policy`)
+
+Files: `service_callout.feature`, `service_callout_tls.feature`.
+
+| Behaviour | Status |
+|---|---|
+| `<Request>` built inline (`Set`, `Add`, `Copy`), or from a variable made earlier (the geocoding samples) | covered |
+| `clearPayload` (default true) and `variable` (default `servicecallout.request`) | covered |
+| `IgnoreUnresolvedVariables` (default false) | covered |
+| `<Response>`: the response kept in the named variable, its headers and content as variables | covered |
+| No `<Response>`: the call is made, the flow does not wait, a failure is not seen | covered |
+| `<Timeout>` (default 55000): a slower service fails the policy with 500 | covered |
+| `<URL>` with variables; `servicecallout.requesturi`, `servicecallout.{policy}.target.url` | covered |
+| `<LoadBalancer>` with target servers and `<Path>` (the documented sample) | covered; `Weighted`, `MaxFailures`, `IsFallback`, `RetryEnabled` by unit tests only |
+| `<LocalTargetConnection>` by `<APIProxy>`/`<ProxyEndpoint>` and by `<Path>` | covered (`compat/data-manager`) |
+| `<SSLInfo>`: one-way, two-way with `ref://` key store, trust store; a target server's `sSLInfo` | covered: `service_callout_tls.feature` |
+| `servicecallout.{policy}.expectedcn` | covered (`@assumed`: the CommonName or the URL host) |
+| `ExecutionFailed` (error status, unreachable, untrusted certificate), `RequestVariableNotMessageType` (the documented error response), `RequestVariableNotRequestMessageType` | covered |
+| `servicecallout.{policy}.failed` in a fault rule | covered |
+| Deployment errors `URLMissing`, `ConnectionInfoMissing`, `InvalidTimeoutValue` | covered |
+| `<HTTPTargetConnection>/<Authentication>` (`GoogleAccessToken`, `GoogleIDToken`), `googletoken.EmptyIDTokenAudience`, `GoogleTokenGenerationFailure`, `FAILED_PRECONDITION`, `PERMISSION_DENIED` | not-supported (refused by name; `@gateway-only` scenario) |
+| `<HTTPTargetConnection>/<Properties>` other than `success.codes` (such as `request.retain.headers`) | not-covered |
+
+## MessageLogging (`reference/policies/message-logging-policy`)
+
+File: `message_logging.feature`.
+
+| Behaviour | Status |
+|---|---|
+| The Syslog sample (TCP, `FormatMessage`, `DateFormat`, `logLevel` ALERT) | covered |
+| Defaults: UDP, port 514, host localhost, `FormatMessage` false (priority and date kept), `DateFormat` `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, `logLevel` INFO (`<14>`) | covered (unformatted layout `@assumed`) |
+| `FormatMessage` true: `<pri>1 date uuid Apigee - - - message` | covered |
+| `PayloadOnly` overrides `FormatMessage` | covered |
+| `logLevel` ALERT, ERROR, WARN change the priority | covered (`@assumed`: severities 1, 3, 4) |
+| Default variable values: `{var:default}` and `defaultVariableValue` | covered |
+| The Syslog over TLS sample; an empty `SSLInfo` means no TLS; TLS needs TCP (`InvalidProtocol`) | covered |
+| Logging is asynchronous: a slow or unreachable syslog server never delays or fails the call | covered |
+| In the PostClientFlow with `message.*` | covered |
+| `InvalidJsonMessage`, `messagelogging.{policy}.failed`, `messagelogging.failed`, the documented fault rule | covered |
+| `InvalidProtocol`, `InvalidPort` | covered |
+| `StepDefinitionExecutionFailed` | not-covered (nothing in this policy raises it) |
+| `<SSLInfo>` key store and trust store | not-supported (reported by `migrate-check`) |
+| `<CloudLogging>`, `InvalidGoogleCloudLogName`, `TooManyPendingLoggingRequest` | not-supported (refused at deployment; `@gateway-only` scenarios) |
 
 ## Runtime: flows, faults, targets (`fundamentals/`, `reference/`)
 
@@ -890,8 +964,7 @@ tagged `@assumed` because the page does not state the expected value.
 No scenario and no table yet; the session that touches one adds it: ResponseCache,
 PopulateCache, LookupCache, InvalidateCache, ResetQuota, BasicAuthentication,
 AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC,
-JSONThreatProtection, ServiceCallout, MessageLogging,
-AssertCondition, the management API (except `GET apiproducts` paging).
+JSONThreatProtection, AssertCondition, the management API (except `GET apiproducts` paging).
 
 ## Apigee Maven plugins (their READMEs and samples on GitHub, not `docs.cloud.google.com`)
 
