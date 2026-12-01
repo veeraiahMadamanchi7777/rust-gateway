@@ -7,6 +7,7 @@
 pub mod context;
 pub mod element;
 pub mod fault;
+pub mod flow_signals;
 pub mod headers;
 pub mod message;
 pub mod observer;
@@ -20,6 +21,7 @@ pub mod variables;
 pub use context::MessageContext;
 pub use element::Element;
 pub use fault::Fault;
+pub use flow_signals::SKIP_TO_RESPONSE;
 pub use headers::Headers;
 pub use message::Message;
 pub use observer::FlowObserver;

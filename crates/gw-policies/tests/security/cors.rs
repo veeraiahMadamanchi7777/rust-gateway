@@ -44,7 +44,7 @@ async fn an_accepted_preflight_is_answered_by_the_policy() {
         header("Access-Control-Allow-Credentials").as_deref(),
         Some("true")
     );
-    assert_eq!(var(&ctx, gw_kit::SKIP_TO_RESPONSE), Value::Bool(true));
+    assert_eq!(var(&ctx, gw_core::SKIP_TO_RESPONSE), Value::Bool(true));
     assert_eq!(cors(&ctx, "request.type"), Value::from("PRE_FLIGHT"));
     assert_eq!(cors(&ctx, "preflight.accepted"), Value::Bool(true));
     assert_eq!(cors(&ctx, "request.method"), Value::from("PUT"));
@@ -69,7 +69,7 @@ async fn a_preflight_that_is_not_allowed_gets_no_cors_headers() {
             ctx.response.headers.get("Access-Control-Allow-Origin"),
             None
         );
-        assert_eq!(var(&ctx, gw_kit::SKIP_TO_RESPONSE), Value::Bool(true));
+        assert_eq!(var(&ctx, gw_core::SKIP_TO_RESPONSE), Value::Bool(true));
     }
     let mut ctx = preflight(&world, ORIGIN, "PUT");
     ctx.request
@@ -92,7 +92,7 @@ async fn an_actual_request_gets_its_cors_headers_on_the_response() {
         cors(&ctx, "request.origin"),
         Value::from("https://partner.example")
     );
-    assert_eq!(var(&ctx, gw_kit::SKIP_TO_RESPONSE), Value::Null);
+    assert_eq!(var(&ctx, gw_core::SKIP_TO_RESPONSE), Value::Null);
 
     ctx.response = Message::response(200);
     ctx.in_response = true;
@@ -121,7 +121,7 @@ async fn without_generate_preflight_response_only_variables_are_set() {
         Value::from("GET, PUT, POST, DELETE")
     );
     assert_eq!(ctx.response.status, 0);
-    assert_eq!(var(&ctx, gw_kit::SKIP_TO_RESPONSE), Value::Null);
+    assert_eq!(var(&ctx, gw_core::SKIP_TO_RESPONSE), Value::Null);
 }
 
 #[tokio::test]

@@ -3,7 +3,7 @@
 //!
 //! In the request flow the policy records its decision in the
 //! `cross_origin_resource_sharing.*` variables; a preflight is answered at
-//! once (`gw_kit::SKIP_TO_RESPONSE`). The response headers of an actual
+//! once (`gw_core::SKIP_TO_RESPONSE`). The response headers of an actual
 //! request are added by [`apply_response_headers`], which the policy runs
 //! when it executes in the response flow and which the runtime calls
 //! just before every response is sent, error responses included.
@@ -14,9 +14,10 @@ mod decision;
 use async_trait::async_trait;
 use config::CorsConfig;
 use decision::Decision;
+use gw_core::SKIP_TO_RESPONSE;
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef, Variables};
 use gw_expr::Template;
-use gw_kit::{variable_text, SKIP_TO_RESPONSE};
+use gw_kit::variable_text;
 use std::sync::Arc;
 
 gw_kit::fault_catalog! { "steps.cors" =>

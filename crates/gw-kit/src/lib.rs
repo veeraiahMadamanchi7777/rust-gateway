@@ -6,7 +6,7 @@
 mod config;
 /// Credentials, keys and JWTs.
 mod crypto;
-/// Fault catalogs and flow signals.
+/// Fault catalogs.
 mod faults;
 /// Messages, flow variables and message mutation.
 mod message;

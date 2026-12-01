@@ -1,10 +1,10 @@
 //! A policy that has answered the request itself (a ResponseCache hit, a
-//! CORS preflight) sets `gw_kit::SKIP_TO_RESPONSE`: the rest of the request
+//! CORS preflight) sets `gw_core::SKIP_TO_RESPONSE`: the rest of the request
 //! flow and the backend call are skipped and the response flows run.
 
 mod support;
 
-use gw_kit::SKIP_TO_RESPONSE;
+use gw_core::SKIP_TO_RESPONSE;
 use support::*;
 
 fn skip() -> gw_core::PolicyDef {

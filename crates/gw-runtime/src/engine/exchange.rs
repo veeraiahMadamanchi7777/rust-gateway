@@ -101,7 +101,7 @@ pub async fn run(
     if ctx.response.status == 0 {
         ctx.response.status = 200;
     }
-    gw_kit::apply_cors_response_headers(&mut ctx);
+    (matched.env.response_hook)(&mut ctx);
     Handled {
         response: ctx.response.clone(),
         body,
