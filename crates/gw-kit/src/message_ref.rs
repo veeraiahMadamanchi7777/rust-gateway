@@ -20,6 +20,18 @@ impl MessageRef {
         }
     }
 
+    /// A name taken exactly as written: no trimming, and an empty name is
+    /// a custom message called `""`. The threat protection policies'
+    /// `<Source>`.
+    pub fn parse_exact(name: &str) -> Self {
+        match name {
+            "request" => MessageRef::Request,
+            "response" => MessageRef::Response,
+            "message" => MessageRef::Message,
+            other => MessageRef::Named(other.to_string()),
+        }
+    }
+
     /// An optional configured name; absent means `message`.
     pub fn parse_or_message(name: Option<&str>) -> Self {
         name.map_or(MessageRef::Message, MessageRef::parse)
@@ -44,11 +56,21 @@ impl MessageRef {
     }
 
     /// The message for reading. The response does not exist before the
-    /// response flow starts, and a custom message not before it is created.
+    /// response flow starts (unless a policy wrote it), and a custom
+    /// message not before it is created.
     pub fn get<'a>(&self, ctx: &'a MessageContext) -> Option<&'a Message> {
+        self.read(ctx, ResponseFrom::FirstWrite)
+    }
+
+    /// As [`get`](Self::get), with the rule for when the response exists.
+    pub fn read<'a>(&self, ctx: &'a MessageContext, from: ResponseFrom) -> Option<&'a Message> {
+        let response = match from {
+            ResponseFrom::FirstWrite => response_exists(ctx),
+            ResponseFrom::ResponseFlow => ctx.in_response,
+        };
         match self {
             MessageRef::Request => Some(&ctx.request),
-            MessageRef::Response => response_exists(ctx).then_some(&ctx.response),
+            MessageRef::Response => response.then_some(&ctx.response),
             MessageRef::Message => Some(ctx.current_message()),
             MessageRef::Named(name) => ctx.messages.get(name),
         }
@@ -77,6 +99,15 @@ impl MessageRef {
             }
         }
     }
+}
+
+/// When `response` can be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResponseFrom {
+    /// From the response flow, or earlier once a policy has written it.
+    FirstWrite,
+    /// Only in the response flow (the threat protection policies).
+    ResponseFlow,
 }
 
 fn response_exists(ctx: &MessageContext) -> bool {

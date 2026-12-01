@@ -10,7 +10,7 @@ mod message_ref;
 mod pattern_extractor;
 mod strict_template;
 
-pub use message_ref::MessageRef;
+pub use message_ref::{MessageRef, ResponseFrom};
 pub use pattern_extractor::{PatternExtractor, PatternStyle};
 pub use strict_template::{render_checked, render_strict};
 
@@ -43,10 +43,8 @@ pub use ref_or_value::RefOrValue;
 pub mod civil_time;
 
 mod json_path;
-mod source_message;
 
 pub use json_path::JsonPath;
-pub use source_message::source_message;
 
 mod text_encoding;
 

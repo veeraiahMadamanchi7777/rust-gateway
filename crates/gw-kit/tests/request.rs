@@ -3,9 +3,14 @@
 
 use gw_core::{Element, Message, MessageContext, Value, Variables};
 use gw_kit::{
-    form_param, set_variable, source_message, CacheKeyBuilder, CredentialSource, ElementReader,
-    MessageReach,
+    form_param, set_variable, CacheKeyBuilder, CredentialSource, ElementReader, MessageReach,
+    MessageRef, ResponseFrom,
 };
+
+/// A threat protection policy's `<Source>`.
+fn source<'a>(ctx: &'a MessageContext, name: &str) -> Option<&'a Message> {
+    MessageRef::parse_exact(name).read(ctx, ResponseFrom::ResponseFlow)
+}
 
 fn ctx() -> MessageContext {
     let mut request = Message::request("POST", "/token");
@@ -100,21 +105,18 @@ fn assigning_a_message_variable_changes_the_message() {
 fn a_source_names_the_message_for_the_current_flow() {
     let mut ctx = ctx();
     assert_eq!(
-        source_message(&ctx, "message").map(|m| m.verb.as_str()),
+        source(&ctx, "message").map(|m| m.verb.as_str()),
         Some("POST")
     );
     assert!(
-        source_message(&ctx, "response").is_none(),
+        source(&ctx, "response").is_none(),
         "no response in the request flow"
     );
-    assert!(source_message(&ctx, "calloutResponse").is_none());
+    assert!(source(&ctx, "calloutResponse").is_none());
     ctx.in_response = true;
     ctx.response.status = 200;
-    assert_eq!(source_message(&ctx, "message").map(|m| m.status), Some(200));
+    assert_eq!(source(&ctx, "message").map(|m| m.status), Some(200));
     ctx.messages
         .insert("calloutResponse".into(), Message::response(404));
-    assert_eq!(
-        source_message(&ctx, "calloutResponse").map(|m| m.status),
-        Some(404)
-    );
+    assert_eq!(source(&ctx, "calloutResponse").map(|m| m.status), Some(404));
 }
