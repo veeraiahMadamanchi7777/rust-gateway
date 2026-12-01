@@ -1071,7 +1071,7 @@ name), `gateway_requests_in_flight`, `gateway_snapshot_reloads_total`,
 
 Scenarios are in `management_keystores.feature`, `management_keystore_aliases.feature` and
 `management_keystores_tls.feature`. A keystore is one `EntityKind::Keystore` record holding its
-aliases (`gw_kit::entities::Keystore`), the record the runtime reads.
+aliases (`gw_domain::entities::Keystore`), the record the runtime reads.
 
 | Behaviour | Status |
 |---|---|
@@ -1096,7 +1096,7 @@ aliases (`gw_kit::entities::Keystore`), the record the runtime reads.
 ## Management API: references (`reference/apis/apigee/rest/v1/organizations.environments.references`)
 
 Scenarios are in `management_references.feature` and `management_references_tls.feature`. Stored as
-the `EntityKind::Reference` record (`gw_kit::entities::Reference`) the runtime reads for `ref://`.
+the `EntityKind::Reference` record (`gw_domain::entities::Reference`) the runtime reads for `ref://`.
 
 | Behaviour | Status |
 |---|---|

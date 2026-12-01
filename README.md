@@ -150,8 +150,9 @@ Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
 crates/gw-core      contracts and ports         crates/gw-policies  the policies
 crates/gw-expr      conditions, templates       crates/gw-runtime   the request path
 crates/gw-bundle    bundles                     crates/gw-control   records, snapshot loader
-crates/gw-kit       shared building blocks      crates/gw-mgmt      management API
-crates/gw-store     memory, file, Redis         crates/gateway      the binary, e2e tests
-crates/gw-testkit   test helpers                examples/           bundles and config
-crates/gw-bdd       Cucumber harness and steps  compat/             Apigee-style bundles
+crates/gw-domain    shared records (keys, apps) crates/gw-mgmt      management API
+crates/gw-kit       shared building blocks      crates/gateway      the binary, e2e tests
+crates/gw-store     memory, file, Redis         examples/           bundles and config
+crates/gw-testkit   test helpers                compat/             Apigee-style bundles
+crates/gw-bdd       Cucumber harness and steps
 ```

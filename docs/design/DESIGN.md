@@ -44,41 +44,59 @@ additions made after the first version of this plan.
 
 ## Reusable kit (`gw-kit`) — built before any policy
 
-Each item is used by at least two features, which is why it is shared:
+Each item is used by at least two features, which is why it is shared. The kit is grouped
+into folders by job (`crates/gw-kit/src/<group>/`); every public name is importable from the
+crate root.
 
-| Kit module | Used by |
-|---|---|
-| `ElementReader` (required/optional text, bool, int, duration, template) | every policy, endpoints, target servers |
-| `RefOrValue<T>` — the `<X ref="var">default</X>` idiom | Quota, SpikeArrest, caches, JWT, KVM, ServiceCallout |
-| `MessageMutator` — Add / Set / Copy / Remove of headers, query, form, payload, status, verb | AssignMessage, RaiseFault, ServiceCallout request, fault responses |
-| `MessageRef` — resolve `request`, `response`, `message` or a named custom message | ExtractVariables, threat protection, transforms, JavaScript |
-| `PatternExtractor` — `{name}` capture patterns | ExtractVariables, path matching |
-| `RateWindow` + `CounterStore` | SpikeArrest, Quota, ResetQuota, LLM-style limits later |
-| `CacheKeyBuilder` + `CacheStore` | ResponseCache, PopulateCache, LookupCache, InvalidateCache, KVM read cache |
-| `OutboundCall` — one HTTP call with TLS, timeout, load balancer | target endpoint, ServiceCallout, health monitor, JavaScript `httpClient` |
-| `CredentialSource` — read a key or token from header, query or variable | VerifyAPIKey, OAuthV2, BasicAuthentication, JWT |
-| `JwtCodec` | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
-| `fault!` catalog — name, error code, status, message per fault | every policy and the runtime |
-| `XPath`, `XmlDoc` — XPath 1.0 over `roxmltree`, with declared namespace prefixes (what is and is not supported: `gw-kit/src/xpath/mod.rs`) | ExtractVariables, RegularExpressionProtection |
-| `inner_content` — a `<Payload>` as it was written (`Element::raw`) | AssignMessage, RaiseFault, ServiceCallout request |
-| `gw-testkit` (dev only): mock backend, bundle builder, fake clock, in-memory stores | every crate's tests |
+| Group | Kit module | Used by |
+|---|---|---|
+| `config` | `ElementReader` (required/optional text, bool, int, duration, template) | every policy, endpoints, target servers |
+| `config` | `RefOrValue<T>` — the `<X ref="var">default</X>` idiom | Quota, SpikeArrest, caches, JWT, KVM, ServiceCallout |
+| `config` | `render_strict`, `render_checked` — templates whose variables must resolve | AssignMessage, RaiseFault, ServiceCallout, ExtractVariables |
+| `config` | `inner_content` — a `<Payload>` as it was written (from `Element::raw`, entities decoded; text or rebuilt XML when there is no raw content) | AssignMessage, RaiseFault, ServiceCallout request |
+| `message` | `MessageMutator` — Add / Set / Copy / Remove of headers, query, form, payload, status, verb | AssignMessage, RaiseFault, ServiceCallout request, fault responses |
+| `message` | `MessageRef` — resolve `request`, `response`, `message` or a named custom message | ExtractVariables, threat protection, transforms, JavaScript |
+| `message` | `set_variable` (`MessageReach`) — write a flow variable so that message names change the message | AssignMessage, JavaScript, BasicAuthentication |
+| `message` | `PatternExtractor` — `{name}` capture patterns; `JsonPath`; `form`; `ConversionIo` | ExtractVariables, path matching, JSONToXML, XMLToJSON |
+| `faults` | `FaultSpec` and `fault_catalog!` — name, error code, status, message per fault | every policy |
+| `traffic` | `RateWindow` + `CounterStore` | SpikeArrest, Quota, ResetQuota |
+| `traffic` | `CacheKeyBuilder` + `CacheStore`; `kvm_cache` | ResponseCache, PopulateCache, LookupCache, InvalidateCache, KVM read cache, management API |
+| `crypto` | `CredentialSource` — read a key or token from header, query or variable | VerifyAPIKey, OAuthV2, BasicAuthentication, JWT |
+| `crypto` | `JwtCodec` | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
+| `time` | `civil_time`, `parse_http_date`, `JavaDateFormat`, `TimeZone` | Quota, caches, JWT, JavaScript `crypto.dateFormat`, MessageLogging |
+| `xml` | `XPath`, `XmlDoc` — XPath 1.0 over `roxmltree`, with declared namespace prefixes (what is and is not supported: `gw-kit/src/xml/xpath/mod.rs`) | ExtractVariables, RegularExpressionProtection |
+| `net` | `SslInfo` (`<SSLInfo>`); `apply_cors_response_headers` | targets, ServiceCallout, MessageLogging; CORS and the gateway's response hook |
 
-## Crate layout (replaces the earlier table)
+Outbound HTTP goes through the `HttpClient` port in `gw-core`, not a kit module. The records
+several crates share (consumer records, keystores, target servers) are in `gw-domain`, not
+the kit. `gw-testkit` (dev only) holds the mock backend, test CA, fake clock and in-memory
+services every crate's tests use.
+
+## Crate layout
 
 Dependencies point one way only, top to bottom:
 
 ```
-gw-core      values, Element, Fault, message + context types, ports (traits)
-gw-expr      conditions, templates, path/glob patterns          -> core
-gw-bundle    typed bundle model, XML/YAML loaders, validation   -> core, expr
-gw-kit       the reusable building blocks above                 -> core, expr
-gw-store     memory, file and Redis adapters for the ports      -> core
-gw-policies  one file per policy, built only from kit pieces    -> core, expr, kit
-gw-runtime   listener, router, StepRunner, targets, observers   -> all above
-gw-mgmt      management REST API                                -> core, bundle, store
-gateway      binary: wiring only (registry, adapters, config)
-gw-testkit   shared test helpers (dev-dependency)
+gw-core      values, Element, Fault, message + context types, ports (traits),
+             SKIP_TO_RESPONSE
+gw-expr      conditions, templates, path/glob patterns           -> core
+gw-bundle    typed bundle model, XML/YAML loaders, validation    -> core, expr
+gw-domain    shared records: consumers, tokens, keystores,
+             references, TLS stores, target servers; their cache -> core
+gw-store     memory, file and Redis adapters for the ports       -> core
+gw-kit       the reusable building blocks above, by group        -> core, expr, domain
+gw-policies  one file per policy, built from kit pieces          -> core, expr, domain, kit, store
+gw-runtime   listener, router, StepRunner, targets, observers    -> core, expr, bundle, domain, kit
+gw-control   control-plane records, StoreLoader, VersionCheck    -> core, bundle, runtime
+gw-mgmt      management REST API                                 -> core, bundle, domain, kit,
+                                                                    control, runtime
+gateway      binary: wiring (registry, adapters, config, hooks)  -> all of the above
+gw-testkit   shared test helpers (dev-dependency)                -> core, store
+gw-bdd       Cucumber harness and step library (dev-dependency)  -> gateway and below
 ```
+
+The runtime takes from gw-kit only `SslInfo`; the CORS headers reach it as a response hook
+the gateway registers (`DeploymentBuilder::with_response_hook`).
 
 `gw-policies` never depends on `gw-runtime`: policies see only the `Policy` trait and the
 context from `gw-core`. That is what makes them testable alone and safe to write in parallel.

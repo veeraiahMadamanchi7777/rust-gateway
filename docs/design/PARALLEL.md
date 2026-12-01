@@ -2,20 +2,33 @@
 
 Five sessions build on the contracts in `gw-core`, `gw-expr`, `gw-bundle::model`
 and `gw-kit::ElementReader`. Those are frozen: do not rename or remove anything in
-them. If a contract is missing something, add to it (new method with a default, new
-field, new file) and say so in your final report.
+them. If a contract is missing something, propose the addition (new method with a
+default, new field, new file) to the crate's owner, as described below, and say so
+in your final report.
 
 | Branch | Owns | Must not touch |
 |---|---|---|
 | `claude/gw-bundle` | `crates/gw-bundle` except `src/model/`; `crates/gateway` (CLI `validate`, `convert`); `examples/` | other crates |
 | `claude/gw-store` | `crates/gw-store`, `crates/gw-testkit` | other crates |
-| `claude/gw-policies-traffic-security` | `crates/gw-policies/src/{traffic,security}`, kit files it adds | mediation, extension |
-| `claude/gw-policies-mediation-extension` | `crates/gw-policies/src/{mediation,extension}`, kit files it adds | traffic, security |
+| `claude/gw-policies-traffic-security` | `crates/gw-policies/src/{traffic,security}` | mediation, extension |
+| `claude/gw-policies-mediation-extension` | `crates/gw-policies/src/{mediation,extension}` | traffic, security |
 | `claude/gw-runtime` | `crates/gw-runtime` | other crates |
 
-Shared files (`Cargo.toml` workspace members, `crates/gw-kit/src/lib.rs`,
+Shared files (`Cargo.toml` workspace members,
 `crates/gw-policies/src/{lib,registry}.rs`): only add lines, never reorder or
 rewrite, so the branches merge cleanly.
+
+## Shared crates have a single owner
+
+`gw-core`, `gw-kit` and `gw-domain` are used by every other crate, and parallel
+sessions that each add to them end up with several versions of the same helper.
+Each of these crates has one owner session at a time, named when the sessions are
+started. Every other session proposes an addition instead of editing the crate:
+it says in its final report what it needs (the name, the signature, the two or
+more places that use it) and, until the owner has added it, keeps its own copy
+private to its crate. The owner checks the proposal against what is already
+there, adds it (or points to the existing piece), and records it in
+`DESIGN.md`'s kit table or the crate's `lib.rs`.
 
 ## Rules for every session
 
@@ -44,7 +57,8 @@ tables, `docs/design/BDD.md`'s catalogue): only add lines.
    scenario.
 2. **Size limits.** No file over 200 lines, no function over 40.
    `./scripts/check-sizes.sh` must pass before every commit.
-3. **Reuse.** Anything two files need goes into `gw-kit` as its own small file. Read
+3. **Reuse.** Anything two files need belongs in `gw-kit` (or a shared record in
+   `gw-domain`), proposed to the crate's owner as above. Read
    `docs/design/DESIGN.md` first for the patterns and the kit list.
 4. **Finish clean.** `cargo test --workspace`, `cargo fmt --check` and
    `./scripts/check-sizes.sh` all pass; commit; push to your branch only. Do not open a
