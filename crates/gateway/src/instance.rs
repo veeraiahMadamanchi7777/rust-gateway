@@ -152,7 +152,7 @@ impl Instance {
         let traffic = bind(config.traffic.listen, "traffic").await?;
         let server = gw_runtime::serve(traffic, gateway, tls(config)?);
         let check = Arc::new(BuildCheck::new(loader.clone(), builder));
-        let state = management_state(config, &stores, check)?;
+        let state = management_state(config, &stores, check)?.with_trace(observe.trace.clone());
         let management = bind(config.management.listen, "management").await?;
         let management_addr = management.local_addr().map_err(text)?;
         tasks.push(serve_management(management, state, &observe));

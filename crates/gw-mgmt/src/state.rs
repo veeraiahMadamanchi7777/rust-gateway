@@ -14,6 +14,11 @@ pub struct MgmtState {
     /// The cache the policies read through, so a write to a key value
     /// map can drop what KeyValueMapOperations cached of it.
     pub cache: Option<Arc<dyn CacheStore>>,
+    /// The gateway's trace observer, which debug sessions record through;
+    /// without it, debug sessions cannot be created.
+    pub trace: Option<Arc<gw_runtime::TraceObserver>>,
+    /// The debug sessions created through this process.
+    pub debug: Arc<crate::resources::debug_store::DebugStore>,
 }
 
 impl MgmtState {
@@ -30,6 +35,8 @@ impl MgmtState {
             admin_token: admin_token.to_string(),
             deploy_check: None,
             cache: None,
+            trace: None,
+            debug: Arc::default(),
         }
     }
 
@@ -40,6 +47,11 @@ impl MgmtState {
 
     pub fn with_cache(mut self, cache: Arc<dyn CacheStore>) -> Self {
         self.cache = Some(cache);
+        self
+    }
+
+    pub fn with_trace(mut self, trace: Arc<gw_runtime::TraceObserver>) -> Self {
+        self.trace = Some(trace);
         self
     }
 

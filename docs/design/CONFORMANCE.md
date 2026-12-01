@@ -1162,6 +1162,27 @@ Scenarios are in `management_environments.feature` and `management_deployment_li
 | `deployments.list` (organization) and `environments.deployments.list` with `sharedFlows` | covered |
 | `apis.deployments.list`, `sharedflows.deployments.list`, `environments.apis.deployments.list`, `apis.revisions.deployments.list` (and the shared flow forms) | covered (the shared flow forms of the last two by the same code, no scenario) |
 
+## Management API: debug sessions (`reference/apis/apigee/rest/v1/organizations.environments.apis.revisions.debugsessions`, `....data`)
+
+Scenarios are in `management_debug_sessions.feature`. A session records through the gateway's
+`TraceObserver`, in the process that serves the management call.
+
+| Behaviour | Status |
+|---|---|
+| `create`: `DebugSession` with defaults `validity` 10, `count` 10, `tracesize` 5120; `timeout` query parameter, the body's wins | covered |
+| Ranges: `validity` and `count` 1..15, `tracesize` 0..5120 | covered (status `@assumed`, 400) |
+| A session without a name gets one | covered, `@assumed` |
+| `filter` | not-supported: refused by name (`@gateway-only`) |
+| `tracesize` | accepted and shown; payloads are not captured, so it limits nothing |
+| `validity` | accepted and shown; it has no effect here |
+| `get`; `list` (`sessions[]` of `id`, `timestampMs`; `pageSize` default 25, `pageToken`) | covered (`createTime` and `timestampMs` are the creation time, `@assumed`) |
+| `data.list` (transaction ids, `limit`); at most `count` requests are traced | covered |
+| `data.get`: `completed`, `point[]` with a `RequestMessage`, points per flow and step, a `ResponseMessage` | covered (the point ids `StateChange`, `FlowInfo`, `Execution`, `Condition`, `Error` and their properties are `@assumed`; no headers, variables or timestamps) |
+| `deleteData` empties the session, which goes on recording | covered |
+| The session's `timeout` ends it | not-covered by a scenario (the management API keeps real time) |
+| Requests of other environments or revisions of the same proxy | not-supported: a session records the proxy by name |
+| A revision not deployed in the environment | covered, `@assumed` (404) |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,

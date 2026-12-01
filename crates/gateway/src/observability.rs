@@ -1,6 +1,6 @@
 //! What a running gateway reports about itself: Prometheus metrics on the
-//! management listener's `/metrics`, the access log and the analytics
-//! log. All of it is observers and wrappers around the ports; the engine
+//! management listener's `/metrics`, the access log, the analytics log and
+//! the debug sessions' trace. All of it is observers and wrappers around the ports; the engine
 //! knows nothing of it.
 
 use crate::config::GatewayConfig;
@@ -9,13 +9,15 @@ use axum::routing::get;
 use axum::Router;
 use gw_runtime::observe::metrics::{stores, CountedLoader, CONTENT_TYPE as PROMETHEUS};
 use gw_runtime::observe::{AnalyticsLog, LogSink, Metrics, MetricsObserver, StdoutSink};
-use gw_runtime::{AccessLog, Observers, Ports, SnapshotLoader};
+use gw_runtime::{AccessLog, Observers, Ports, SnapshotLoader, TraceObserver};
 use std::sync::Arc;
 
 pub struct Observability {
     pub metrics: Arc<Metrics>,
     /// Where the access log and the analytics log write.
     pub sink: Arc<dyn LogSink>,
+    /// What the management API's debug sessions record through.
+    pub trace: Arc<TraceObserver>,
 }
 
 impl Default for Observability {
@@ -29,13 +31,14 @@ impl Observability {
         Observability {
             metrics: Arc::default(),
             sink,
+            trace: Arc::default(),
         }
     }
 
     /// The observers the configuration asks for; metrics always.
     pub fn observers(&self, config: &GatewayConfig) -> Observers {
         let metrics = MetricsObserver::new(self.metrics.clone());
-        let mut observers = Observers(vec![Arc::new(metrics)]);
+        let mut observers = Observers(vec![Arc::new(metrics), self.trace.clone()]);
         if config.access_log {
             observers
                 .0

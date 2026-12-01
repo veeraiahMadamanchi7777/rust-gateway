@@ -13,6 +13,7 @@ pub mod cli;
 pub mod cluster;
 pub mod consumers;
 pub mod convert;
+pub mod debug_data;
 pub mod eventually;
 pub mod files;
 pub mod header_values;

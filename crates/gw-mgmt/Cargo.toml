@@ -12,6 +12,8 @@ gw-core.workspace = true
 gw-bundle.workspace = true
 gw-kit.workspace = true
 gw-control = { path = "../gw-control" }
+gw-runtime = { path = "../gw-runtime" }
+time = { version = "0.3", features = ["formatting"] }
 async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "multipart"] }
 bytes = "1"

@@ -1,0 +1,90 @@
+//! A debug session's recorded transactions: `data` lists their ids (at
+//! most the session's `count`, and `limit`), `data/{id}` gives one as a
+//! `DebugSessionTransaction`, `DELETE data` empties the session, which
+//! goes on recording.
+
+use super::debug_sessions::deployed;
+use super::debug_store::{trace_id, DebugSession};
+use crate::error::{ApiError, ApiResult};
+use crate::path::env;
+use crate::state::MgmtState;
+use axum::extract::{Path, Query, State};
+use axum::routing::get;
+use axum::{Json, Router};
+use gw_runtime::observe::Transaction;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+type OneSession = Path<(String, String, String, String, String)>;
+type OneTransaction = Path<(String, String, String, String, String, String)>;
+
+/// The session's trace id and what it recorded, up to its `count`.
+async fn recorded(
+    s: &MgmtState,
+    (o, e, a, r, n): (String, String, String, String, String),
+) -> ApiResult<(String, Vec<Transaction>)> {
+    let revision = deployed(s, &(o, e, a.clone(), r)).await?;
+    let session: DebugSession = s
+        .debug
+        .get(&revision, &n)
+        .ok_or_else(|| ApiError::not_found(format!("debug session {n}")))?;
+    let trace = s
+        .trace
+        .as_ref()
+        .ok_or_else(|| ApiError::not_found(format!("debug session {n}")))?;
+    let id = trace_id(&revision, &n);
+    let mut all = trace.transactions(&id);
+    all.truncate(session.count as usize);
+    if session.expired() {
+        trace.stop_session(&id);
+    }
+    Ok((id, all))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Limit {
+    limit: Option<usize>,
+}
+
+async fn list(
+    State(s): State<MgmtState>,
+    Path(p): OneSession,
+    Query(q): Query<Limit>,
+) -> ApiResult<Json<Vec<String>>> {
+    let (_, all) = recorded(&s, p).await?;
+    let ids = all.into_iter().map(|t| t.message_id);
+    Ok(Json(ids.take(q.limit.unwrap_or(usize::MAX)).collect()))
+}
+
+async fn one(
+    State(s): State<MgmtState>,
+    Path((o, e, a, r, n, t)): OneTransaction,
+) -> ApiResult<Json<Value>> {
+    let (_, all) = recorded(&s, (o, e, a, r, n)).await?;
+    let found = all.into_iter().find(|x| x.message_id == t);
+    let found = found.ok_or_else(|| ApiError::not_found(format!("transaction {t}")))?;
+    Ok(Json(super::debug_points::transaction(&found)))
+}
+
+async fn delete(State(s): State<MgmtState>, Path(p): OneSession) -> ApiResult<Json<Value>> {
+    let proxy = p.2.clone();
+    let (id, _) = recorded(&s, p).await?;
+    if let Some(trace) = &s.trace {
+        trace.stop_session(&id);
+        trace.start_session(&id, Some(&proxy));
+    }
+    Ok(Json(json!({})))
+}
+
+pub fn routes(base: &str) -> Router<MgmtState> {
+    Router::new()
+        .route(
+            &env(&format!("{base}/{{session}}/data")),
+            get(list).delete(delete),
+        )
+        .route(
+            &env(&format!("{base}/{{session}}/data/{{transaction}}")),
+            get(one),
+        )
+}
