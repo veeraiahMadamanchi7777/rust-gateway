@@ -58,6 +58,12 @@ async fn redis_server(dir: &std::path::Path) -> (Child, u16) {
 }
 
 impl Cluster {
+    /// Stop the shared Redis, so the gateways' stores fail.
+    pub fn stop_redis(&mut self) {
+        let _ = self.redis.kill();
+        let _ = self.redis.wait();
+    }
+
     /// Start Redis and two gateways on it; the first becomes the
     /// scenario's gateway, the second is kept here.
     pub async fn start() -> (Running, Cluster) {

@@ -26,6 +26,10 @@ pub struct GatewayConfig {
     /// Write one access log line per request to standard output.
     #[serde(default)]
     pub access_log: bool,
+    /// Write one JSON record per request with the fields Apigee analytics
+    /// records (see `gw_runtime::observe::AnalyticsLog`).
+    #[serde(default)]
+    pub analytics_log: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

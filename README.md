@@ -41,6 +41,15 @@ accepts traffic and follows the change feed afterwards: deployments, flow
 hooks, target servers and environment groups take effect without a
 restart, and API keys, apps and products are read live by the policies.
 
+## Observe
+
+- `GET /metrics` on the management listener (no token): Prometheus counters and
+  latency histograms by proxy, policy step and target, fault counts by fault name,
+  requests in flight, snapshot reloads and store errors.
+- `access_log: true`: one line per request; `analytics_log: true`: one JSON record per
+  request with the fields Apigee analytics records (`apiproxy`, `api_product`,
+  `developer_app`, `target`, `total_response_time`, ...). Both go to standard output.
+
 ## Deploy a bundle
 
 ```sh

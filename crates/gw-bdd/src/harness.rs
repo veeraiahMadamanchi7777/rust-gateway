@@ -3,10 +3,11 @@
 //! mock backend, the scenario's clock and helpers that drive both ports
 //! over real HTTP.
 
+use crate::capture::CaptureLog;
 use crate::reply::Reply;
 use crate::reroute::Reroute;
 use gateway::client::{MgmtClient, Target};
-use gateway::{GatewayConfig, Instance, Wiring};
+use gateway::{GatewayConfig, Instance, Observability, Wiring};
 use gw_store::StoreConfig;
 use gw_testkit::{FakeClock, MockBackend};
 use reqwest::Method;
@@ -34,6 +35,8 @@ pub struct Running {
     pub clock: Arc<FakeClock>,
     pub route: Arc<Reroute>,
     pub dir: tempfile::TempDir,
+    /// What the gateway wrote to its log: one analytics record per request.
+    pub log: Arc<CaptureLog>,
     http: reqwest::Client,
 }
 
@@ -41,7 +44,7 @@ fn config(store: StoreConfig) -> GatewayConfig {
     let yaml = format!(
         "organization: {ORG}\ntraffic: {{listen: '127.0.0.1:0'}}\n\
          management: {{listen: '127.0.0.1:0', admin_token: {TOKEN}}}\n\
-         environments: [test]\n\
+         environments: [test]\nanalytics_log: true\n\
          env_groups: [{{name: default, hostnames: [127.0.0.1, localhost], environments: [test]}}]\n"
     );
     let mut config = GatewayConfig::parse(&yaml).expect("the harness configuration");
@@ -74,7 +77,9 @@ impl Running {
             clock: clock.clone(),
             http: route.clone(),
         };
-        let started = Instance::start_with(&config(store), wiring).await;
+        let log = Arc::new(CaptureLog::default());
+        let observe = Observability::new(log.clone());
+        let started = Instance::start_observed(&config(store), wiring, observe).await;
         let instance = started.expect("the gateway starts");
         let mgmt = MgmtClient::new(&target(&instance));
         Running {
@@ -84,6 +89,7 @@ impl Running {
             clock,
             route,
             dir,
+            log,
             http: reqwest::Client::new(),
         }
     }
@@ -95,7 +101,8 @@ impl Running {
             clock: self.clock.clone(),
             http: self.route.clone(),
         };
-        let started = Instance::start_with(&config(store), wiring).await;
+        let observe = Observability::new(Arc::new(CaptureLog::default()));
+        let started = Instance::start_observed(&config(store), wiring, observe).await;
         started.expect("the second gateway starts")
     }
 

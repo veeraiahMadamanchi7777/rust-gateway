@@ -3,14 +3,13 @@
 
 use crate::bootstrap;
 use crate::config::GatewayConfig;
+use crate::observability::Observability;
 use crate::progress::FeedProgress;
 use crate::wiring::Wiring;
 use gw_control::{BuildCheck, StoreLoader};
 use gw_core::PolicyRegistry;
 use gw_mgmt::MgmtState;
-use gw_runtime::{
-    observe::StdoutSink, AccessLog, DeploymentBuilder, FeedSubscriber, Gateway, Ports, ServerHandle,
-};
+use gw_runtime::{DeploymentBuilder, FeedSubscriber, Gateway, Ports, ServerHandle};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -25,7 +24,12 @@ pub struct Instance {
     tasks: Vec<JoinHandle<()>>,
 }
 
-fn builder(config: &GatewayConfig, stores: &gw_store::Stores, wiring: Wiring) -> DeploymentBuilder {
+fn builder(
+    config: &GatewayConfig,
+    stores: &gw_store::Stores,
+    wiring: Wiring,
+    observe: &Observability,
+) -> DeploymentBuilder {
     let mut registry = PolicyRegistry::default();
     gw_policies::register_all(&mut registry);
     let ports = Ports {
@@ -35,11 +39,8 @@ fn builder(config: &GatewayConfig, stores: &gw_store::Stores, wiring: Wiring) ->
         clock: wiring.clock,
         http: wiring.http,
     };
-    let builder = DeploymentBuilder::new(registry, ports);
-    match config.access_log {
-        true => builder.with_observer(Arc::new(AccessLog::new(Arc::new(StdoutSink)))),
-        false => builder,
-    }
+    let builder = DeploymentBuilder::new(registry, observe.counted(ports));
+    builder.with_observer(Arc::new(observe.observers(config)))
 }
 
 fn tls(config: &GatewayConfig) -> Result<Option<tokio_rustls::TlsAcceptor>, String> {
@@ -71,6 +72,15 @@ impl Instance {
     /// As [`start`](Self::start), with the clock and the outbound HTTP
     /// client chosen by the caller.
     pub async fn start_with(config: &GatewayConfig, wiring: Wiring) -> Result<Instance, String> {
+        Instance::start_observed(config, wiring, Observability::default()).await
+    }
+
+    /// As [`start_with`](Self::start_with), reporting through `observe`.
+    pub async fn start_observed(
+        config: &GatewayConfig,
+        wiring: Wiring,
+        observe: Observability,
+    ) -> Result<Instance, String> {
         let clock = wiring.clock.clone();
         let stores = config.store.build(clock).await.map_err(text)?;
         bootstrap::apply(config, stores.entities.as_ref())
@@ -82,9 +92,10 @@ impl Instance {
             entities.clone(),
             blobs.clone(),
         ));
-        let builder = Arc::new(builder(config, &stores, wiring));
+        let builder = Arc::new(builder(config, &stores, wiring, &observe));
         let changes = stores.feed.subscribe().await.map_err(text)?;
-        let subscriber = FeedSubscriber::bootstrap(loader.clone(), builder.clone());
+        let counted = observe.loader(loader.clone());
+        let subscriber = FeedSubscriber::bootstrap(counted, builder.clone());
         let subscriber = subscriber.await.map_err(text)?;
         let gateway = Arc::new(Gateway::new(subscriber.handle()));
         let progress = FeedProgress::new(subscriber.applied());
@@ -97,7 +108,10 @@ impl Instance {
         let state = state.with_deploy_check(Arc::new(BuildCheck::new(loader, builder)));
         let management = bind(config.management.listen, "management").await?;
         let management_addr = management.local_addr().map_err(text)?;
-        tasks.push(gw_mgmt::serve(management, state));
+        let routes = gw_mgmt::router(state).merge(observe.routes());
+        tasks.push(tokio::spawn(async move {
+            let _ = axum::serve(management, routes).await;
+        }));
         Ok(Instance {
             traffic: server.addr,
             management: management_addr,

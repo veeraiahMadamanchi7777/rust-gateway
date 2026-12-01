@@ -8,9 +8,11 @@ pub mod config;
 pub mod deploy;
 pub mod instance;
 pub mod migrate;
+pub mod observability;
 pub mod progress;
 pub mod wiring;
 
 pub use config::GatewayConfig;
 pub use instance::Instance;
+pub use observability::Observability;
 pub use wiring::Wiring;

@@ -29,3 +29,6 @@ env_groups:
     environments: [test]
 
 access_log: true
+# One JSON record per request with Apigee analytics' fields (apiproxy,
+# api_product, developer_app, target, total_response_time, ...).
+analytics_log: false

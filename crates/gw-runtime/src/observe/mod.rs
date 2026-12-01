@@ -1,9 +1,14 @@
 //! Observers: the engine reports to them and contains no logging itself.
 
 mod access_log;
+mod analytics;
+pub mod metrics;
+mod timing;
 mod trace;
 
 pub use access_log::{AccessLog, LogSink, StdoutSink};
+pub use analytics::AnalyticsLog;
+pub use metrics::{Metrics, MetricsObserver};
 pub use trace::{TraceEvent, TraceKind, TraceObserver, Transaction};
 
 use gw_core::{Fault, FlowObserver, MessageContext};

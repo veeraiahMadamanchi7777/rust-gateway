@@ -211,6 +211,32 @@ Scenarios are in `cache_policies.feature`.
 | Load balancing, `MaxFailures`, health monitors, retries, timeouts, backend down | not-covered |
 | Target `SSLInfo` | not-supported: `@gap-target-sslinfo` in `compat.feature` |
 
+## Analytics record (`analytics/analytics-reference`)
+
+The gateway's analytics log (`analytics_log: true`) writes one JSON record per
+request, with Apigee's dimension and metric names. Scenarios are in
+`analytics_log.feature`.
+
+| Behaviour | Status |
+|---|---|
+| Dimensions `organization`, `environment`, `apiproxy`, `apiproxy_revision`, `proxy_basepath`, `proxy_pathsuffix`, `api_product`, `developer_app`, `developer_email`, `client_id`, `target`, `request_verb`, `response_status_code` | covered |
+| `(not set)` for a consumer or target dimension with no value | covered |
+| `is_error`, `ax_edge_execution_fault_code` | covered |
+| Metrics `total_response_time`, `target_response_time`, `request_processing_latency`, `response_processing_latency` (milliseconds) | covered (lower bounds only) |
+| `developer` (`org@@@id` form), `target_url`, `client_ip`, `request_uri`, `ax_execution_fault_flow_name` | written, not-covered |
+| `total_response_time` from the client's first byte | not-supported: measured from the first flow to the end of PostClientFlow |
+| `target_host`, `target_ip`, `target_response_code`, `target_basepath`, `target_error`, `policy_error`, `ax_cache_*`, `ax_ua_*`, `ax_resolved_client_ip`, `proxy_client_ip`, `x_apigee_mintng_*`, `access_token`, `environment group`, date dimensions | not-supported |
+
+## Prometheus metrics (gateway-only)
+
+No Apigee counterpart; `metrics.feature` and `metrics_store_errors.feature`
+(`@gateway-only`) pin `/metrics` on the management listener without the admin
+token: `gateway_requests_total` (proxy, status), `gateway_request_duration_seconds`,
+`gateway_policy_executions_total` and `gateway_policy_duration_seconds` (policy, result),
+`gateway_target_duration_seconds` (target endpoint), `gateway_faults_total` (fault
+name), `gateway_requests_in_flight`, `gateway_snapshot_reloads_total`,
+`gateway_store_errors_total` (store).
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,

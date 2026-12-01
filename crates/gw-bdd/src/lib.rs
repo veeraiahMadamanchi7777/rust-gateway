@@ -7,6 +7,7 @@
 //! The step library in [`steps`] covers bundles, consumers, the backend,
 //! requests, responses, the management API, time and migration checks.
 
+mod capture;
 mod cluster;
 mod conformance;
 mod expand;
@@ -19,6 +20,7 @@ mod runner;
 pub mod steps;
 mod world;
 
+pub use capture::CaptureLog;
 pub use cluster::Cluster;
 pub use conformance::{unsourced, unsourced_in};
 pub use cucumber;

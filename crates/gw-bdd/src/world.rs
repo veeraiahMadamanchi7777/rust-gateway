@@ -33,6 +33,8 @@ pub struct GatewayWorld {
     pub report: Option<Report>,
     /// A second gateway on the same Redis, and the Redis itself.
     pub cluster: Option<crate::cluster::Cluster>,
+    /// The last page read from the management listener's `/metrics`.
+    pub metrics: Option<Reply>,
     /// What the backend answers once its queue is empty.
     pub backend_reply: Option<Message>,
 }
