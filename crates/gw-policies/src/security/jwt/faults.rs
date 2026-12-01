@@ -25,6 +25,15 @@ gw_kit::fault_catalog! { "steps.jwt" =>
     NO_MATCHING_PUBLIC_KEY: NoMatchingPublicKey, 401, "No public key in the JWKS matches kid {0}";
     TOKEN_EXPIRED: TokenExpired, 401, "The Token has expired: {0}";
     TOKEN_NOT_YET_VALID: TokenNotYetValid, 401, "The Token is not yet valid: {0}";
+    ENCRYPTION_FAILED: EncryptionFailed, 401, "Failed to encrypt the JWT: {0}";
+    INVALID_CONFIGURATION: InvalidConfiguration, 401, "Invalid configuration: {0}";
+    INVALID_CURVE: InvalidCurve, 401, "Invalid curve: {0}";
+    INVALID_ITERATION_COUNT: InvalidIterationCount, 401, "Invalid iteration count: {0}";
+    INVALID_SALT_LENGTH: InvalidSaltLength, 401, "Invalid salt length: {0}";
+    INVALID_PASSWORD_KEY: InvalidPasswordKey, 401, "Invalid password key: {0}";
+    INVALID_JSON_FORMAT: InvalidJsonFormat, 401, "Invalid JSON format: {0}";
+    WRONG_KEY_TYPE: WrongKeyType, 401, "Wrong key type: {0}";
+    UNHANDLED_CRITICAL_HEADER: UnhandledCriticalHeader, 401, "Unhandled critical header: {0}";
 }
 
 /// A refusal before it is tied to a policy: the fault and its detail.

@@ -1,32 +1,44 @@
-//! GenerateJWT: builds a signed JWT from configured claims and writes it
-//! to a flow variable.
+//! GenerateJWT: builds a signed JWT (`<Algorithm>`) or an encrypted one
+//! (`<Algorithms>`) from configured claims and writes it to a variable.
 
-use super::claims::{self, render, ClaimSpec, Container};
+use super::claims::{self, ClaimSpec, Container};
 use super::faults::{self, fail, refuse, Refusal};
+use super::jwe_faults;
+use super::jwe_keys::JweKeyConfig;
 use super::keys::KeyConfig;
+use super::mode::Mode;
 use super::time::{epoch_seconds, parse_duration};
-use super::verify::algorithms;
 use async_trait::async_trait;
-use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{ElementReader, JwtCodec, JwtError, RefOrValue};
-use serde_json::{json, Map, Value};
+use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
+use gw_kit::{jwe, ElementReader, JwtCodec, JwtError, RefOrValue};
+use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
 
-struct GenerateJwt {
-    name: String,
-    algorithm: String,
-    key: KeyConfig,
-    key_id: Option<RefOrValue<String>>,
+/// The key of a signed JWT and its `kid`, or the key of an encrypted one.
+pub(super) enum Keys {
+    Signed {
+        key: KeyConfig,
+        id: Option<RefOrValue<String>>,
+    },
+    Encrypted(JweKeyConfig),
+    None,
+}
+
+pub(super) struct GenerateJwt {
+    pub name: String,
+    pub mode: Mode,
+    pub keys: Keys,
     /// `iss`, `sub` and `aud`, when configured.
-    registered: Vec<(&'static str, RefOrValue<String>)>,
+    pub registered: Vec<(&'static str, RefOrValue<String>)>,
     /// `<Id>`: a value, or empty for a generated UUID.
-    id: Option<Option<RefOrValue<String>>>,
-    expires_in: Option<Duration>,
-    not_before: Option<Duration>,
-    claims: Vec<ClaimSpec>,
-    headers: Vec<ClaimSpec>,
-    output: String,
+    pub id: Option<Option<RefOrValue<String>>>,
+    pub expires_in: Option<Duration>,
+    pub not_before: Option<Duration>,
+    pub claims: Vec<ClaimSpec>,
+    pub headers: Vec<ClaimSpec>,
+    pub compress: bool,
+    pub output: String,
 }
 
 fn duration(reader: &ElementReader, child: &str) -> Result<Option<Duration>, ConfigError> {
@@ -39,30 +51,51 @@ fn duration(reader: &ElementReader, child: &str) -> Result<Option<Duration>, Con
         .ok_or_else(|| reader.error(child, problem))
 }
 
+fn keys(reader: &ElementReader, mode: &Mode) -> Result<Keys, ConfigError> {
+    Ok(match mode {
+        Mode::Signed(algorithms) => {
+            let element = reader.child("SecretKey").or(reader.child("PrivateKey"));
+            Keys::Signed {
+                key: KeyConfig::read(reader, algorithms, true)?,
+                id: match element {
+                    Some(key) => RefOrValue::read(&key, "Id")?,
+                    None => None,
+                },
+            }
+        }
+        Mode::Encrypted(e) => Keys::Encrypted(JweKeyConfig::read(reader, &e.key, true)?),
+        Mode::Conflicting => Keys::None,
+    })
+}
+
+/// `<Compress>`, which Apigee allows on an encrypted JWT only.
+fn compress(reader: &ElementReader, mode: &Mode) -> Result<bool, ConfigError> {
+    let compress = reader.bool("Compress", false)?;
+    match compress && matches!(mode, Mode::Signed(_)) {
+        true => Err(reader.error("Compress", "is valid only for an encrypted JWT")),
+        false => Ok(compress),
+    }
+}
+
 pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     let reader = ElementReader::new(&def.name, &def.config);
-    let algorithms = algorithms(&reader)?;
-    let key_element = reader.child("SecretKey").or(reader.child("PrivateKey"));
+    let mode = Mode::read(def, true)?;
     let mut registered = Vec::new();
     for (claim, element) in [("iss", "Issuer"), ("sub", "Subject"), ("aud", "Audience")] {
         registered.extend(RefOrValue::read(&reader, element)?.map(|value| (claim, value)));
     }
+    let id = match reader.child("Id") {
+        Some(_) => Some(RefOrValue::read(&reader, "Id")?.filter(|_| reader.text("Id").is_some())),
+        None => None,
+    };
     let default_output = format!("jwt.{}.generated_jwt", def.name);
     Ok(Arc::new(GenerateJwt {
         name: def.name.clone(),
-        key: KeyConfig::read(&reader, &algorithms, true)?,
-        algorithm: algorithms[0].clone(),
-        key_id: match key_element {
-            Some(key) => RefOrValue::read(&key, "Id")?,
-            None => None,
-        },
+        keys: keys(&reader, &mode)?,
+        compress: compress(&reader, &mode)?,
+        mode,
         registered,
-        id: match reader.child("Id") {
-            Some(_) => {
-                Some(RefOrValue::read(&reader, "Id")?.filter(|_| reader.text("Id").is_some()))
-            }
-            None => None,
-        },
+        id,
         expires_in: duration(&reader, "ExpiresIn")?,
         not_before: duration(&reader, "NotBefore")?,
         claims: claims::read(&reader, Container::Claims)?,
@@ -75,67 +108,67 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 }
 
 impl GenerateJwt {
-    fn header(&self, vars: &dyn Variables) -> Map<String, Value> {
-        let mut header = Map::new();
-        header.insert("alg".into(), json!(self.algorithm));
-        header.insert("typ".into(), json!("JWT"));
-        if let Some(kid) = self.key_id.as_ref().and_then(|id| id.resolve(vars)) {
-            header.insert("kid".into(), json!(kid));
-        }
-        for spec in &self.headers {
-            header.extend(spec.value(vars).map(|value| (spec.name.clone(), value)));
-        }
-        header
-    }
-
-    fn claims(&self, vars: &dyn Variables, now: i64) -> Map<String, Value> {
-        let mut claims = Map::new();
-        for (name, value) in &self.registered {
-            let Some(text) = value.resolve(vars).map(|text| render(&text, vars)) else {
-                continue;
-            };
-            // Several comma-separated audiences become an array.
-            let many: Vec<&str> = text.split(',').map(str::trim).collect();
-            let value = if *name == "aud" && many.len() > 1 {
-                json!(many)
-            } else {
-                json!(text)
-            };
-            claims.insert(name.to_string(), value);
-        }
-        claims.insert("iat".into(), json!(now));
-        let seconds = |d: Duration| now + d.as_secs() as i64;
-        claims.extend(
-            self.expires_in
-                .map(|d| ("exp".to_string(), json!(seconds(d)))),
-        );
-        claims.extend(
-            self.not_before
-                .map(|d| ("nbf".to_string(), json!(seconds(d)))),
-        );
-        if let Some(id) = &self.id {
-            let given = id.as_ref().and_then(|id| id.resolve(vars));
-            let id = given.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-            claims.insert("jti".into(), json!(id));
-        }
-        for spec in &self.claims {
-            claims.extend(spec.value(vars).map(|value| (spec.name.clone(), value)));
-        }
-        claims
-    }
-
-    async fn generate(&self, ctx: &MessageContext) -> Result<String, Refusal> {
-        let failed = |reason: String| refuse(faults::GENERATION_FAILED, reason);
-        let now = ctx.services().map_err(|f| failed(f.message))?.clock.now();
-        let key = self.key.resolve(ctx, &self.algorithm).await?;
-        let (header, claims) = (self.header(ctx), self.claims(ctx, epoch_seconds(now)));
-        JwtCodec::sign(&header, &claims, &key).map_err(|error| match (error, &self.key) {
+    async fn sign(
+        &self,
+        ctx: &MessageContext,
+        key: &KeyConfig,
+        id: &Option<RefOrValue<String>>,
+        algorithm: &str,
+    ) -> Result<String, Refusal> {
+        let now = ctx
+            .services()
+            .map_err(|f| refuse(faults::GENERATION_FAILED, f.message))?
+            .clock
+            .now();
+        let resolved = key.resolve(ctx, algorithm).await?;
+        let kid = id.as_ref().and_then(|id| id.resolve(ctx));
+        let header = self.header(ctx, json!({"alg": algorithm, "typ": "JWT"}), kid);
+        let claims = self.claims(ctx, epoch_seconds(now));
+        JwtCodec::sign(&header, &claims, &resolved).map_err(|error| match (error, key) {
             (JwtError::InvalidKey(e), KeyConfig::Secret { .. }) => {
                 refuse(faults::INVALID_SECRET_KEY, e)
             }
             (JwtError::InvalidKey(e), _) => refuse(faults::INVALID_PRIVATE_KEY, e),
-            (other, _) => failed(format!("{other:?}")),
+            (other, _) => refuse(faults::GENERATION_FAILED, format!("{other:?}")),
         })
+    }
+
+    async fn encrypt(
+        &self,
+        ctx: &MessageContext,
+        keys: &JweKeyConfig,
+        algorithm: &str,
+        content: &str,
+    ) -> Result<String, Refusal> {
+        let now = ctx
+            .services()
+            .map_err(|f| refuse(faults::ENCRYPTION_FAILED, f.message))?
+            .clock
+            .now();
+        let (key, kid) = keys.resolve(ctx).await?;
+        let mut base = json!({"enc": content, "typ": "JWT"});
+        if self.compress {
+            base["zip"] = json!("DEF");
+        }
+        let header = self.header(ctx, base, kid);
+        let claims = self.claims(ctx, epoch_seconds(now));
+        jwe::encrypt(&header, &claims, algorithm, &key).map_err(|e| jwe_faults::refusal(e, keys))
+    }
+
+    async fn generate(&self, ctx: &MessageContext) -> Result<String, Refusal> {
+        match (&self.mode, &self.keys) {
+            (Mode::Signed(algorithms), Keys::Signed { key, id }) => {
+                self.sign(ctx, key, id, &algorithms[0]).await
+            }
+            (Mode::Encrypted(e), Keys::Encrypted(keys)) => {
+                self.encrypt(ctx, keys, &e.key, e.content.as_deref().unwrap_or_default())
+                    .await
+            }
+            _ => Err(refuse(
+                faults::INVALID_CONFIGURATION,
+                "both <Algorithm> and <Algorithms>",
+            )),
+        }
     }
 }
 

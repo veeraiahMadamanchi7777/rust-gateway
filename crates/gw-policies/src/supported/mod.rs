@@ -15,6 +15,7 @@
 //! entry.
 
 mod extension;
+mod jwt;
 mod mediation;
 mod oauth;
 mod security;
@@ -53,6 +54,7 @@ pub fn of(kind: &str) -> Option<&'static PolicySupport> {
     let tables = [
         traffic::POLICIES,
         security::POLICIES,
+        jwt::POLICIES,
         oauth::POLICIES,
         mediation::POLICIES,
         extension::POLICIES,

@@ -22,7 +22,7 @@ pub enum KeyConfig {
 }
 
 /// `<Value ref="..."/>` of a key element, with the deployment checks.
-fn value_ref(key: &ElementReader, private: bool) -> Result<String, ConfigError> {
+pub(super) fn value_ref(key: &ElementReader, private: bool) -> Result<String, ConfigError> {
     let name = key.element().name.clone();
     let error = |code: &str| ConfigError::new(&name, format!("<{name}> is invalid ({code})"));
     let value = key
@@ -132,7 +132,7 @@ impl KeyConfig {
 }
 
 /// Fetch a key set from its URI through the gateway's HTTP client.
-async fn fetch_jwks(ctx: &MessageContext, uri: &str) -> Result<String, Refusal> {
+pub(super) async fn fetch_jwks(ctx: &MessageContext, uri: &str) -> Result<String, Refusal> {
     let unreachable = |reason: String| refuse(faults::INVALID_KEY_CONFIGURATION, reason);
     let services = ctx.services().map_err(|f| unreachable(f.message))?;
     let request = OutboundRequest {
