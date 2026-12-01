@@ -72,10 +72,11 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 | `expires_in` in seconds, as a string | not-covered |
 | `VerifyAccessToken` accepts a generated token and sets the app's variables | covered: `compat.feature` |
 | Unknown token: 401, `keymanagement.service.invalid_access_token` | covered: `compat.feature` |
-| Expired token (`access_token_expired`), revoked token (`access_token_not_approved`) | not-covered |
-| Password grant, refresh token, scopes, custom attributes | not-covered |
-| `RFCCompliantRequestResponse` | not-supported |
-| Authorization code and implicit grants, `InvalidateToken`, `ValidateToken`, JWT access tokens | not-supported |
+| Expired token (`access_token_expired`), revoked token (`access_token_not_approved`) | covered: `oauth_verify.feature`, `oauth_revoke.feature` |
+| Password grant, refresh token, scopes, custom attributes | covered: `oauth_token.feature`, `oauth_refresh.feature`, `oauth_authorization_code.feature`, `oauth_info.feature` |
+| `RFCCompliantRequestResponse` | covered: `oauth_refresh.feature`, `oauth_jwt_access_token.feature` |
+| Authorization code and implicit grants, `InvalidateToken`, `ValidateToken`, JWT access tokens | covered: `oauth_authorization_code.feature`, `oauth_verify.feature`, `oauth_jwt_access_token.feature` |
+| GetOAuthV2Info, SetOAuthV2Info, DeleteOAuthV2Info, RevokeOAuthV2 | covered: `oauth_info.feature`, `oauth_revoke.feature` |
 
 ## ExtractVariables (`reference/policies/extract-variables-policy`)
 

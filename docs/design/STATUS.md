@@ -84,10 +84,13 @@ Reported by the earlier sessions; none fixed here unless marked.
   are aborted); `LocalTargetConnection` `Path` is untested.
 - Quota: `Distributed` and `Synchronous` are ignored (the counter store decides);
   the rolling window is approximate. ResetQuota cannot reach product-based quotas.
-- OAuthV2: no authorization code or implicit grants, no `InvalidateToken`,
-  `ValidateToken` or JWT access tokens. (`<GenerateResponse>` faults are honoured: the
-  runtime sends a fault's own response.)
-- JWT: signed tokens only, no JWE.
+- OAuthV2: all documented operations are implemented with scenarios (authorization
+  code, implicit, password, client credentials, refresh, `VerifyAccessToken`,
+  `InvalidateToken`, `ValidateToken`, JWT access tokens), plus GetOAuthV2Info,
+  SetOAuthV2Info, DeleteOAuthV2Info and RevokeOAuthV2. The OAuth session stopped before
+  writing its final report, so behaviours its scenarios mark `@assumed` (for example the
+  default lifetime of an authorization code) have not been reviewed.
+- JWT: signed tokens only, no JWE (not reached by the OAuth and JWT session).
 - RegularExpressionProtection and ExtractVariables: `XMLPayload` unsupported.
 - AccessEntity: developer, app, API product and consumer key only.
 - ServiceCallout: `LocalTargetConnection`, `SSLInfo` and `LoadBalancer` unsupported.
@@ -127,8 +130,7 @@ Found in this session:
   ExtractVariables `IgnoreUnresolvedVariables`; `CacheLookupTimeoutInSeconds`
   (checked, never applied); a disabled Syslog `SSLInfo` block; GenerateJWT / VerifyJWT
   options such as `CriticalHeaders`, `KnownHeaders`, `IgnoreIssuedAt`, `MaxLifespan`;
-  OAuthV2 `ExternalAuthorization`, `StoreToken`, `ReuseRefreshToken`,
-  `RFCCompliantRequestResponse`; AccessControl `IgnoreTrueClientIPHeader`;
+  AccessControl `IgnoreTrueClientIPHeader`;
   AssignMessage `Set/Version`, `AssignVariable/PropertySetRef`; MessageLogging
   `BufferMessage` and file rotation; ServiceCallout properties other than
   `success.codes` are accepted without a report.
