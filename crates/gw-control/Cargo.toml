@@ -18,6 +18,7 @@ tokio = { version = "1", features = ["time", "macros"] }
 
 [dev-dependencies]
 gw-testkit.workspace = true
+gw-kit.workspace = true
 gw-policies = { path = "../gw-policies", default-features = false }
 gw-store.workspace = true
 tempfile = "3"

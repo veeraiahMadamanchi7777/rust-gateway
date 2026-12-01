@@ -102,7 +102,10 @@ impl Bench {
             clock: Arc::new(SystemClock),
             http: Arc::new(HyperClient::new()),
         };
-        Arc::new(DeploymentBuilder::new(registry, ports))
+        Arc::new(
+            DeploymentBuilder::new(registry, ports)
+                .with_response_hook(Arc::new(gw_kit::apply_cors_response_headers)),
+        )
     }
 }
 
