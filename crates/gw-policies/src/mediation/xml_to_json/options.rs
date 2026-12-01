@@ -28,14 +28,32 @@ impl Options {
             .child("Options")
             .is_some_and(|o| !o.element().children.is_empty());
         match (policy.text("Format"), policy.child("Options")) {
-            (Some(_), _) if has_options => {
-                Err(policy.error("Format", "cannot be used together with <Options>"))
-            }
+            (Some(_), _) if has_options => Err(policy.error(
+                "Format",
+                "cannot be used together with <Options> (EitherOptionOrFormat)",
+            )),
             (Some(format), _) => Self::format(format).ok_or_else(|| {
-                policy.error("Format", &format!("`{format}` is not a known format"))
+                let known = "xml.com, yahoo, google, badgerFish";
+                let problem = format!("UnknownFormat: `{format}` is not one of {known}");
+                policy.error("Format", &problem)
             }),
-            (None, Some(options)) => Self::explicit(options),
-            (None, None) => Ok(Options::default()),
+            (None, Some(options)) => Self::explicit(options)?.checked(options),
+            (None, None) => Err(ConfigError::new(
+                policy.attr("name").unwrap_or_default(),
+                "EitherOptionOrFormat: one of <Options> or <Format> is required in <XMLToJSON>",
+            )),
+        }
+    }
+
+    /// `<NamespaceBlockName>` needs the two other namespace elements.
+    fn checked(self, options: ElementReader<'_>) -> Result<Self, ConfigError> {
+        let both = self.default_namespace_node.is_some() && self.namespace_separator.is_some();
+        match self.namespace_block.is_some() && !both {
+            true => Err(options.error(
+                "NamespaceBlockName",
+                "needs <DefaultNamespaceNodeName> and <NamespaceSeparator> as well",
+            )),
+            false => Ok(self),
         }
     }
 
