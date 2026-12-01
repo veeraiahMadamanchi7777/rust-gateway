@@ -64,8 +64,7 @@ Read from the Apigee REST reference (docs.cloud.google.com/apigee/docs/reference
   (404, 409, 400), the body of `getCertificate`, `csr` and `update` (PEM text).
 - References: create, get, update, delete and list (`CONFORMANCE.md`); `refers` must name a
   keystore of the environment.
-- Not built: caches,
-  app groups, `generateDeployChangeReport`.
+- Not built: app groups, `generateDeployChangeReport`.
 
 ## `rust-gateway apply`: verified and assumed
 
@@ -274,8 +273,8 @@ files. Details of each:
   (`claude/t1b-management-api`): keystores and aliases, references, their `apply`, paging,
   developer apps and keys against the reference, developer, app and API product attributes.
   environments (update, properties, `Operation` answers), deployment lists and debug sessions
-  (recorded per process through `gateway::Observability::trace`). Still open: caches,
-  resource files, AppGroups.
+  (recorded per process through `gateway::Observability::trace`), caches (list, delete) and
+  environment resource files (the runtime does not read them yet). Still open: AppGroups.
 - Contract additions: `gw_core::ports::EntityKind::{Keystore, KeystoreAlias, Cache,
   AppGroup, ResourceFile, MgmtToken}`; `gw_runtime::{Rebuild,
   SnapshotLoader::apply_scoped, DeploymentBuilder::rebuild}`; `gw_kit::kvm_cache`;

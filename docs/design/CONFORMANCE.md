@@ -1183,6 +1183,19 @@ Scenarios are in `management_debug_sessions.feature`. A session records through 
 | Requests of other environments or revisions of the same proxy | not-supported: a session records the proxy by name |
 | A revision not deployed in the environment | covered, `@assumed` (404) |
 
+## Management API: caches and resource files (`reference/apis/apigee/rest/v1/organizations.environments.caches`, `...resourcefiles`)
+
+Scenarios are in `management_caches.feature` and `management_resource_files.feature`.
+
+| Behaviour | Status |
+|---|---|
+| `caches.list`: the `<CacheResource>` names of the proxies and shared flows deployed in the environment | covered (what a cache is here is `@assumed`) |
+| `caches.delete`: `{}`, and the cache's entries are gone | covered; an unknown cache is 404 (`@assumed`) |
+| `resourcefiles.create`: `type`, `name`; the file as the body or a `multipart/form-data` field | covered; an undocumented type is 400 (`@assumed`) |
+| `resourcefiles.get` (the contents), `list` (`resourceFile[]`, `type` filter), `listEnvironmentResources`, `update`, `delete` | covered |
+| The `name` pattern `[a-zA-Z0-9:/\!@#$%^&{}[]()+-=,.~'\` ]{1,255}` | not-covered: only the length is checked |
+| Environment resource files used by policies (`jsc://` not in the bundle) | not-supported: the runtime reads a bundle's own resources only |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,

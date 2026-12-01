@@ -48,6 +48,8 @@ pub fn router(state: MgmtState) -> Router {
         .merge(keystore_aliases::routes())
         .merge(references::routes())
         .merge(debug_sessions::routes())
+        .merge(caches::routes())
+        .merge(resource_files::routes())
         .merge(tokens::routes())
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
