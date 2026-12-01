@@ -1,0 +1,30 @@
+name: Migration smoke test
+on:
+  push:
+    branches: [feat/migration-kit]
+  pull_request:
+    paths: ['tools/migration/**', '.github/workflows/migration.yml']
+permissions:
+  contents: read
+jobs:
+  roundtrip:
+    runs-on: ubuntu-latest
+    env:
+      GW_ADMIN_TOKEN: local-test
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install PyYAML
+      - run: python3 -m unittest discover -s tools/migration
+      - run: cargo build --locked -p gateway
+      - run: |
+          set -euo pipefail
+          bin=target/debug/rust-gateway
+          mkdir -p "$RUNNER_TEMP/backend"
+          echo migrated > "$RUNNER_TEMP/backend/check"
+          python3 -m http.server 9000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/backend" &
+          "$bin" run --config examples/config/gateway.yaml &
+          for i in {1..60}; do curl -s http://127.0.0.1:9080/ >/dev/null && break; sleep 1; done
+          echo '{"_format_version":"3.0","services":[{"name":"orders","url":"http://127.0.0.1:9000","routes":[{"paths":["/orders"]}]}]}' > "$RUNNER_TEMP/kong.json"
+          python3 tools/migration/migrate.py kong "$RUNNER_TEMP/kong.json" "$RUNNER_TEMP/orders.zip"
+          "$bin" deploy "$RUNNER_TEMP/orders.zip" --env test --org acme --url http://127.0.0.1:9080
+          curl --retry 10 --retry-all-errors -fsS http://localhost:8080/orders/check | grep -Fx migrated
