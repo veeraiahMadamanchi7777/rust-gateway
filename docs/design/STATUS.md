@@ -199,7 +199,7 @@ ResponseCache attachment and size limits, `InvalidCacheResourceReference`,
 `CacheNotFound`; analytics `total_response_time` is measured from the first flow, not
 the client's first byte, and target host/IP/response-code dimensions are not written.
 VerifyAPIKey reads the entity store on every request, which dominates the API-key
-benchmark (security session's area).
+benchmark — **fixed**: a read cache (Tier 1 leftovers session, below).
 ## Control-plane session (`claude/t1-control-plane`)
 
 Closes these gaps listed above: per-record reload and the parse cache; the KVM read
@@ -400,3 +400,23 @@ files. Details of each:
   `<SSLInfo>`, E4X syntax, `apigee.edge.flowhook.name`, Cloud Logging, Google
   authentication in ServiceCallout, time zones beyond UTC, fixed offsets and the US
   zones in `crypto.dateFormat`.
+
+## Tier 1 leftovers session (`claude/t1b-jwe-apikey`)
+
+- **Consumer record cache.** VerifyAPIKey and OAuthV2 VerifyAccessToken read the key index,
+  app, developer and API products through a per-instance, in-memory cache
+  (`gw_kit::entity_cache`, wired in `gateway::policy_ports`). A write through the instance
+  (management API, policies) drops the record before it returns; a change from another
+  instance drops it when the change feed delivers it (`gateway::entity_feed`); a feed resync
+  empties it; a read that began before an invalidation is not kept. The documented
+  `<CacheExpiryInSeconds>` (both policies; default 180) bounds the age, capped by
+  `entity_cache_seconds` in the gateway configuration (default 180, 0 = off). Token records
+  are not cached: a revoked token is refused at once. Missing records are cached too, so the
+  cache holds at most 100 000 entries. If the feed loses a change without a resync, a stale
+  record can be used for up to the TTL (the periodic version check does not cover consumer
+  records).
+- Contract additions: `gw_core::ports::EntityStore::get_within` (default: `get`);
+  `gw_kit::entity_cache::{EntityCache, CachedEntities, is_cached, CAPACITY}`;
+  `gw_kit::entities::{load_within, load_from_within, find_key_within}`;
+  `gateway::{entity_feed, policy_ports}`, `FeedProgress::and_applied`,
+  `GatewayConfig::entity_cache_seconds`.
