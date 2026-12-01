@@ -116,11 +116,6 @@ async fn runtime_faults_follow_the_error_reference() {
         fault_code("from_string", &mut missing).await,
         code("SourceUnavailable")
     );
-    let fault = j2x("from_string").execute(&mut ctx()).await.unwrap_err();
-    assert_eq!(
-        fault.message,
-        "JSONToXML[J2X-string]: Source json.text is not available"
-    );
     let mut number = ctx();
     number.set("json.text", 7);
     assert_eq!(
@@ -142,5 +137,14 @@ async fn runtime_faults_follow_the_error_reference() {
     assert_eq!(
         mixed.get("jsontoxml.J2X-new.failed"),
         Some(Value::Bool(true))
+    );
+}
+
+#[tokio::test]
+async fn a_missing_source_is_named_in_the_fault_message() {
+    let fault = j2x("from_string").execute(&mut ctx()).await.unwrap_err();
+    assert_eq!(
+        fault.message,
+        "JSONToXML[J2X-string]: Source json.text is not available"
     );
 }
