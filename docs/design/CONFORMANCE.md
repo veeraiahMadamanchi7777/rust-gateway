@@ -77,31 +77,6 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 | `RFCCompliantRequestResponse` | not-supported |
 | Authorization code and implicit grants, `InvalidateToken`, `ValidateToken`, JWT access tokens | not-supported |
 
-## ExtractVariables (`reference/policies/extract-variables-policy`)
-
-| Behaviour | Status |
-|---|---|
-| `<URIPath><Pattern>` with `<VariablePrefix>` | covered: `compat.feature` |
-| `QueryParam`, `Header`, `FormParam`, `Variable`, `JSONPayload` | not-covered |
-| `IgnoreUnresolvedVariables` | not-supported (reported by `migrate-check`) |
-| `<XMLPayload>` | not-supported: `@gap-extractvariables-xmlpayload` in `compat.feature` |
-
-## AssignMessage (`reference/policies/assign-message-policy`)
-
-| Behaviour | Status |
-|---|---|
-| `<Set><Headers>` with a message template, on request and response | covered: `compat.feature` |
-| `<Remove><QueryParams>`, `<Remove><Headers>` | covered: `api_key.feature`, `compat.feature` |
-| `<Set>` `Payload`, `StatusCode`, `ReasonPhrase` in a fault rule | covered: `compat.feature` |
-| `Add`, `Copy`, `AssignVariable`, `AssignTo createNew` | not-covered |
-
-## RaiseFault (`reference/policies/raise-fault-policy`)
-
-| Behaviour | Status |
-|---|---|
-| `<FaultResponse><Set>` payload, status and reason phrase returned to the client | covered: `compat.feature` |
-| `fault.name` is `RaiseFault`; `ShortFaultReason`; `AssignVariable` | not-covered |
-
 ## JavaScript (`reference/policies/javascript-policy`, `reference/javascript-object-model`)
 
 | Behaviour | Status |
@@ -132,11 +107,702 @@ worked examples and the `compat/` scenarios; everything else starts not-covered.
 | Load balancing, `MaxFailures`, health monitors, retries, timeouts, backend down | not-covered |
 | Target `SSLInfo` | not-supported: `@gap-target-sslinfo` in `compat.feature` |
 
+## ExtractVariables (`reference/policies/extract-variables-policy`)
+
+Generated from the scenarios: one row per scenario, titled by the behaviour it pins. "assumed" rows are tagged `@assumed` (the page does not state the value); "gateway-only" rows are about this gateway's tooling.
+
+| Behaviour | Status |
+|---|---|
+| The documented URI sample sets urirequest.id from the path after the base path | covered: `extract_variables.feature` |
+| ignoreCase is false unless set, so a path in another case does not match | covered: `extract_variables.feature` |
+| Of the two documented URIPath patterns the one with more path segments is used | covered: `extract_variables.feature` |
+| URIPath and QueryParam do nothing when the source is a response | covered: `extract_variables.feature` |
+| A single pattern sets the variable to what follows /a/ | covered: `extract_variables.feature` |
+| With three patterns the matching one with the longest path is used, and none matching sets nothing | covered: `extract_variables.feature` |
+| A pattern with two variables sets both | covered: `extract_variables.feature` |
+| In a path * matches one segment and ** any number of segments | covered: `extract_variables.feature` |
+| A single * does not match two segments | covered: `extract_variables.feature` |
+| The documented query parameter sample sets queryinfo.dbncode | covered: `extract_variables.feature` |
+| The documented sample reads two query parameters with the same name | covered: `extract_variables.feature` |
+| w.2 is the second query parameter named w, and is empty when there is none | covered: `extract_variables.feature` |
+| % makes a brace literal, so the pattern matches "{user} Steve" and not "user Steve" | covered: `extract_variables.feature` |
+| The documented header sample takes the token out of the Authorization header | covered: `extract_variables.feature` |
+| With ignoreCase false a header in another case does not match and no variable is created | covered: `extract_variables.feature` |
+| A header is read from a response message | covered: `extract_variables.feature` |
+| myHeader.2 is the second header named myHeader | covered: `extract_variables.feature` |
+| myHeader.values lists every header named myHeader | covered (assumed): `extract_variables.feature` |
+| In a header pattern * matches any number of characters | covered: `extract_variables.feature` |
+| The documented form parameter pattern takes the user out of the greeting | covered: `extract_variables.feature` |
+| Form parameters are not extracted when the Content-Type is not a form | covered: `extract_variables.feature` |
+| The documented pattern takes a value out of a variable | covered (assumed): `extract_variables.feature` |
+| The documented pattern takes two values out of a variable | covered: `extract_variables.feature` |
+| The element reference's Variable reads request.content | covered: `extract_variables.feature` |
+| Without a VariablePrefix the variable is named user, with myprefix it is myprefix.user | covered: `extract_variables.feature` |
+| A token in the query parameter is overwritten by one in the header | covered: `extract_variables.feature` |
+| Without a Source the policy reads the request in the request flow | covered: `extract_variables.feature` |
+| Without a Source the policy reads the response in the response flow | covered: `extract_variables.feature` |
+| clearPayload="true" empties the source message after the extraction | covered: `extract_variables.feature` |
+| clearPayload is false unless set, so the payload is kept | covered: `extract_variables.feature` |
+| An empty JSON payload fails with ExecutionFailed | covered: `extract_variables_errors.feature` |
+| A malformed JSON payload fails with ExecutionFailed | covered: `extract_variables_errors.feature` |
+| An empty XML payload fails with ExecutionFailed | covered: `extract_variables_errors.feature` |
+| A malformed XML payload fails with ExecutionFailed | covered: `extract_variables_errors.feature` |
+| Writing to an immutable variable fails with ImmutableVariable | covered (assumed): `extract_variables_errors.feature` |
+| A JSONPath to an object the payload does not have fails with InvalidJSONPath | covered: `extract_variables_errors.feature` |
+| A JSONPayload whose Source variable does not exist fails with JsonPathParsingFailure | covered (assumed): `extract_variables_errors.feature` |
+| Variables nested under one another by dots fail with SetVariableFailed | covered: `extract_variables_errors.feature` |
+| A response source in the request flow fails with SourceMessageNotAvailable | covered: `extract_variables_errors.feature` |
+| A source that is not defined fails with SourceMessageNotAvailable | covered: `extract_variables_errors.feature` |
+| A JSON value that is not of the Variable's type fails with UnableToCast | covered: `extract_variables_errors.feature` |
+| An XML value that is not of the Variable's type fails with UnableToCast | covered: `extract_variables_errors.feature` |
+| The documented fault rule runs on extractvariables.<policy>.failed and fault.name | covered: `extract_variables_errors.feature` |
+| With continueOnError="true" the flow continues after the policy fails | covered: `extract_variables_errors.feature` |
+| With enabled="false" the policy is not enforced | covered: `extract_variables_errors.feature` |
+| With IgnoreUnresolvedVariables true a JSONPath the payload lacks creates no variable | covered (assumed): `extract_variables_errors.feature` |
+| IgnoreUnresolvedVariables is false unless set, so a referenced variable that does not exist is an error | covered (assumed): `extract_variables_errors.feature` |
+| With IgnoreUnresolvedVariables true a referenced variable that does not exist is treated as empty | covered: `extract_variables_errors.feature` |
+| A pattern that does not match creates no variable and is no error, whatever IgnoreUnresolvedVariables is | covered: `extract_variables_errors.feature` |
+| migrate-check lists a policy with every element of the reference as supported | covered (gateway-only): `extract_variables_errors.feature` |
+| A policy with nothing to extract is refused with NothingToExtract | covered: `extract_variables_errors.feature` |
+| A namespace prefix without a URI is refused with NONEmptyPrefixMappedToEmptyURI | covered: `extract_variables_errors.feature` |
+| A namespace prefix defined twice is refused with DuplicatePrefix | covered: `extract_variables_errors.feature` |
+| An XMLPayload without an XPath is refused with NoXPathsToEvaluate | covered: `extract_variables_errors.feature` |
+| An empty XPath is refused with EmptyXPathExpression | covered: `extract_variables_errors.feature` |
+| A JSONPayload without a JSONPath is refused with NoJSONPathsToEvaluate | covered: `extract_variables_errors.feature` |
+| An empty JSONPath is refused with EmptyJSONPathExpression | covered (assumed): `extract_variables_errors.feature` |
+| A QueryParam without a name is refused with MissingName | covered: `extract_variables_errors.feature` |
+| A payload Variable without a name is refused with MissingName | covered: `extract_variables_errors.feature` |
+| A Pattern that names no variable is refused with PatternWithoutVariable | covered: `extract_variables_errors.feature` |
+| A Pattern whose braces are not closed is refused with InvalidPattern | covered (assumed): `extract_variables_errors.feature` |
+| A nodeset Variable whose XPath is not a node-set is refused with CannotBeConvertedToNodeset | covered: `extract_variables_errors.feature` |
+| A JSONPath that does not compile is refused with JSONPathCompilationFailed | covered: `extract_variables_errors.feature` |
+| An XPath with a prefix that is not declared is refused with XPathCompilationFailed | covered: `extract_variables_errors.feature` |
+| An XPath on an axis Apigee does not support is refused when deployed | covered (gateway-only): `extract_variables_errors.feature` |
+| The documented JSON sample sets the latitude and longitude of the response | covered (assumed): `extract_variables_payload.feature` |
+| Every Variable is evaluated, each with its documented type | covered: `extract_variables_payload.feature` |
+| A Variable without a type holds the value as text | covered (assumed): `extract_variables_payload.feature` |
+| A JSONPath written as a message template is resolved from the variable | covered: `extract_variables_payload.feature` |
+| JSON is extracted only when the Content-Type is application/json | covered: `extract_variables_payload.feature` |
+| JSON is extracted from a variable named in Source | covered (assumed): `extract_variables_payload.feature` |
+| The documented XML sample sets the travel mode, duration and time unit | covered: `extract_variables_payload.feature` |
+| A namespace declared in Namespaces is used in the XPath | covered: `extract_variables_payload.feature` |
+| Without namespaces in the XPath the Namespaces element is left out | covered: `extract_variables_payload.feature` |
+| Every documented type of an XML Variable | covered: `extract_variables_payload.feature` |
+| The type of an XML Variable is boolean unless set | covered: `extract_variables_payload.feature` |
+| An XPath that selects nothing creates no variable, whatever its type | covered: `extract_variables_payload.feature` |
+| stopPayloadProcessing="true" stops after one variable is populated | covered: `extract_variables_payload.feature` |
+| stopPayloadProcessing is false unless set, so every variable is populated | covered: `extract_variables_payload.feature` |
+| An XPath is not a message template: braces are matched as written | covered: `extract_variables_payload.feature` |
+| The documented alternatives to the unsupported axes: match by attribute and by index | covered: `extract_variables_payload.feature` |
+| XML is extracted only for text/xml, application/xml and application/*+xml | covered: `extract_variables_payload.feature` |
+| A charset parameter on the Content-Type does not stop the extraction | covered (assumed): `extract_variables_payload.feature` |
+| XML is extracted from a variable named in Source | covered (assumed): `extract_variables_payload.feature` |
+| An XMLPayload policy works the same from the YAML form of the bundle | covered (gateway-only): `extract_variables_payload.feature` |
+| `InstantiationFailed`, `JSONPathCompilationFailed` as a separate runtime case | not-covered (a policy that cannot be built is refused at deployment) |
+| XPath `parent`, `ancestor`, `following`, `preceding` axes | not-supported, as on Apigee: refused at deployment as `XPathCompilationFailed` |
+
+## AssignMessage (`reference/policies/assign-message-policy`)
+
+Generated from the scenarios: one row per scenario, titled by the behaviour it pins. "assumed" rows are tagged `@assumed` (the page does not state the value); "gateway-only" rows are about this gateway's tooling.
+
+| Behaviour | Status |
+|---|---|
+| Sample 1 adds a header to the request | covered: `assign_message.feature` |
+| Sample 2 deletes the payload from the response | covered: `assign_message.feature` |
+| Sample 3 adds a header to the existing response | covered: `assign_message.feature` |
+| Sample 5 removes the apikey query parameter from the request | covered: `assign_message.feature` |
+| Sample 6 sets variables, reads them and puts them in the response payload | covered: `assign_message.feature` |
+| The actions run in the order they are written | covered: `assign_message.feature` |
+| The policy the Apigee UI inserts deploys and runs as it is | covered: `assign_message.feature` |
+| By default an unresolved variable stops processing with UnresolvedVariable | covered: `assign_message.feature` |
+| False stops processing on an unresolved variable | covered: `assign_message.feature` |
+| True ignores the unresolved variable and no fault is thrown | covered: `assign_message.feature` |
+| A variable that resolves is used whatever the setting | covered: `assign_message.feature` |
+| An ignored unresolved variable renders as nothing | covered (assumed): `assign_message.feature` |
+| continueOnError lets the flow go on after the fault | covered: `assign_message.feature` |
+| A Copy source that is not a message raises VariableOfNonMsgType | covered: `assign_message.feature` |
+| An AssignVariable that cannot get its value raises SetVariableFailed | covered (assumed): `assign_message.feature` |
+| The documented fault rule answers a VariableOfNonMsgType fault | covered: `assign_message.feature` |
+| The documented fault rule answers a SetVariableFailed fault | covered: `assign_message.feature` |
+| Index 0 in a Copy is refused with InvalidIndex | covered: `assign_message.feature` |
+| A negative index in a Remove is refused with InvalidIndex | covered: `assign_message.feature` |
+| An AssignVariable without a Name is refused with InvalidVariableName | covered: `assign_message.feature` |
+| An AssignVariable with an empty Name is refused with InvalidVariableName | covered: `assign_message.feature` |
+| A payload that cannot be read as a message template is refused with InvalidPayload | covered (assumed): `assign_message.feature` |
+| AssignVariable with PropertySetRef is refused at deployment | covered (gateway-only): `assign_message.feature` |
+| migrate-check lists a policy with PropertySetRef as unsupported | covered (gateway-only): `assign_message.feature` |
+| Set with Authentication is refused at deployment | covered (gateway-only): `assign_message.feature` |
+| A policy that uses only what the gateway reads is reported as supported | covered (gateway-only): `assign_message.feature` |
+| Add/Headers adds a header to the request sent to the target | covered: `assign_message_add_set.feature` |
+| Add gives a header that exists one more value | covered: `assign_message_add_set.feature` |
+| Add/QueryParams adds a query parameter to the request | covered: `assign_message_add_set.feature` |
+| Add/QueryParams and Add/FormParams have no effect on a response | covered: `assign_message_add_set.feature` |
+| Empty groups under Add add nothing | covered: `assign_message_add_set.feature` |
+| Add/FormParams adds a form parameter and marks the request as a form | covered: `assign_message_add_set.feature` |
+| A query parameter is swapped to a form parameter | covered: `assign_message_add_set.feature` |
+| Three query parameters become form parameters and the query string is removed | covered: `assign_message_add_set.feature` |
+| Add keeps the form parameters the request has | covered: `assign_message_add_set.feature` |
+| Set/Headers sets a header on the request | covered: `assign_message_add_set.feature` |
+| Set overwrites every value of a header that exists | covered: `assign_message_add_set.feature` |
+| Set/Headers sets a header on the response from a variable | covered: `assign_message_add_set.feature` |
+| Empty groups under Set set nothing | covered: `assign_message_add_set.feature` |
+| Set/Payload overwrites the response payload and its Content-Type | covered: `assign_message_add_set.feature` |
+| Set/Payload sets a plain text payload | covered: `assign_message_add_set.feature` |
+| Set/FormParams sets a form parameter on a new custom request | covered: `assign_message_add_set.feature` |
+| Set/FormParams overwrites a form parameter of the request | covered: `assign_message_add_set.feature` |
+| Set/QueryParams sets a query parameter from a header | covered: `assign_message_add_set.feature` |
+| Query parameters, form parameters, the verb and the version are not set on a response | covered: `assign_message_add_set.feature` |
+| Set/StatusCode sets the status code of the response | covered: `assign_message_add_set.feature` |
+| Set/StatusCode is a message template | covered: `assign_message_add_set.feature` |
+| Set/StatusCode has no effect on a request | covered: `assign_message_add_set.feature` |
+| A new response has the status code 200 | covered: `assign_message_add_set.feature` |
+| Set/Verb sets the verb of the request | covered: `assign_message_add_set.feature` |
+| Set/Verb is a message template | covered: `assign_message_add_set.feature` |
+| Set/Version sets the HTTP version of the request | covered: `assign_message_add_set.feature` |
+| Set/Version is a message template | covered: `assign_message_add_set.feature` |
+| Set/Path sets the path of a custom request | covered (assumed): `assign_message_add_set.feature` |
+| Set/ReasonPhrase sets the reason phrase of the response | covered (assumed): `assign_message_add_set.feature` |
+| The target URL is overridden with AssignVariable in the target endpoint | covered: `assign_message_add_set.feature` |
+| Without AssignTo the policy acts on the request in the request flow and on the response in the response flow | covered: `assign_message_assign_to.feature` |
+| An AssignTo without text and createNew false acts on the message of the flow, whatever its type says | covered: `assign_message_assign_to.feature` |
+| createNew true without a name replaces the request, and what it held is lost | covered: `assign_message_assign_to.feature` |
+| createNew true with type response replaces the response | covered: `assign_message_assign_to.feature` |
+| createNew true with a name creates a custom request and the flow goes on with the original | covered: `assign_message_assign_to.feature` |
+| createNew true without a type creates a request in the request flow | covered: `assign_message_assign_to.feature` |
+| createNew true without a type creates a response in the response flow | covered: `assign_message_assign_to.feature` |
+| createNew false continues with a custom message that exists | covered: `assign_message_assign_to.feature` |
+| createNew false with a name that cannot be resolved is an error | covered (assumed): `assign_message_assign_to.feature` |
+| createNew false with a name that is not a message is an error | covered (assumed): `assign_message_assign_to.feature` |
+| Without createNew a name that resolves to a message is used as it is | covered: `assign_message_assign_to.feature` |
+| Without createNew a name that cannot be resolved is created with the given type | covered: `assign_message_assign_to.feature` |
+| Without createNew a name that is not a message is replaced by a new message | covered: `assign_message_assign_to.feature` |
+| A custom request takes a header from the request, a query parameter and a verb | covered: `assign_message_assign_to.feature` |
+| The custom request sample enters the fault state when its variable does not exist | covered: `assign_message_assign_to.feature` |
+| A custom request with a verb and a payload is sent by a ServiceCallout | covered: `assign_message_assign_to.feature` |
+| A header of a named custom response is put into the request | covered: `assign_message_assign_to.feature` |
+| A header, three form parameters, the path and all query parameters are copied to a new request | covered: `assign_message_copy.feature` |
+| A Copy with no child elements copies every part of the source message | covered: `assign_message_copy.feature` |
+| Without a source the message of the current flow is copied from | covered: `assign_message_copy.feature` |
+| A source that cannot be resolved has no effect | covered: `assign_message_copy.feature` |
+| A source that is the destination message has no effect | covered: `assign_message_copy.feature` |
+| One form parameter is copied and the destination becomes a form | covered: `assign_message_copy.feature` |
+| An empty FormParams copies all form parameters | covered: `assign_message_copy.feature` |
+| Three form parameters are copied by name | covered: `assign_message_copy.feature` |
+| The second value of a form parameter is copied by index | covered: `assign_message_copy.feature` |
+| An indexed form parameter with only one value is not copied | covered: `assign_message_copy.feature` |
+| Form parameters are not copied from a source that is not a form | covered: `assign_message_copy.feature` |
+| One header is copied by name | covered: `assign_message_copy.feature` |
+| An empty Headers copies all headers | covered: `assign_message_copy.feature` |
+| The second value of a header is copied by index | covered: `assign_message_copy.feature` |
+| An indexed header with only one value is not copied | covered: `assign_message_copy.feature` |
+| A header whose entry says false is not copied | covered: `assign_message_copy.feature` |
+| Headers are copied from a request to a response | covered: `assign_message_copy.feature` |
+| Path true copies the path to the new request | covered: `assign_message_copy.feature` |
+| The path, the verb, the query parameters and the version are not copied to a response | covered: `assign_message_copy.feature` |
+| Payload true copies the request payload to the response | covered: `assign_message_copy.feature` |
+| Parts that are not named, or are named false, are not copied | covered: `assign_message_copy.feature` |
+| One query parameter is copied by name | covered: `assign_message_copy.feature` |
+| An empty QueryParams copies all query parameters | covered: `assign_message_copy.feature` |
+| The second value of a query parameter is copied by index | covered: `assign_message_copy.feature` |
+| An indexed query parameter with only one value is not copied | covered: `assign_message_copy.feature` |
+| StatusCode true copies the status code to a new response | covered: `assign_message_copy.feature` |
+| The status code is not copied to a request | covered: `assign_message_copy.feature` |
+| Verb true copies the verb to the new request | covered: `assign_message_copy.feature` |
+| Version true copies the HTTP version to the new request | covered: `assign_message_copy.feature` |
+| ReasonPhrase true copies the reason phrase to a new response | covered (assumed): `assign_message_copy.feature` |
+| The body is removed from the response and the headers stay | covered: `assign_message_remove.feature` |
+| All form parameters and one query parameter are removed | covered: `assign_message_remove.feature` |
+| An empty Remove removes everything from the message | covered: `assign_message_remove.feature` |
+| Three form parameters are removed by name | covered: `assign_message_remove.feature` |
+| An empty FormParams removes all form parameters | covered: `assign_message_remove.feature` |
+| The second value of a form parameter is removed by index | covered: `assign_message_remove.feature` |
+| An indexed form parameter with only one value is not removed | covered: `assign_message_remove.feature` |
+| A body that is not a form is left alone | covered: `assign_message_remove.feature` |
+| A form parameter whose entry says false is kept | covered: `assign_message_remove.feature` |
+| One header is removed by name | covered: `assign_message_remove.feature` |
+| An empty Headers removes all headers | covered: `assign_message_remove.feature` |
+| The second value of a header is removed by index | covered: `assign_message_remove.feature` |
+| An indexed header with only one value is not removed | covered: `assign_message_remove.feature` |
+| A header whose entry says false is kept, and headers are removed from a response too | covered: `assign_message_remove.feature` |
+| Payload true clears the request payload | covered: `assign_message_remove.feature` |
+| Payload false keeps the payload | covered: `assign_message_remove.feature` |
+| An empty Payload element clears the payload | covered (assumed): `assign_message_remove.feature` |
+| One query parameter is removed by name | covered: `assign_message_remove.feature` |
+| An empty QueryParams removes all query parameters | covered: `assign_message_remove.feature` |
+| The second value of a query parameter is removed by index | covered: `assign_message_remove.feature` |
+| An indexed query parameter with only one value is not removed | covered: `assign_message_remove.feature` |
+| A query parameter whose entry says false is kept | covered: `assign_message_remove.feature` |
+| A variable that does not exist is created with a literal value | covered: `assign_message_variables.feature` |
+| Ref copies a variable and Value is used when it cannot be read | covered: `assign_message_variables.feature` |
+| Ref without a fallback copies variables that exist | covered: `assign_message_variables.feature` |
+| A query parameter left out of the request gets a default value | covered: `assign_message_variables.feature` |
+| A query parameter given in the request keeps its value | covered: `assign_message_variables.feature` |
+| A Ref that does not exist is an error when unresolved variables are not ignored | covered (assumed): `assign_message_variables.feature` |
+| A Ref that does not exist is passed over when unresolved variables are ignored | covered (assumed): `assign_message_variables.feature` |
+| Value is a literal string even when it is wrapped in braces | covered: `assign_message_variables.feature` |
+| The path suffix is not sent to the target when target.copy.pathsuffix is false | covered: `assign_message_variables.feature` |
+| Several AssignVariable elements run in the order they are written | covered: `assign_message_variables.feature` |
+| A template joins two variables and takes precedence over Value | covered: `assign_message_variables.feature` |
+| A template takes precedence over Ref | covered: `assign_message_variables.feature` |
+| The template is taken from the variable named by ref | covered: `assign_message_variables.feature` |
+| The text of the template is used when the variable named by ref is null | covered: `assign_message_variables.feature` |
+| The variable named by ref overrides the text of the template | covered: `assign_message_variables.feature` |
+| A template may call a message template function | covered: `assign_message_variables.feature` |
+| A template with an unresolved variable is an error when they are not ignored | covered (assumed): `assign_message_variables.feature` |
+| The content of a resource in the jsc folder is assigned to the variable | covered: `assign_message_variables.feature` |
+| An OpenAPI Spec resource is assigned and set as the response payload | covered: `assign_message_variables.feature` |
+| The resource URL is a message template | covered: `assign_message_variables.feature` |
+| ResourceURL takes precedence over Template, Ref and Value | covered: `assign_message_variables.feature` |
+| A missing resource assigns null when unresolved variables are ignored | covered: `assign_message_variables.feature` |
+| A missing resource is an error when unresolved variables are not ignored | covered (assumed): `assign_message_variables.feature` |
+| The documented XML payload keeps its lines and indentation | covered (assumed): `payload_content.feature` |
+| A flow variable is embedded in an XML element | covered: `payload_content.feature` |
+| The documented JSON payload with variablePrefix and variableSuffix | covered: `payload_content.feature` |
+| The documented JSON payload with curly braces | covered: `payload_content.feature` |
+| Sibling order, attributes, comments, CDATA and entities survive | covered (assumed): `payload_content.feature` |
+| A RaiseFault XML payload is sent as written | covered (assumed): `payload_content.feature` |
+| The payload is the same from the YAML form of the bundle | covered (gateway-only): `payload_content.feature` |
+| The payload is the same after YAML and back to XML | covered (gateway-only): `payload_content.feature` |
+| `<AssignVariable><PropertySetRef>` | not-supported: refused at deployment by name (scenario above) |
+| `<Set><Authentication>` (Google access / ID tokens) | not-supported: refused at deployment by name (scenario above) |
+| `<Set><Version>` / `<Copy><Version>` change the HTTP version spoken to the backend | not-supported: the version is kept as the `<message>.version` flow variable only |
+| `request.header.NAME.N`, `.values`, `.values.count` read in templates | not-covered: read by `gw-core` built-in variables, outside this branch |
+
+## RaiseFault (`reference/policies/raise-fault-policy`)
+
+Generated from the scenarios: one row per scenario, titled by the behaviour it pins. "assumed" rows are tagged `@assumed` (the page does not state the value); "gateway-only" rows are about this gateway's tooling.
+
+| Behaviour | Status |
+|---|---|
+| The first sample returns a 404 with no payload | covered: `raise_fault.feature` |
+| No further policy runs and the target is not called | covered: `raise_fault.feature` |
+| The second sample returns a payload, the status of the response and the fault name in a header | covered: `raise_fault.feature` |
+| The fault is raised when the zipcode query parameter is missing | covered: `raise_fault.feature` |
+| Without a fault response the fault is steps.raisefault.RaiseFault with status 500 | covered: `raise_fault.feature` |
+| ShortFaultReason false keeps the long fault string | covered: `raise_fault.feature` |
+| ShortFaultReason true shortens the fault string to the policy name | covered: `raise_fault.feature` |
+| fault.name is RaiseFault, fault.type and fault.category are empty strings and the failed variable is true | covered: `raise_fault.feature` |
+| A disabled RaiseFault raises nothing | covered: `raise_fault.feature` |
+| By default an unresolved variable is ignored and the fault response is returned | covered: `raise_fault.feature` |
+| True ignores an unresolved variable | covered: `raise_fault.feature` |
+| False makes an unresolved variable fail the fault response | covered (assumed): `raise_fault.feature` |
+| A variable assigned in the fault response is read later in the policy and by a fault rule | covered: `raise_fault.feature` |
+| Add/Headers adds a header from a message template, and an empty Headers adds none | covered: `raise_fault.feature` |
+| Copy/Headers copies a named header, or all of them when empty | covered: `raise_fault.feature` |
+| Copy/Headers copies the second value of a header by index | covered: `raise_fault.feature` |
+| Copy/StatusCode copies the status code of the response to the error message | covered: `raise_fault.feature` |
+| Remove/Headers removes a named header and the second value of another | covered: `raise_fault.feature` |
+| An empty Remove/Headers removes all the headers | covered: `raise_fault.feature` |
+| Set/Headers sets a header from a message template, and an empty Headers sets none | covered: `raise_fault.feature` |
+| Set/Payload sets a text payload with its content type, and Set/StatusCode the status | covered: `raise_fault.feature` |
+| Set/Payload sets a JSON payload | covered: `raise_fault.feature` |
+| Set/Payload inserts variables with variablePrefix and variableSuffix, or with curly braces | covered: `raise_fault.feature` |
+| Set/ReasonPhrase sets the reason phrase of the fault response | covered (assumed): `raise_fault.feature` |
+| Query parameters and a verb mean nothing on a fault response | covered: `raise_fault.feature` |
+| A fault response with PropertySetRef is refused at deployment | covered (gateway-only): `raise_fault.feature` |
+| migrate-check reports the policy of the element reference as supported | covered (gateway-only): `raise_fault.feature` |
+
+## JSONToXML (`reference/policies/json-xml-policy`)
+
+Generated from the scenarios: one row per scenario, titled by the behaviour it pins. "assumed" rows are tagged `@assumed` (the page does not state the value); "gateway-only" rows are about this gateway's tooling.
+
+| Behaviour | Status |
+|---|---|
+| The documented sample converts the request the backend receives | covered: `json_to_xml.feature` |
+| Without a Source the policy converts the request in a request flow | covered: `json_to_xml.feature` |
+| Without a Source the policy converts the response in a response flow and sets its Content-Type | covered: `json_to_xml.feature` |
+| A message whose Content-Type is not application/json is skipped | covered: `json_to_xml.feature` |
+| A Content-Type of application/json with a charset is converted | covered (assumed): `json_to_xml.feature` |
+| A string variable is converted into the string OutputVariable | covered: `json_to_xml.feature` |
+| An OutputVariable that does not exist yet becomes a new message | covered (assumed): `json_to_xml.feature` |
+| By default the output starts with the XML declaration | covered: `json_to_xml.feature` |
+| OmitXmlDeclaration false keeps the XML declaration | covered: `json_to_xml.feature` |
+| OmitXmlDeclaration true leaves the XML declaration out | covered: `json_to_xml.feature` |
+| The documented namespace example | covered: `json_to_xml.feature` |
+| Other names for the namespace block, the default node and the separator | covered (assumed): `json_to_xml.feature` |
+| The documented ObjectRootElementName example | covered (assumed): `json_to_xml.feature` |
+| Another ObjectRootElementName names the root element | covered: `json_to_xml.feature` |
+| Without ObjectRootElementName the root element is Root | covered (assumed): `json_to_xml.feature` |
+| The documented AttributeBlockName example | covered: `json_to_xml.feature` |
+| The documented AttributePrefix example | covered: `json_to_xml.feature` |
+| Another AttributeBlockName and AttributePrefix | covered: `json_to_xml.feature` |
+| The documented array example | covered: `json_to_xml.feature` |
+| Other array element names | covered: `json_to_xml.feature` |
+| Without the array options the elements are Array and Item | covered (assumed): `json_to_xml.feature` |
+| By default the output is not indented (the documented example) | covered: `json_to_xml.feature` |
+| Indent false does not indent | covered: `json_to_xml.feature` |
+| Indent true puts each element on its own line (the documented example) | covered (assumed): `json_to_xml.feature` |
+| The documented TextNodeName example | covered (assumed): `json_to_xml.feature` |
+| Without TextNodeName the property stays an element (the documented example) | covered (assumed): `json_to_xml.feature` |
+| The documented NullValue example gives an empty element | covered: `json_to_xml.feature` |
+| Without NullValue the documented payload keeps its text | covered: `json_to_xml.feature` |
+| A NullValue other than the text keeps the text | covered: `json_to_xml.feature` |
+| By default the null value is NULL | covered: `json_to_xml.feature` |
+| A JSON null gives an empty element | covered (assumed): `json_to_xml.feature` |
+| The documented InvalidCharsReplacement example | covered: `json_to_xml.feature` |
+| Another replacement string | covered: `json_to_xml.feature` |
+| Without InvalidCharsReplacement the name is not changed | covered (assumed): `json_to_xml.feature` |
+| An empty JSON payload raises ExecutionFailed | covered: `json_to_xml.feature` |
+| A malformed JSON payload raises ExecutionFailed | covered: `json_to_xml.feature` |
+| A message Source with a string OutputVariable raises InCompatibleTypes | covered: `json_to_xml.feature` |
+| A string Source with a message OutputVariable raises InCompatibleTypes | covered: `json_to_xml.feature` |
+| A Source that is neither a message nor a string raises InvalidSourceType | covered: `json_to_xml.feature` |
+| A string Source without an OutputVariable raises OutputVariableIsNotAvailable | covered: `json_to_xml.feature` |
+| A Source that is not defined raises SourceUnavailable with the documented fault string | covered: `json_to_xml.feature` |
+| The response as Source in a request flow is out of scope and raises SourceUnavailable | covered: `json_to_xml.feature` |
+| The documented fault rule sees jsontoxml.JSON-to-XML-1.failed and fault.name ExecutionFailed | covered: `json_to_xml.feature` |
+| The documented fault rule sees fault.name SourceUnavailable | covered: `json_to_xml.feature` |
+| The conversion is the same from the YAML form of the bundle | covered (gateway-only): `json_to_xml.feature` |
+| migrate-check reports a fully configured JSONToXML as supported | covered (gateway-only): `json_to_xml.feature` |
+| migrate-check names an option the gateway does not know | covered (gateway-only): `json_to_xml.feature` |
+
+## XMLToJSON (`reference/policies/xml-json-policy`)
+
+Generated from the scenarios: one row per scenario, titled by the behaviour it pins. "assumed" rows are tagged `@assumed` (the page does not state the value); "gateway-only" rows are about this gateway's tooling.
+
+| Behaviour | Status |
+|---|---|
+| The documented sample converts the response and sets its Content-Type | covered: `xml_to_json.feature` |
+| Without a Source the policy converts the request in a request flow | covered: `xml_to_json.feature` |
+| Without a Source and an OutputVariable the policy converts the response in a response flow | covered: `xml_to_json.feature` |
+| A message whose Content-Type is not application/xml is not converted | covered: `xml_to_json.feature` |
+| A Content-Type of text/xml with a charset is converted | covered (assumed): `xml_to_json.feature` |
+| A string variable is converted into the string OutputVariable | covered: `xml_to_json.feature` |
+| An OutputVariable that does not exist yet becomes a new message | covered (assumed): `xml_to_json.feature` |
+| A policy with neither Options nor Format is refused with EitherOptionOrFormat | covered: `xml_to_json.feature` |
+| An unknown Format is refused with UnknownFormat | covered: `xml_to_json.feature` |
+| Options and Format together are refused | covered: `xml_to_json.feature` |
+| The refusal of Options with Format names both elements | covered (gateway-only): `xml_to_json.feature` |
+| NamespaceBlockName without the other two namespace elements is refused | covered: `xml_to_json.feature` |
+| RecognizeNumber true keeps a number a number (the documented example) | covered: `xml_to_json.feature` |
+| RecognizeNumber false gives a string (the documented example) | covered: `xml_to_json.feature` |
+| By default a number becomes a string | covered: `xml_to_json.feature` |
+| A recognized number keeps its original format | covered: `xml_to_json.feature` |
+| RecognizeBoolean true keeps a boolean (the documented example) | covered: `xml_to_json.feature` |
+| RecognizeBoolean false gives a string (the documented example) | covered: `xml_to_json.feature` |
+| By default a boolean becomes a string | covered: `xml_to_json.feature` |
+| RecognizeNull true turns an empty value into null (the documented example) | covered: `xml_to_json.feature` |
+| RecognizeNull false turns an empty value into an empty object (the documented example) | covered: `xml_to_json.feature` |
+| By default an empty value becomes an empty object | covered: `xml_to_json.feature` |
+| NullValue replaces a recognized null (the documented example) | covered: `xml_to_json.feature` |
+| NullValue has no effect unless RecognizeNull is true | covered: `xml_to_json.feature` |
+| By default namespaces are left out (the documented example) | covered: `xml_to_json.feature` |
+| The three namespace options keep the namespaces (the documented example) | covered: `xml_to_json.feature` |
+| Other names for the namespace block, the default node and the separator | covered: `xml_to_json.feature` |
+| TextAlwaysAsProperty false: a single text child is the value (the documented example) | covered: `xml_to_json.feature` |
+| TextAlwaysAsProperty true: a single text child is a property (the documented example) | covered: `xml_to_json.feature` |
+| TextAlwaysAsProperty false: text beside a child element is a property (the documented example) | covered: `xml_to_json.feature` |
+| TextAlwaysAsProperty true: every text is a property (the documented example) | covered: `xml_to_json.feature` |
+| By default TextAlwaysAsProperty is false and TextNodeName is the blank string | covered: `xml_to_json.feature` |
+| AttributeBlockName and AttributePrefix together (the documented example) | covered: `xml_to_json.feature` |
+| Only AttributeBlockName (the documented example) | covered: `xml_to_json.feature` |
+| Only AttributePrefix (the documented example) | covered: `xml_to_json.feature` |
+| Neither attribute option (the documented example) | covered: `xml_to_json.feature` |
+| A prefix and a suffix wrap the JSON (the documented example) | covered: `xml_to_json.feature` |
+| A prefix alone can give invalid JSON (the documented example) | covered: `xml_to_json.feature` |
+| A suffix alone is added after the JSON | covered: `xml_to_json.feature` |
+| Neither a prefix nor a suffix (the documented example) | covered: `xml_to_json.feature` |
+| By default no level is stripped (the documented SOAP example) | covered: `xml_to_json.feature` |
+| StripLevels 4 removes the four parent levels (the documented SOAP example) | covered: `xml_to_json.feature` |
+| StripLevels 0 strips nothing | covered: `xml_to_json.feature` |
+| StripLevels 3 leaves the first element with several children (the documented forecast example) | covered: `xml_to_json.feature` |
+| StripLevels 4 strips the first element with several children (the documented forecast example) | covered: `xml_to_json.feature` |
+| A StripLevels beyond the first element with several children changes nothing more | covered: `xml_to_json.feature` |
+| By default a repeated element becomes an array (the documented example) | covered: `xml_to_json.feature` |
+| By default a single element becomes a single value (the documented example) | covered: `xml_to_json.feature` |
+| A Path makes a single element an array (the documented example) | covered: `xml_to_json.feature` |
+| unwrap="false" is the default and keeps the element | covered: `xml_to_json.feature` |
+| unwrap="true" removes the elements from the output (the documented example) | covered: `xml_to_json.feature` |
+| Format xml.com: RecognizeNull, TextNodeName #text, AttributePrefix @ | covered: `xml_to_json.feature` |
+| Format xml.com names mixed text #text | covered: `xml_to_json.feature` |
+| Format yahoo: RecognizeNumber, TextNodeName content | covered: `xml_to_json.feature` |
+| Format yahoo names mixed text content | covered: `xml_to_json.feature` |
+| Format google: TextNodeName $t, NamespaceSeparator $, TextAlwaysAsProperty | covered: `xml_to_json.feature` |
+| Format badgerFish: text as $, attributes with @, namespaces in @xmlns | covered: `xml_to_json.feature` |
+| An empty XML payload raises ExecutionFailed | covered: `xml_to_json.feature` |
+| A malformed XML payload raises ExecutionFailed | covered: `xml_to_json.feature` |
+| A message Source with a string OutputVariable raises InCompatibleTypes | covered: `xml_to_json.feature` |
+| A string Source with a message OutputVariable raises InCompatibleTypes | covered: `xml_to_json.feature` |
+| A Source that is neither a message nor a string raises InvalidSourceType | covered: `xml_to_json.feature` |
+| A string Source without an OutputVariable raises OutputVariableIsNotAvailable | covered: `xml_to_json.feature` |
+| A Source that is not defined raises SourceUnavailable with the documented fault string | covered: `xml_to_json.feature` |
+| The response as Source in a request flow is out of scope and raises SourceUnavailable | covered: `xml_to_json.feature` |
+| The faults answer with status 500 | covered (assumed): `xml_to_json.feature` |
+| The documented fault rule sees xmltojson.XMLtoJSON-1.failed and fault.name ExecutionFailed | covered: `xml_to_json.feature` |
+| The documented fault rule sees fault.name SourceUnavailable | covered: `xml_to_json.feature` |
+| The conversion is the same from the YAML form of the bundle | covered (gateway-only): `xml_to_json.feature` |
+| migrate-check reports a fully configured XMLToJSON as supported | covered (gateway-only): `xml_to_json.feature` |
+| migrate-check names an option the gateway does not know | covered (gateway-only): `xml_to_json.feature` |
+
+## AccessEntity (`reference/policies/access-entity-policy`)
+
+Generated from the scenarios: one row per scenario, titled by the behaviour it pins. "assumed" rows are tagged `@assumed` (the page does not state the value); "gateway-only" rows are about this gateway's tooling.
+
+| Behaviour | Status |
+|---|---|
+| The developer profile is found from the API key in a query parameter | covered: `access_entity.feature` |
+| An API product is found by app name, narrowed by the developer id | covered: `access_entity.feature` |
+| An API product is found from the consumer key alone | covered: `access_entity.feature` |
+| A developer is found by email and the profile has the documented elements in order | covered: `access_entity.feature` |
+| A developer is found by developer id | covered: `access_entity.feature` |
+| A developer is found by the id of one of their apps | covered: `access_entity.feature` |
+| A developer is found by a consumer key of one of their apps | covered: `access_entity.feature` |
+| An app is found by app id and the profile has the documented elements in order | covered: `access_entity.feature` |
+| An app name alone gives the first app of that name | covered: `access_entity.feature` |
+| An app is found by app name and developer email | covered: `access_entity.feature` |
+| An app is found by app name and developer id | covered: `access_entity.feature` |
+| An app is found by one of its consumer keys | covered: `access_entity.feature` |
+| An API product is found by name and the profile has the documented elements in order | covered: `access_entity.feature` |
+| The environments, proxies and scopes of a product are listed one element each | covered (assumed): `access_entity.feature` |
+| An API product is found by app id | covered: `access_entity.feature` |
+| An API product is found by app name and developer email | covered: `access_entity.feature` |
+| An API product is found by a consumer key | covered: `access_entity.feature` |
+| Without a secondary identifier the first of the app's products is given | covered: `access_entity.feature` |
+| An API product is found by app id and API resource | covered (assumed): `access_entity.feature` |
+| An API product is found by app name and API resource | covered (assumed): `access_entity.feature` |
+| An API product is found by consumer key and API resource | covered (assumed): `access_entity.feature` |
+| A consumer key profile has the documented elements in order | covered: `access_entity.feature` |
+| OutputFormat XML is the default and may be written out | covered: `access_entity.feature` |
+| OutputFormat JSON stores the profile as JSON | covered (assumed): `access_entity.feature` |
+| An entity that does not exist sets no variable and raises no fault | covered (assumed): `access_entity.feature` |
+| A profile stays cached for 180 seconds after it was accessed | covered: `access_entity.feature` |
+| A profile is read again once the 180 seconds have passed | covered (assumed): `access_entity.feature` |
+| An entity type that is not in the supported list is InvalidEntityType | covered: `access_entity.feature` |
+| A policy without an entity type is refused | covered: `access_entity.feature` |
+| A policy without an entity identifier is refused | covered: `access_entity.feature` |
+| An entity identifier without a ref is refused | covered: `access_entity.feature` |
+| A secondary identifier without a type is refused | covered: `access_entity.feature` |
+| More than one secondary identifier is refused | covered: `access_entity.feature` |
+| An identifier type the page does not list for the entity type is refused by name | covered (gateway-only): `access_entity.feature` |
+| A secondary identifier the page does not list for the identifier is refused by name | covered (gateway-only): `access_entity.feature` |
+| The authorizationcode entity type is refused | covered (gateway-only): `access_entity.feature` |
+| The appgroupname entity type is refused | covered (gateway-only): `access_entity.feature` |
+| The consumerkey_scope entity type is refused | covered (gateway-only): `access_entity.feature` |
+| The requesttoken entity type is refused | covered (gateway-only): `access_entity.feature` |
+| The verifier entity type is refused | covered (gateway-only): `access_entity.feature` |
+| The appgroupname secondary identifier is refused | covered (gateway-only): `access_entity.feature` |
+| The Identifiers element, for several entities at once, is refused | covered (gateway-only): `access_entity.feature` |
+| migrate-check reports a policy the gateway supports in full | covered (gateway-only): `access_entity.feature` |
+| Entity types `appgroup`, `authorizationcode`, `consumerkey_scope`, `requesttoken`, `verifier` | not-supported: refused at deployment by name (the gateway has no such records) |
+| `<OutputFormat>JSON</OutputFormat>` (hybrid only) | covered (assumed): the JSON shape is not on the page |
+| `InvalidEntityType` deployment error | covered: `access_entity.feature` |
+
+## KeyValueMapOperations (`reference/policies/key-value-map-operations-policy`)
+
+Generated from the scenarios: one row per scenario, titled by the behaviour it pins. "assumed" rows are tagged `@assumed` (the page does not state the value); "gateway-only" rows are about this gateway's tooling.
+
+| Behaviour | Status |
+|---|---|
+| A key is put with two literal values and the second is read back by index | covered: `key_value_map_operations.feature` |
+| The map is named by a flow variable | covered: `key_value_map_operations.feature` |
+| The URL shortener puts two values from variables at API proxy scope and gets the first back | covered: `key_value_map_operations.feature` |
+| A value is assigned to a variable with the private. prefix | covered: `key_value_map_operations.feature` |
+| The top movie is picked by index and its director is looked up with the result | covered: `key_value_map_operations.feature` |
+| A key from organization.name gets the proxy and environment names as its values | covered: `key_value_map_operations.feature` |
+| Without mapIdentifier and MapName the map named kvmap is used | covered: `key_value_map_operations.feature` |
+| MapName may hold the map name as a literal | covered: `key_value_map_operations.feature` |
+| MapName falls back to its literal when the flow variable is empty | covered: `key_value_map_operations.feature` |
+| mapIdentifier together with MapName is refused | covered: `key_value_map_operations.feature` |
+| A map named with MapName that does not exist is not created and the policy fails | covered (assumed): `key_value_map_operations.feature` |
+| The default scope is the environment | covered: `key_value_map_operations.feature` |
+| The organization scope | covered: `key_value_map_operations.feature` |
+| An entry written at apiproxy scope is not found at environment scope | covered: `key_value_map_operations.feature` |
+| An entry written at policy scope is read at policy scope and not at apiproxy scope | covered: `key_value_map_operations.feature` |
+| A scope that is not one of the four documented values is refused | covered (gateway-only): `key_value_map_operations.feature` |
+| Several parameters are joined with a double underscore | covered: `key_value_map_operations.feature` |
+| A composite key is built from two variables | covered: `key_value_map_operations.feature` |
+| A put whose key variable is null writes the documented empty-key entry | covered: `key_value_map_operations.feature` |
+| Index 1 is the first value | covered: `key_value_map_operations.feature` |
+| Without an index every value is assigned | covered (assumed): `key_value_map_operations.feature` |
+| A missing key or an index past the last value leaves the variable unset | covered (assumed): `key_value_map_operations.feature` |
+| Put with override false leaves an existing entry alone and writes a missing one | covered: `key_value_map_operations.feature` |
+| Put overrides an existing entry by default | covered: `key_value_map_operations.feature` |
+| Delete removes the entry | covered: `key_value_map_operations.feature` |
+| Several operations in one policy run in the order written | covered: `key_value_map_operations.feature` |
+| Initial entries overwrite differing values and are added alongside the other keys | covered: `key_value_map_operations.feature` |
+| Initial entries are written for a deployment, not on every request | covered: `key_value_map_operations.feature` |
+| InitialEntries with MapName is refused | covered: `key_value_map_operations.feature` |
+| A variable reference inside InitialEntries is refused | covered: `key_value_map_operations.feature` |
+| The documented caching example | covered: `key_value_map_operations.feature` |
+| A change through the management API is not seen until the cached value expires | covered: `key_value_map_operations.feature` |
+| A put keeps the value cached for the put policy's own expiry time | covered: `key_value_map_operations.feature` |
+| Without ExpiryTimeInSecs a value is cached for 300 seconds | covered: `key_value_map_operations.feature` |
+| An ExpiryTimeInSecs of -1 means 300 seconds | covered: `key_value_map_operations.feature` |
+| An ExpiryTimeInSecs of 0 means 300 seconds | covered: `key_value_map_operations.feature` |
+| An empty mapIdentifier is UnsupportedOperationException with status 500 | covered: `key_value_map_operations.feature` |
+| A failed policy sets keyvaluemapoperations.{policy_name}.failed | covered (assumed): `key_value_map_operations.feature` |
+| An index of zero is InvalidIndex | covered: `key_value_map_operations.feature` |
+| A negative index is InvalidIndex | covered: `key_value_map_operations.feature` |
+| An initial entry without a Key is KeyIsMissing | covered: `key_value_map_operations.feature` |
+| An initial entry whose Key has no Parameter is KeyIsMissing | covered: `key_value_map_operations.feature` |
+| An initial entry without a Value is ValueIsMissing | covered: `key_value_map_operations.feature` |
+| A policy without Get, Put or Delete is refused | covered: `key_value_map_operations.feature` |
+| A Get without assignTo is refused | covered: `key_value_map_operations.feature` |
+| migrate-check reports the deprecated ExclusiveCache element as not acted on | covered (gateway-only): `key_value_map_operations.feature` |
+| `<InitialEntries>` written when the proxy is deployed | partial: written the first time the policy runs after a deployment (values in the policy overwrite those in the map, as documented) |
+| `KeyValueMapStoreFailed` for a `<MapName>` map that does not exist | covered (assumed): the page names no fault for it |
+| The cache is per runtime node; a `PUT` refreshes only the node that served it | not-covered: one shared cache per gateway instance |
+
+## XMLThreatProtection (`reference/policies/xml-threat-protection-policy`)
+
+Generated from the scenarios: one row per scenario, titled by the behaviour it pins. "assumed" rows are tagged `@assumed` (the page does not state the value); "gateway-only" rows are about this gateway's tooling.
+
+| Behaviour | Status |
+|---|---|
+| The documented policy lets a document within every limit through | covered: `xml_threat_protection.feature` |
+| The documented policy rejects a document over one of its limits | covered: `xml_threat_protection.feature` |
+| migrate-check lists the documented policy as supported | covered (gateway-only): `xml_threat_protection.feature` |
+| A document within <Element>10</Element> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <Element>10</Element> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <Element>10</Element> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <Attribute>10</Attribute> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <Attribute>10</Attribute> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <Attribute>10</Attribute> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <NamespacePrefix>10</NamespacePrefix> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <NamespacePrefix>10</NamespacePrefix> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <NamespacePrefix>10</NamespacePrefix> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <ProcessingInstructionTarget>10</ProcessingInstructionTarget> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <ProcessingInstructionTarget>10</ProcessingInstructionTarget> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <ProcessingInstructionTarget>10</ProcessingInstructionTarget> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <NodeDepth>5</NodeDepth> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <NodeDepth>5</NodeDepth> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <NodeDepth>5</NodeDepth> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <AttributeCountPerElement>2</AttributeCountPerElement> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <AttributeCountPerElement>2</AttributeCountPerElement> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <AttributeCountPerElement>2</AttributeCountPerElement> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <NamespaceCountPerElement>2</NamespaceCountPerElement> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <NamespaceCountPerElement>2</NamespaceCountPerElement> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <NamespaceCountPerElement>2</NamespaceCountPerElement> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <ChildCount>3</ChildCount> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <ChildCount>3</ChildCount> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <ChildCount>3</ChildCount> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <Text>15</Text> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <Text>15</Text> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <Text>15</Text> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <Attribute>10</Attribute> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <Attribute>10</Attribute> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <Attribute>10</Attribute> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <NamespaceURI>10</NamespaceURI> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <NamespaceURI>10</NamespaceURI> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <NamespaceURI>10</NamespaceURI> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <Comment>10</Comment> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <Comment>10</Comment> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <Comment>10</Comment> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| A document within <ProcessingInstructionData>10</ProcessingInstructionData> reaches the backend | covered: `xml_threat_protection.feature` |
+| A document over <ProcessingInstructionData>10</ProcessingInstructionData> is rejected with ExecutionFailed | covered: `xml_threat_protection.feature` |
+| The fault string for <ProcessingInstructionData>10</ProcessingInstructionData> names the limit and the line | covered (assumed): `xml_threat_protection.feature` |
+| Attributes that define namespaces are not counted as attributes | covered: `xml_threat_protection.feature` |
+| Namespaces are counted on the element that defines them, not on its children | covered: `xml_threat_protection.feature` |
+| By default every kind of child is counted | covered: `xml_threat_protection.feature` |
+| includeComment="false" leaves comments out of the count | covered: `xml_threat_protection.feature` |
+| includeElement="false" leaves elements out of the count | covered: `xml_threat_protection.feature` |
+| includeProcessingInstruction="false" leaves processing instructions out of the count | covered: `xml_threat_protection.feature` |
+| includeProcessingInstructions="false", as the attribute table spells it, does the same | covered: `xml_threat_protection.feature` |
+| includeText="false" leaves text out of the count | covered: `xml_threat_protection.feature` |
+| The line breaks and indentation between child elements are not counted as text | covered (assumed): `xml_threat_protection.feature` |
+| A policy with no limits lets any well-formed document through | covered: `xml_threat_protection.feature` |
+| Every limit written as -1 lets the same document through | covered: `xml_threat_protection.feature` |
+| A limit of 0 is enforced as written | covered (assumed): `xml_threat_protection.feature` |
+| A payload with another Content-Type is not screened | covered: `xml_threat_protection.feature` |
+| A payload sent as text/xml is not screened either | covered: `xml_threat_protection.feature` |
+| A charset parameter after application/xml does not stop the screening | covered (assumed): `xml_threat_protection.feature` |
+| A request without a payload passes | covered (assumed): `xml_threat_protection.feature` |
+| Without <Source> the request is screened | covered: `xml_threat_protection.feature` |
+| <Source>response</Source> screens the response | covered: `xml_threat_protection.feature` |
+| <Source>message</Source> screens the request in the request flow | covered: `xml_threat_protection.feature` |
+| <Source>message</Source> screens the response in the response flow | covered: `xml_threat_protection.feature` |
+| A payload that is not a valid XML document is rejected with InvalidXMLPayload | covered: `xml_threat_protection.feature` |
+| The InvalidXMLPayload fault string carries the parser's reason | covered (assumed): `xml_threat_protection.feature` |
+| A payload with a document type declaration is rejected with ExecutionFailed | covered (assumed): `xml_threat_protection.feature` |
+| <Source>response</Source> in the request flow is out of scope: SourceUnavailable | covered: `xml_threat_protection.feature` |
+| A <Source> that is not request, response or message is SourceUnavailable | covered: `xml_threat_protection.feature` |
+| A <Source> that names a variable which is not a message is NonMessageVariable | covered: `xml_threat_protection.feature` |
+| The fault strings of SourceUnavailable and NonMessageVariable name the source | covered (assumed): `xml_threat_protection.feature` |
+| The error response has the documented shape | covered: `xml_threat_protection.feature` |
+| The documented fault rule runs on fault.name and xmlattack.XPT-SecureRequest.failed | covered: `xml_threat_protection.feature` |
+| The variable is set for the other runtime errors too | covered: `xml_threat_protection.feature` |
+| continueOnError="true" lets the flow continue after the policy fails | covered: `xml_threat_protection.feature` |
+| enabled="false" turns the policy off | covered: `xml_threat_protection.feature` |
+| A limit that is not a whole number is refused at deployment | covered (gateway-only): `xml_threat_protection.feature` |
+| A <ChildCount> attribute that is not true or false is refused at deployment | covered: `xml_threat_protection.feature` |
+| An element the policy does not read is named by migrate-check | covered: `xml_threat_protection.feature` |
+| The policy works the same from the YAML form of the bundle | covered: `xml_threat_protection.feature` |
+
+## RegularExpressionProtection (`reference/policies/regular-expression-protection`)
+
+All scenarios are in `regular_expression_protection.feature`. "(assumed)" marks a row whose scenario is
+tagged `@assumed` because the page does not state the expected value.
+
+| Behaviour | Status |
+|---|---|
+| A value that matches any `<Pattern>` raises a fault and the call does not reach the backend | covered: `regular_expression_protection.feature` |
+| `<URIPath>`: the request URI path is screened | covered: `regular_expression_protection.feature` |
+| `<QueryParam name>`: the named query parameter is screened (percent-decoded) | covered: `regular_expression_protection.feature` |
+| `<Header name>`: the named request header is screened | covered: `regular_expression_protection.feature` |
+| `<Header name>`: the named response header is screened on the response | covered: `regular_expression_protection.feature` |
+| `<FormParam name>`: the documented `REP-Formparam` sample | covered: `regular_expression_protection.feature` |
+| `<FormParam>` has an effect only with `Content-Type: application/x-www-form-urlencoded` | covered: `regular_expression_protection.feature` |
+| `<Variable name>`: the named variable is screened | covered: `regular_expression_protection.feature` |
+| A policy with only `<Variable>` deploys (the `NothingToEnforce` message does not list `Variable`) | covered (assumed): `regular_expression_protection.feature` |
+| Several `<Pattern>` elements: one match is enough | covered: `regular_expression_protection.feature` |
+| An absent query parameter, header or form parameter is not screened | covered (assumed): `regular_expression_protection.feature` |
+| Patterns follow `java.util.regex`; matching is case sensitive | covered: `regular_expression_protection.feature` (the gateway uses the Rust `regex` engine; Java-only constructs such as look-around and back-references are refused as `InvalidRegularExpression`, no scenario) |
+| The documented `(?i)` pattern matches `DELETE`, `delete`, `Delete` | covered: `regular_expression_protection.feature` |
+| The five documented exclusion patterns (SQL injection, server-side include, XPath abbreviated, XPath expanded, JavaScript injection), XML-encoded | covered: `regular_expression_protection.feature` |
+| A pattern in CDATA and the same pattern XML-encoded behave alike | covered: `regular_expression_protection.feature` |
+| The documented JavaScript include sample (`JSONPayload`, `$`, CDATA pattern) | covered (assumed: spaces around the pattern inside the CDATA are dropped): `regular_expression_protection.feature` |
+| `<JSONPayload escapeSlashCharacter>`, default `true` | covered (assumed: both values match the same input): `regular_expression_protection.feature` |
+| `<JSONPayload>/<JSONPath>/<Expression>` and `<Pattern>`: every selected value is screened | covered: `regular_expression_protection.feature` |
+| `<JSONPayload>` applies only when the Content-Type is a JSON type | covered: `regular_expression_protection.feature` |
+| `<XMLPayload>/<Namespaces>/<Namespace prefix>` and `<XPath>/<Expression>` with a prefix | covered: `regular_expression_protection.feature` |
+| `<XMLPayload>` applies only when the Content-Type is an XML type (`application/xml`, `text/xml`) | covered: `regular_expression_protection.feature` |
+| With `<XMLPayload>` and `<JSONPayload>` only the one for the Content-Type applies | covered: `regular_expression_protection.feature` |
+| `<Type>nodeset</Type>` with `//*/@*` screens every attribute value | covered: `regular_expression_protection.feature` |
+| `<Type>string</Type>` with `//*/@*` screens a single value | covered: `regular_expression_protection.feature`; which value (the first in document order) is assumed |
+| `<Type>` defaults to `string` | covered (assumed for which of several values): `regular_expression_protection.feature` |
+| `<Type>boolean</Type>` | covered (assumed: the text `true` / `false`): `regular_expression_protection.feature` |
+| `<Type>` `int`, `long`, `float`, `double` | covered (assumed: the text screened): `regular_expression_protection.feature` |
+| `<Expression>` with a flow variable (`$request.header.age`) | not-supported: refused at deployment as `XPathCompilationFailed` (`gw_kit::XPath` has no variable references); `@gateway-only` scenario |
+| XPath 1.0 axes `parent`, `ancestor`, `following`, `preceding`, `namespace` | not-supported: refused at deployment by `gw_kit::XPath`; not-covered |
+| `<Source>` defaults to `message`: the request on the request flow | covered: `regular_expression_protection.feature` |
+| `<Source>` defaults to `message`: the response on the response flow | covered: `regular_expression_protection.feature` |
+| `<Source>request</Source>` on the response flow screens the request | covered: `regular_expression_protection.feature` |
+| `<Source>` not available: `SourceMessageNotAvailable` and its message | covered: `regular_expression_protection.feature` |
+| `<Source>` not a message: `NonMessageVariable` and its message | covered: `regular_expression_protection.feature` |
+| `<IgnoreUnresolvedVariables>` default `false`: `VariableResolutionFailed` and its message | covered: `regular_expression_protection.feature` |
+| `<IgnoreUnresolvedVariables>true`: the variable counts as an empty string | covered: `regular_expression_protection.feature` |
+| `ThreatDetected` fault name | covered: `regular_expression_protection.feature` |
+| `ThreatDetected` message `Regular Expression Threat Detected in {0}: regex: {1} input: {2}` | covered (assumed: `{0}` is the element name): `regular_expression_protection.feature` |
+| `ExecutionFailed` and its message | covered (assumed cause: an unparsable JSON / XML payload): `regular_expression_protection.feature` |
+| `InstantiationFailed` | not-supported: never raised, a policy that cannot be built is refused at deployment |
+| Error code prefix (`steps.regexprotection`) and HTTP status (400 for `ThreatDetected`, 500 otherwise) | covered (assumed: the page states neither): `regular_expression_protection.feature` |
+| Example error response | not on the page; the default fault body is pinned in the assumed 400 scenario |
+| `fault.name Matches "ThreatDetected"` in a fault rule | covered: `regular_expression_protection.feature` |
+| `regularexpressionprotection.{policy}.failed = true` | covered: `regular_expression_protection.feature` |
+| `continueOnError="true"` | covered: `regular_expression_protection.feature` |
+| `enabled="false"` | covered: `regular_expression_protection.feature` |
+| `async`, `<DisplayName>` accepted | covered: `regular_expression_protection.feature` (element reference policy) |
+| The element reference policy deploys as written | covered: `regular_expression_protection.feature` |
+| Deployment error `CannotBeConvertedToNodeset` | covered: `regular_expression_protection.feature` |
+| Deployment error `DuplicatePrefix` | covered: `regular_expression_protection.feature` |
+| Deployment error `EmptyJSONPathExpression` | covered: `regular_expression_protection.feature` |
+| Deployment error `EmptyXPathExpression` | covered: `regular_expression_protection.feature` |
+| Deployment error `InvalidRegularExpression` | covered: `regular_expression_protection.feature` |
+| Deployment error `JSONPathCompilationFailed` | covered: `regular_expression_protection.feature` |
+| Deployment error `NONEmptyPrefixMappedToEmptyURI` | covered: `regular_expression_protection.feature` |
+| Deployment error `NoPatternsToEnforce` (element, XPath, JSONPath) | covered: `regular_expression_protection.feature` |
+| Deployment error `NothingToEnforce` | covered: `regular_expression_protection.feature` |
+| Deployment error `XPathCompilationFailed` (syntax, undeclared prefix) | covered: `regular_expression_protection.feature` |
+| The GitHub `regex-protection` sample (SQL injection in a query parameter, generic 400) | not-covered: the page only links it; the query parameter and SQL pattern scenarios cover its mechanism |
+| `<URIPath>` / `<QueryParam>` / `<FormParam>` with `<Source>response` | not-covered: the page calls them request values and does not say what a response source does |
+| A `<Type>` outside the documented values is refused | covered (`@gateway-only`): `regular_expression_protection.feature` |
+| A `<QueryParam>` without its required `name` is refused | covered (`@gateway-only`): `regular_expression_protection.feature` |
+| `migrate-check` reports a policy with `XMLPayload` as supported; YAML conversion | covered (`@gateway-only`): `regular_expression_protection.feature` |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: ResponseCache,
 PopulateCache, LookupCache, InvalidateCache, ResetQuota, BasicAuthentication,
 AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC,
-JSONThreatProtection, RegularExpressionProtection, KeyValueMapOperations,
-AccessEntity, JSONToXML, XMLToJSON, ServiceCallout, MessageLogging,
+JSONThreatProtection, ServiceCallout, MessageLogging,
 AssertCondition, the management API, `rust-gateway apply`.

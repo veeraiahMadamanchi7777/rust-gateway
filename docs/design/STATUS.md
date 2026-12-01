@@ -88,8 +88,11 @@ Reported by the earlier sessions; none fixed here unless marked.
   `ValidateToken` or JWT access tokens. (`<GenerateResponse>` faults are honoured: the
   runtime sends a fault's own response.)
 - JWT: signed tokens only, no JWE.
-- RegularExpressionProtection and ExtractVariables: `XMLPayload` unsupported.
-- AccessEntity: developer, app, API product and consumer key only.
+- RegularExpressionProtection and ExtractVariables: `XMLPayload` unsupported — **fixed** (XML
+  session); XPath `$variable` references are still refused.
+- AccessEntity: developer, app, API product and consumer key only — **mostly fixed**: every
+  documented identifier of those four; AppGroup, authorization code, request token, verifier and
+  `consumerkey_scope` are refused by name.
 - ServiceCallout: `LocalTargetConnection`, `SSLInfo` and `LoadBalancer` unsupported.
 - MessageLogging: Syslog over TLS and Cloud Logging unsupported.
 - JavaScript: `httpClient` and `crypto` unfinished; the policy is behind the
@@ -122,7 +125,8 @@ Found in this session:
 - `@known-gap` scenarios (remove the tags when the gap is closed):
   `@gap-quota-distributed-synchronous` (Quota `Distributed`, `Synchronous`),
   `@gap-target-sslinfo` (target `SSLInfo`, and the `keepalive.timeout.millis`
-  property), `@gap-extractvariables-xmlpayload` (ExtractVariables `XMLPayload`).
+  property), `@gap-extractvariables-xmlpayload` (ExtractVariables `XMLPayload`; closed by the
+  XML session).
 - Found by `migrate-check` while building the tables (not acted on, so reported):
   ExtractVariables `IgnoreUnresolvedVariables`; `CacheLookupTimeoutInSeconds`
   (checked, never applied); a disabled Syslog `SSLInfo` block; GenerateJWT / VerifyJWT
@@ -133,3 +137,31 @@ Found in this session:
   `BufferMessage` and file rotation; ServiceCallout properties other than
   `success.codes` are accepted without a report.
 - The table matches by element name, not full path (see `MIGRATION.md`).
+
+## XML session (`claude/t1-xml`)
+
+- Contract additions: `gw_core::Element::raw` (the inner text of a `<Payload>` holding XML, kept
+  by the XML loader, `_raw` in YAML, written back unchanged by `convert`; any `Element { .. }`
+  literal needs `..Default::default()`); `gw_kit::{XPath, XmlDoc, XValue, XmlNode}` (an XPath 1.0
+  evaluator over `roxmltree`, written here: the full expression grammar, the `child`,
+  `descendant`, `descendant-or-self`, `self` and `attribute` axes, namespace prefixes declared by
+  the policy, the core function library; refused when compiled: the other axes, `$variables`,
+  `id()`, `lang()`); `gw_kit::form::is_form`; `gw_kit::MutateError::SetVariableFailed`. The
+  supported-elements tables are one file per policy (`supported/mediation/`,
+  `supported/xml_security/`).
+- New policy: XMLThreatProtection. New steps: `the inline bundle is converted to YAML ...`,
+  `the management API JSON at ... is kept as ...`, `the response header ... has the values ...`,
+  `the backend received a request with header ... having the values ...`.
+- RegularExpressionProtection: the error code prefix `steps.regexprotection` and the statuses
+  (400 for `ThreatDetected`, 500 otherwise) are still assumed: the page lists neither. JSON and
+  form bodies are screened only for their Content-Type, as the page says.
+- KeyValueMapOperations: `KeyValueMapStoreFailed` is this gateway's (assumed) fault for a map named
+  by `<MapName>` that does not exist; the page documents only `UnsupportedOperationException`.
+  `<InitialEntries>` are written the first time the policy runs after a deployment, not at the
+  deployment itself.
+- AccessEntity: `EntityStoreFailed` (a store failure) is not in Apigee's reference, which lists no
+  runtime errors.
+- Found: query parameter values reach policies percent-encoded (`request.queryparam.*`, in
+  `gw-runtime/src/listener/convert.rs`); RegularExpressionProtection decodes them itself.
+- Not done here: reading indexed and multi-valued header variables (`request.header.h.2`,
+  `.values`, `.values.count`), which are `gw-core` built-ins.

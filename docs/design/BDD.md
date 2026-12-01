@@ -169,6 +169,9 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the response header "<name>" is "<value>"` / `is present` / `is absent`
 - `Then the response body is:` + docstring / `is "<text>"` / `contains "<text>"`
 - `Then the response JSON at "<a.b[0].c>" is "<value>"`
+- `Then the response header "<name>" has the values "<a, b>"` and `Then the backend received a
+  request with header "<name>" having the values "<a, b>"`: every value, in order
+  (`steps/header_values.rs`)
 - `Then the fault name is "<QuotaViolation>"` (last part of `fault.detail.errorcode`)
 - `Then the fault code is "<policies.ratelimit.QuotaViolation>"`
 - `Then the fault string is "<text>"`
@@ -180,6 +183,8 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `When I call the management API <VERB> <path> with body:` + JSON docstring
 - `Then the management API status is <n>`
 - `Then the management API JSON at "<path>" is "<value>"`
+- `Given the management API JSON at "<path>" is kept as "<name>"` (then `${name}`;
+  `steps/management_keep.rs`)
 
 **Time** (`steps/time.rs`)
 
