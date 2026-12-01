@@ -1,5 +1,5 @@
 use gw_core::{Element, Message, MessageContext, Value, Variables};
-use gw_kit::{inner_content, set_variable, RefOrValue};
+use gw_kit::{inner_content, set_variable, MessageReach, RefOrValue};
 
 fn element(name: &str, text: &str, attrs: &[(&str, &str)]) -> Element {
     Element {
@@ -47,12 +47,15 @@ fn a_string_variable_keeps_its_spaces_and_a_number_is_trimmed() {
 fn setting_a_message_variable_changes_the_message() {
     let mut ctx = MessageContext::new(Message::request("GET", "/a"));
     ctx.in_response = true;
-    set_variable(&mut ctx, "request.header.X-Id", Value::from("7"));
-    set_variable(&mut ctx, "request.queryparam.q", Value::from("x"));
-    set_variable(&mut ctx, "request.formparam.f", Value::from("a b"));
-    set_variable(&mut ctx, "response.status.code", Value::Int(404));
-    set_variable(&mut ctx, "message.content", Value::from("body"));
-    set_variable(&mut ctx, "custom.header.x", Value::from("plain"));
+    let set = |ctx: &mut MessageContext, name: &str, value: Value| {
+        set_variable(ctx, name, value, MessageReach::AllMessages)
+    };
+    set(&mut ctx, "request.header.X-Id", Value::from("7"));
+    set(&mut ctx, "request.queryparam.q", Value::from("x"));
+    set(&mut ctx, "request.formparam.f", Value::from("a b"));
+    set(&mut ctx, "response.status.code", Value::Int(404));
+    set(&mut ctx, "message.content", Value::from("body"));
+    set(&mut ctx, "custom.header.x", Value::from("plain"));
     assert_eq!(ctx.request.headers.get("x-id"), Some("7"));
     assert_eq!(ctx.request.uri(), "/a?q=x");
     assert_eq!(ctx.request.content(), "f=a+b");

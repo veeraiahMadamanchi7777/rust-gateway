@@ -2,7 +2,7 @@
 //! friends, `context.flow` and the `url` of a request.
 
 use gw_core::{MessageContext, Value, Variables};
-use gw_kit::{form, set_variable};
+use gw_kit::{form, set_variable, MessageReach};
 use serde_json::Value as Json;
 
 fn to_json(value: &Value) -> Json {
@@ -62,7 +62,8 @@ pub fn dispatch(ctx: &mut MessageContext, action: &str, name: &str, value: &str)
             found.or_else(|| message_part(ctx, name))
         }
         "set" => {
-            set_variable(ctx, name, from_json(serde_json::from_str(value).ok()?));
+            let value = from_json(serde_json::from_str(value).ok()?);
+            set_variable(ctx, name, value, MessageReach::AllMessages);
             None
         }
         _ => {

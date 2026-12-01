@@ -4,8 +4,9 @@
 use async_trait::async_trait;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use gw_core::Value;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{assign_variable, strip_scheme, variable_text, ElementReader};
+use gw_kit::{set_variable, strip_scheme, variable_text, ElementReader, MessageReach};
 use std::sync::Arc;
 
 gw_kit::fault_catalog! { "steps.basicauthentication" =>
@@ -93,7 +94,8 @@ impl BasicAuthentication {
         let password = self.read(ctx, &self.password)?.unwrap_or_default();
         if create_new || ctx.get(assign_to).is_none() {
             let encoded = STANDARD.encode(format!("{user}:{password}"));
-            assign_variable(ctx, assign_to, &format!("Basic {encoded}"));
+            let value = Value::from(format!("Basic {encoded}"));
+            set_variable(ctx, assign_to, value, MessageReach::FlowMessages);
         }
         Ok(())
     }
@@ -109,8 +111,13 @@ impl BasicAuthentication {
         let Some((user, password)) = pair else {
             return Err(INVALID_SOURCE.fail(ctx, FAMILY, &self.name, &[source]));
         };
-        assign_variable(ctx, &self.user, user);
-        assign_variable(ctx, &self.password, password);
+        set_variable(ctx, &self.user, user.into(), MessageReach::FlowMessages);
+        set_variable(
+            ctx,
+            &self.password,
+            password.into(),
+            MessageReach::FlowMessages,
+        );
         Ok(())
     }
 }

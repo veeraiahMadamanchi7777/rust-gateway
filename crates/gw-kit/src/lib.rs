@@ -20,7 +20,7 @@ mod variable_writer;
 
 pub use inner_content::inner_content;
 pub use message_mutator::{MessageMutator, MutateError};
-pub use variable_writer::set_variable;
+pub use variable_writer::{set_variable, variable_text, MessageReach};
 
 mod conversion_io;
 
@@ -41,10 +41,6 @@ pub use rate_window::{RateWindow, WindowCount, WindowKind};
 pub use ref_or_value::RefOrValue;
 
 pub mod civil_time;
-
-mod assign_variable;
-
-pub use assign_variable::{assign_variable, variable_text};
 
 mod json_path;
 mod source_message;

@@ -1,5 +1,5 @@
 use super::{MutateError, Resources};
-use crate::{render_checked, set_variable, ElementReader};
+use crate::{render_checked, set_variable, ElementReader, MessageReach};
 use gw_core::{ConfigError, MessageContext, Value, Variables};
 use gw_expr::Template;
 use std::sync::Arc;
@@ -77,7 +77,7 @@ impl AssignVariable {
                 _ => return Err(failed(variable.clone())),
             },
         };
-        set_variable(ctx, &self.name, value);
+        set_variable(ctx, &self.name, value, MessageReach::AllMessages);
         Ok(())
     }
 }
