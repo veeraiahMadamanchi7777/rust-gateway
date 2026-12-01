@@ -14,7 +14,7 @@ use call::Call;
 use config::Connection;
 use faults::*;
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{ElementReader, FaultDef, MessageMutator, MessageRef};
+use gw_kit::{ElementReader, FaultSpec, MessageMutator, MessageRef};
 use std::sync::Arc;
 
 const DEFAULT_REQUEST_VARIABLE: &str = "servicecallout.request";
@@ -50,7 +50,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 }
 
 /// A fault definition with its message argument.
-type Failure = (FaultDef, String);
+type Failure = (FaultSpec, String);
 
 fn failed(reason: String) -> Failure {
     (EXECUTION_FAILED, reason)

@@ -2,7 +2,11 @@ use gw_core::ports::StoreError;
 use gw_core::{Fault, MessageContext};
 
 /// One entry of a fault catalog: everything Apigee documents about a
-/// fault, declared once and raised from wherever the policy detects it.
+/// fault, declared once as a `const` and raised from wherever the policy
+/// detects it.
+///
+/// The message may contain `{policy}` (the policy's name) and positional
+/// `{0}`, `{1}`... holes, filled when the fault is raised.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FaultSpec {
     /// The code prefix, such as `policies.ratelimit`.
@@ -10,7 +14,6 @@ pub struct FaultSpec {
     /// The fault name matched by `fault.name`, such as `QuotaViolation`.
     pub name: &'static str,
     pub status: u16,
-    /// The fault string; `{0}`, `{1}`... are replaced when it is raised.
     pub message: &'static str,
 }
 
@@ -29,22 +32,57 @@ impl FaultSpec {
         }
     }
 
+    /// Declare a fault by its full code, such as
+    /// `steps.assignmessage.UnresolvedVariable`: the name is the part after
+    /// the last dot.
+    pub const fn from_code(code: &'static str, status: u16, message: &'static str) -> Self {
+        let bytes = code.as_bytes();
+        let mut i = bytes.len();
+        while i > 0 && bytes[i - 1] != b'.' {
+            i -= 1;
+        }
+        let (prefix, name) = match i {
+            0 => ("", code),
+            _ => {
+                let (head, name) = code.split_at(i);
+                (head.split_at(i - 1).0, name)
+            }
+        };
+        FaultSpec::new(prefix, name, status, message)
+    }
+
     /// The full error code, such as `policies.ratelimit.QuotaViolation`.
     pub fn code(&self) -> String {
-        format!("{}.{}", self.prefix, self.name)
+        match self.prefix {
+            "" => self.name.to_string(),
+            prefix => format!("{prefix}.{}", self.name),
+        }
+    }
+
+    /// The policy family in the code (`assignmessage` in
+    /// `steps.assignmessage.X`), which prefixes `<family>.<policy>.failed`.
+    pub fn family(&self) -> &'static str {
+        self.prefix.rsplit('.').next().unwrap_or("")
     }
 
     /// Build the fault for a policy, filling the message placeholders.
-    pub fn raise(&self, policy: &str, args: &[&str]) -> Fault {
-        let mut message = self.message.to_string();
+    pub fn fault(&self, policy: &str, args: &[&str]) -> Fault {
+        let mut message = self.message.replace("{policy}", policy);
         for (i, arg) in args.iter().enumerate() {
             message = message.replace(&format!("{{{i}}}"), arg);
         }
         Fault::new(self.name, &self.code(), self.status, &message).from_policy(policy)
     }
 
-    /// As [`raise`](Self::raise), and also set `<family>.<policy>.failed`,
-    /// the variable Apigee sets when a policy of that family fails.
+    /// As [`fault`](Self::fault), and also set `<family>.<policy>.failed`
+    /// with the family taken from the code, as Apigee does when a policy
+    /// fails.
+    pub fn raise(&self, ctx: &mut MessageContext, policy: &str, args: &[&str]) -> Fault {
+        self.fail(ctx, self.family(), policy, args)
+    }
+
+    /// As [`raise`](Self::raise), for a policy whose `.failed` family is not
+    /// the one in its code (such as `jsonattack`).
     pub fn fail(
         &self,
         ctx: &mut MessageContext,
@@ -53,7 +91,7 @@ impl FaultSpec {
         args: &[&str],
     ) -> Fault {
         ctx.set(&format!("{family}.{policy}.failed"), true);
-        self.raise(policy, args)
+        self.fault(policy, args)
     }
 }
 

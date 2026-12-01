@@ -1,18 +1,18 @@
 use gw_core::{Fault, MessageContext};
-use gw_kit::{FaultDef, MutateError};
+use gw_kit::{FaultSpec, MutateError};
 
-pub const SET_VARIABLE_FAILED: FaultDef = FaultDef::new(
+pub const SET_VARIABLE_FAILED: FaultSpec = FaultSpec::from_code(
     "steps.assignmessage.SetVariableFailed",
     500,
     "AssignMessage[{policy}]: unable to set variable {0}",
 );
-pub const UNRESOLVED_VARIABLE: FaultDef = FaultDef::new(
+pub const UNRESOLVED_VARIABLE: FaultSpec = FaultSpec::from_code(
     "steps.assignmessage.UnresolvedVariable",
     500,
     "AssignMessage[{policy}]: unresolved variable {0}",
 );
 /// The page's example error response names no variable.
-pub const VARIABLE_OF_NON_MSG_TYPE: FaultDef = FaultDef::new(
+pub const VARIABLE_OF_NON_MSG_TYPE: FaultSpec = FaultSpec::from_code(
     "steps.assignmessage.VariableOfNonMsgType",
     500,
     "AssignMessage[{policy}]: value of variable is not of type Message",

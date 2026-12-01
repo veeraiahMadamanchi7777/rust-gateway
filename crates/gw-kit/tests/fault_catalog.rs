@@ -1,7 +1,7 @@
 use gw_core::{Message, MessageContext, Value, Variables};
-use gw_kit::FaultDef;
+use gw_kit::FaultSpec;
 
-const UNRESOLVED: FaultDef = FaultDef::new(
+const UNRESOLVED: FaultSpec = FaultSpec::from_code(
     "steps.assignmessage.UnresolvedVariable",
     500,
     "AssignMessage[{policy}]: unresolved variable {0}",

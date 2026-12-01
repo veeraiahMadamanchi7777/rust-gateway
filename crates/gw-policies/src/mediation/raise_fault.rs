@@ -2,10 +2,10 @@
 
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef};
-use gw_kit::{ElementReader, FaultDef, MessageMutator, MessageRef};
+use gw_kit::{ElementReader, FaultSpec, MessageMutator, MessageRef};
 use std::sync::Arc;
 
-const RAISE_FAULT: FaultDef = FaultDef::new("steps.raisefault.RaiseFault", 500, "{0}");
+const RAISE_FAULT: FaultSpec = FaultSpec::from_code("steps.raisefault.RaiseFault", 500, "{0}");
 
 /// The name the fault response is built under before it joins the fault.
 const SCRATCH: &str = "raisefault.response";

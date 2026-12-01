@@ -29,21 +29,21 @@ use async_trait::async_trait;
 use engine::ScriptError;
 use error::Thrown;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
-use gw_kit::FaultDef;
+use gw_kit::FaultSpec;
 use program::Program;
 use std::sync::Arc;
 
-const SCRIPT_EXECUTION_FAILED: FaultDef = FaultDef::new(
+const SCRIPT_EXECUTION_FAILED: FaultSpec = FaultSpec::from_code(
     "steps.javascript.ScriptExecutionFailed",
     500,
     "Execution of {policy} failed with error: {0}",
 );
-const SCRIPT_EXECUTION_FAILED_LINE_NUMBER: FaultDef = FaultDef::new(
+const SCRIPT_EXECUTION_FAILED_LINE_NUMBER: FaultSpec = FaultSpec::from_code(
     "steps.javascript.ScriptExecutionFailedLineNumber",
     500,
     "Execution of {policy} failed on line {0} with error: {1}",
 );
-const SCRIPT_SECURITY_ERROR: FaultDef = FaultDef::new(
+const SCRIPT_SECURITY_ERROR: FaultSpec = FaultSpec::from_code(
     "steps.javascript.ScriptSecurityError",
     500,
     "Execution of {policy} failed with error: {0}",

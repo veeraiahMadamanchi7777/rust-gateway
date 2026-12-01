@@ -37,5 +37,5 @@ pub fn refuse(spec: FaultSpec, detail: impl ToString) -> Refusal {
 /// Turn a refusal into the policy's fault and set `JWT.failed`.
 pub fn fail(ctx: &mut MessageContext, policy: &str, refusal: Refusal) -> Fault {
     ctx.set("JWT.failed", true);
-    refusal.0.raise(policy, &[&refusal.1])
+    refusal.0.fault(policy, &[&refusal.1])
 }

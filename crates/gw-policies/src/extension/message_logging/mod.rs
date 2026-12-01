@@ -16,11 +16,11 @@ use delivery::Buffer;
 use destination::Destination;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Value, Variables};
 use gw_expr::Template;
-use gw_kit::{ElementReader, FaultDef};
+use gw_kit::{ElementReader, FaultSpec};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-const INVALID_JSON_MESSAGE: FaultDef = FaultDef::new(
+const INVALID_JSON_MESSAGE: FaultSpec = FaultSpec::from_code(
     "steps.messagelogging.InvalidJsonMessage",
     500,
     "MessageLogging[{policy}]: the message is not valid JSON: {0}",

@@ -9,7 +9,7 @@ mod xml_out;
 use async_trait::async_trait;
 use gw_core::ports::StoreResult;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Services, Variables};
-use gw_kit::{ElementReader, FaultDef};
+use gw_kit::{ElementReader, FaultSpec};
 use lookup::{Directory, Identifier};
 use serde_json::Value as Json;
 use std::sync::Arc;
@@ -17,7 +17,7 @@ use std::time::Duration;
 
 /// Not in Apigee's error reference (which lists no runtime errors):
 /// raised only when the entity store or the cache itself fails.
-const STORE_FAILED: FaultDef = FaultDef::new(
+const STORE_FAILED: FaultSpec = FaultSpec::from_code(
     "steps.accessentity.EntityStoreFailed",
     500,
     "AccessEntity[{policy}]: {0}",

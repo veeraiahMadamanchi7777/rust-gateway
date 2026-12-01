@@ -51,7 +51,7 @@ fn an_unparseable_literal_is_a_config_error_and_a_missing_element_is_none() {
 
 #[test]
 fn a_fault_spec_builds_the_fault_apigee_documents() {
-    let fault = VIOLATION.raise("SA-1", &["10ps"]);
+    let fault = VIOLATION.fault("SA-1", &["10ps"]);
     assert_eq!(fault.name, "SpikeArrestViolation");
     assert_eq!(fault.code, "policies.ratelimit.SpikeArrestViolation");
     assert_eq!(fault.status, 429);

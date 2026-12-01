@@ -9,14 +9,14 @@ use async_trait::async_trait;
 use config::Operation;
 use gw_core::ports::{EntityKey, EntityKind, Scope};
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{ElementReader, FaultDef, RefOrValue};
+use gw_kit::{ElementReader, FaultSpec, RefOrValue};
 use record::Entry;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 use store::MapStore;
 
-const UNSUPPORTED_OPERATION: FaultDef = FaultDef::new(
+const UNSUPPORTED_OPERATION: FaultSpec = FaultSpec::from_code(
     "steps.keyvaluemapoperations.UnsupportedOperationException",
     500,
     "KeyValueMapOperations[{policy}]: mapIdentifier must not be empty",
@@ -24,7 +24,7 @@ const UNSUPPORTED_OPERATION: FaultDef = FaultDef::new(
 /// Not in Apigee's error reference: raised when a map named by
 /// `<MapName>` does not exist (the page says only that Apigee "throws a
 /// runtime error") or when the store fails. The name is this gateway's.
-const STORE_FAILED: FaultDef = FaultDef::new(
+const STORE_FAILED: FaultSpec = FaultSpec::from_code(
     "steps.keyvaluemapoperations.KeyValueMapStoreFailed",
     500,
     "KeyValueMapOperations[{policy}]: {0}",
