@@ -77,3 +77,7 @@ mod time_zone;
 
 pub use java_date_format::JavaDateFormat;
 pub use time_zone::TimeZone;
+pub mod kvm_cache;
+mod xpath;
+
+pub use xpath::{XPath, XValue, XmlDoc, XmlNode};

@@ -24,4 +24,5 @@
     </Variable>
   </JSONPayload>
   <VariablePrefix>geocoderesponse</VariablePrefix>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
 </ExtractVariables>

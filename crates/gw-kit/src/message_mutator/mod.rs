@@ -8,9 +8,11 @@ mod copy;
 mod fields;
 mod parse;
 mod payload;
+mod picks;
 mod remove;
 mod selection;
 mod set;
+mod version;
 
 use crate::MessageRef;
 use gw_core::{ConfigError, Element, Message, MessageContext};
@@ -24,6 +26,9 @@ pub enum MutateError {
     UnresolvedVariable(String),
     /// The `<Copy>` source is a variable that is not a message.
     NotAMessage(String),
+    /// An `<AssignVariable>` could not get the value to assign: its
+    /// `<Ref>`, `<Template>` or `<ResourceURL>` did not resolve.
+    SetVariableFailed(String),
 }
 
 enum Action {
@@ -71,19 +76,37 @@ impl MessageMutator {
         ignore_unresolved: bool,
     ) -> Result<(), MutateError> {
         for action in &self.actions {
+            let response = is_response(ctx, target);
             match action {
                 Action::Add(fields) => fields
                     .render(ctx, ignore_unresolved)?
-                    .add_to(message(ctx, target)?),
-                Action::Set(spec) => spec
-                    .render(ctx, ignore_unresolved)?
-                    .set_on(message(ctx, target)?),
-                Action::Copy(spec) => spec.apply(ctx, target)?,
+                    .add_to(message(ctx, target)?, response),
+                Action::Set(spec) => {
+                    let mut rendered = spec.render(ctx, ignore_unresolved)?;
+                    if let Some(version) = rendered.version.take().filter(|_| !response) {
+                        version::write_version(ctx, target, &version);
+                    }
+                    rendered.set_on(message(ctx, target)?, response)
+                }
+                Action::Copy(spec) => spec.apply(ctx, target, response)?,
                 Action::Remove(spec) => spec.apply(message(ctx, target)?),
                 Action::Assign(assign) => assign.apply(ctx, ignore_unresolved)?,
             }
         }
         Ok(())
+    }
+}
+
+/// Whether the target is a response: `response`, `message` in the
+/// response flow, or a custom message created as one (it has a status and
+/// no verb).
+fn is_response(ctx: &MessageContext, target: &MessageRef) -> bool {
+    match target {
+        MessageRef::Named(name) => ctx
+            .messages
+            .get(name)
+            .is_some_and(|m| m.verb.is_empty() && m.status != 0),
+        other => other.is_response(ctx),
     }
 }
 

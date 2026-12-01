@@ -23,7 +23,7 @@ async fn client_credentials_returns_the_documented_token_response() {
         ("token_type", "BearerToken"),
         ("client_id", KEY),
         ("status", "approved"),
-        ("expires_in", "1800"),
+        ("expires_in", "1799"),
         ("issued_at", "1704067200000"),
         ("organization_name", "acme"),
         ("application_name", "app-1"),
@@ -49,7 +49,7 @@ async fn the_password_grant_also_returns_a_refresh_token() {
     let token = password_grant(&world).await;
     assert!(field(&token, "refresh_token").len() >= 24);
     assert_eq!(field(&token, "refresh_token_status"), "approved");
-    assert_eq!(field(&token, "refresh_token_expires_in"), "86400");
+    assert_eq!(field(&token, "refresh_token_expires_in"), "86399");
     assert_eq!(field(&token, "refresh_count"), "0");
 
     let mut ctx = token_request(&world, "grant_type=password&password=pw");
@@ -75,7 +75,7 @@ async fn without_generate_response_the_token_is_in_flow_variables() {
     assert_eq!(ctx.response.status, 0, "no response is generated");
     let token = |name: &str| text(&ctx, &format!("oauthv2accesstoken.OA-Quiet.{name}"));
     assert!(token("access_token").is_some());
-    assert_eq!(token("expires_in").as_deref(), Some("1800"));
+    assert_eq!(token("expires_in").as_deref(), Some("1799"));
     assert_eq!(token("tenant").as_deref(), Some("blue"));
 }
 
@@ -142,8 +142,9 @@ async fn the_grant_type_must_be_present_and_supported() {
         json!("Required param : grant_type")
     );
 
-    let mut ctx = token_request(&world, "grant_type=authorization_code");
-    let f = generate.execute(&mut ctx).await.unwrap_err();
+    let mut ctx = token_request(&world, "grant_type=implicit");
+    let quiet = fixture_policy("oauth_v2/generate_no_response.xml");
+    let f = quiet.execute(&mut ctx).await.unwrap_err();
     let expected = (
         "UnSupportedGrantType",
         "steps.oauth.v2.UnSupportedGrantType",

@@ -16,20 +16,21 @@ pub struct Args {
     /// The proxy or shared flow name; defaults to the bundle's own.
     #[arg(long)]
     pub name: Option<String>,
+    /// A Maven deploy plugin `config.json` to apply while packaging;
+    /// defaults to the one beside the bundle's `apiproxy/`, if any.
+    #[arg(long)]
+    pub config: Option<PathBuf>,
+    /// The configuration of `config.json` to apply (the Maven profile);
+    /// defaults to the environment name.
+    #[arg(long)]
+    pub profile: Option<String>,
     #[command(flatten)]
     pub target: Target,
 }
 
-fn zip_of(path: &PathBuf) -> Result<Vec<u8>, String> {
-    if path.is_dir() {
-        return gw_bundle::zip_directory(path).map_err(|e| e.to_string());
-    }
-    std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
-}
-
 /// Returns the deployed revision.
 pub async fn deploy(args: &Args) -> Result<String, String> {
-    let zip = zip_of(&args.path)?;
+    let zip = crate::package::package(args)?;
     let bundle = load_from(&ZipSource::from_bytes(zip.clone())).map_err(|e| e.to_string())?;
     let name = args
         .name

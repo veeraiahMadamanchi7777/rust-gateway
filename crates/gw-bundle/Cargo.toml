@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
 gw-core.workspace = true
 gw-expr.workspace = true
 thiserror.workspace = true

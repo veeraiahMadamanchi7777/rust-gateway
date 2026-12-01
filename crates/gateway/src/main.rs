@@ -1,11 +1,9 @@
 //! The `rust-gateway` binary. Wiring only: each command is its own file.
 
-mod convert;
 mod run;
-mod validate;
 
 use clap::{Parser, Subcommand};
-use gateway::{apply, deploy, migrate};
+use gateway::{apply, convert, deploy, migrate, validate};
 use std::process::ExitCode;
 
 #[derive(Parser)]

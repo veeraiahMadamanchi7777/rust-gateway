@@ -77,9 +77,21 @@ impl FlowInvoker for EnvInvoker {
             let message = "the deployment was replaced";
             return Err(Fault::new("Undeployed", "flow.Undeployed", 503, message));
         };
-        let local = match target.clone() {
-            LocalProxy::Named { proxy, endpoint } => LocalTarget::Proxy { proxy, endpoint },
-            LocalProxy::Path(path) => LocalTarget::Path(path),
+        // The names are already resolved (Apigee names hold no braces), so
+        // as templates they stand for themselves.
+        let literal = |text: &str| gw_expr::Template::parse(text);
+        let fault =
+            |e: gw_expr::TemplateError| Fault::new("Invalid", "flow.Invalid", 500, &e.message);
+        let local = match target {
+            LocalProxy::Named { proxy, endpoint } => LocalTarget::Proxy {
+                proxy: literal(proxy).map_err(fault)?,
+                endpoint: endpoint
+                    .as_deref()
+                    .map(literal)
+                    .transpose()
+                    .map_err(fault)?,
+            },
+            LocalProxy::Path(path) => LocalTarget::Path(literal(path).map_err(fault)?),
         };
         local.call(&env, request).await
     }

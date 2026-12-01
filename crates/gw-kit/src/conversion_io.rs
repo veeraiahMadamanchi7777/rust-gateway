@@ -48,6 +48,11 @@ impl ConversionIo {
         }
     }
 
+    /// The source as the policy names it (`message` when it names none).
+    pub fn source_name(&self) -> &str {
+        self.source.name()
+    }
+
     pub fn read(&self, ctx: &MessageContext) -> Result<Input, IoError> {
         if let Some(message) = self.source.get(ctx) {
             return Ok(Input {

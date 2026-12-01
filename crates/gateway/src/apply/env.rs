@@ -1,63 +1,64 @@
-//! `env/<env>/`: the environment itself, target servers and flow hooks.
+//! One environment: the environment itself, target servers, key value
+//! maps and (last of all) flow hooks.
 
-use super::{items, name_of, upsert};
+use super::{name_of, upsert, Counts, Section};
 use crate::client::{ok, MgmtClient};
 use reqwest::Method;
-use serde_json::json;
-use std::path::{Path, PathBuf};
-
-fn environments(dir: &Path) -> Vec<(String, PathBuf)> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(String, PathBuf)> = entries
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.is_dir())
-        .filter_map(|p| Some((p.file_name()?.to_str()?.to_string(), p)))
-        .collect();
-    found.sort();
-    found
-}
+use serde_json::{json, Value};
 
 /// Create the environment when missing, then its target servers and maps.
-pub async fn apply(client: &MgmtClient, dir: &Path) -> Result<Vec<(String, usize)>, String> {
-    let mut counts = Vec::new();
-    for (env, path) in environments(dir) {
-        let created = client
-            .call(Method::POST, "/environments", Some(&json!({"name": env})))
-            .await?;
-        if created.0 != 409 {
-            ok(&format!("create environment {env}"), created)?;
-        }
-        let servers = items(&path, "targetServers")?;
-        for server in &servers {
-            let collection = format!("/environments/{env}/targetservers");
-            upsert(client, &collection, &name_of(server, "name")?, server).await?;
-        }
-        counts.push((format!("{env} target servers"), servers.len()));
-        let prefix = format!("/environments/{env}/keyvaluemaps");
-        counts.push((
-            format!("{env} kvms"),
-            super::kvms::apply(client, &path, &prefix).await?,
-        ));
+pub async fn apply(client: &MgmtClient, env: &str, section: &Section) -> Result<Counts, String> {
+    let body = json!({ "name": env });
+    let created = client.call(Method::POST, "/environments", Some(&body));
+    let created = created.await?;
+    if created.0 != 409 {
+        ok(&format!("create environment {env}"), created)?;
     }
-    Ok(counts)
+    let servers = section.items("targetServers");
+    for server in &servers {
+        let collection = format!("/environments/{env}/targetservers");
+        upsert(client, &collection, &name_of(server, "name")?, server).await?;
+    }
+    let prefix = format!("/environments/{env}/keyvaluemaps");
+    let maps = super::kvms::apply(client, section, &prefix).await?;
+    Ok(vec![
+        (format!("{env} target servers"), servers.len()),
+        (format!("{env} kvms"), maps),
+    ])
 }
 
-/// Flow hooks last: they name shared flows, which must exist by then.
-pub async fn apply_hooks(client: &MgmtClient, dir: &Path) -> Result<Vec<(String, usize)>, String> {
-    let mut counts = Vec::new();
-    for (env, path) in environments(dir) {
-        let hooks = items(&path, "flowhooks")?;
-        for hook in &hooks {
-            let point = name_of(hook, "flowHookPoint")?;
-            let at = format!("/environments/{env}/flowhooks/{point}");
-            ok(
-                &format!("flow hook {point}"),
-                client.call(Method::PUT, &at, Some(hook)).await?,
-            )?;
-        }
-        counts.push((format!("{env} flow hooks"), hooks.len()));
+/// The hook point of a flow hook entry: `flowHookPoint` in the
+/// multi-file sample, `name` in the plugin's `edge.json` sample.
+fn point(hook: &Value) -> Result<String, String> {
+    name_of(hook, "flowHookPoint").or_else(|_| name_of(hook, "name"))
+}
+
+/// `continueOnError` as a boolean; the samples write it as a string.
+fn body(hook: &Value, point: &str) -> Value {
+    let lenient = match &hook["continueOnError"] {
+        Value::String(text) => json!(text.eq_ignore_ascii_case("true")),
+        other => other.clone(),
+    };
+    let mut body = hook.clone();
+    body["flowHookPoint"] = json!(point);
+    if !lenient.is_null() {
+        body["continueOnError"] = lenient;
     }
-    Ok(counts)
+    body
+}
+
+pub async fn apply_hooks(
+    client: &MgmtClient,
+    env: &str,
+    section: &Section,
+) -> Result<(String, usize), String> {
+    let hooks = section.items("flowhooks");
+    for hook in &hooks {
+        let point = point(hook)?;
+        let at = format!("/environments/{env}/flowhooks/{point}");
+        let body = body(hook, &point);
+        let attached = client.call(Method::PUT, &at, Some(&body)).await?;
+        ok(&format!("flow hook {point}"), attached)?;
+    }
+    Ok((format!("{env} flow hooks"), hooks.len()))
 }

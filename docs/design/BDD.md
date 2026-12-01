@@ -73,6 +73,9 @@ async fn main() {
 }
 ```
 
+A `Scenario Outline` cannot hold XML in a docstring: Cucumber reads `<Element>` as
+an outline placeholder. Write such scenarios out one by one.
+
 `crates/gateway/tests/features/` holds the worked examples: `api_key.feature`
 and `quota.feature` (converted from the end-to-end tests), `migration.feature`
 and `compat.feature`.
@@ -112,6 +115,8 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Given the Apigee bundle "<path>" is deployed to "<env>"` (a directory or zip;
   proxy or shared flow)
 - `When I deploy the Apigee bundle "<path>" to "<env>"` (outcome kept, not asserted)
+- `When I deploy the Apigee bundle "<path>" to "<env>" with the profile "<name>"` (the
+  `config.json` configuration to apply; without it, the one named like the environment)
 - `Given the Apigee config directory "<path>" is applied` (as `rust-gateway apply`)
 - `Given this policy XML:` + docstring. Also `this Apigee XML:`, `this proxy
   XML:`, `this proxy endpoint XML:`, `this target endpoint XML:`, `this shared
@@ -120,6 +125,8 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Given a proxy "<name>" with base path "<path>" that runs "<P1, P2>" on the request`
   (`... and "<P3>" on the response`): a pass-through proxy around inline policies
 - `Given the inline bundle is deployed to "<env>"` / `When I deploy the inline bundle to "<env>"`
+- `Given the inline bundle is converted to YAML and deployed to "<env>"` (also `... to YAML and
+  back to XML and deployed ...`; `steps/convert.rs`): the bundle goes through `rust-gateway convert` first
 - `Then the deployment succeeds` / `is refused` / `Then the deployment error mentions "<text>"`
 
 **Consumers** (`steps/consumers.rs`, through the management API)
@@ -151,6 +158,46 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the backend received a request with the body:` + docstring
 - `Then the gateway called the URL "<url>"` (as the bundle named it)
 
+**Other backends** (`steps/stalled_backend.rs`, `steps/tls_backend.rs`)
+
+- `Given a backend that never accepts connections` (sets `${stalled.backend}`, a
+  `host:port` on which a connection attempt hangs: for connect timeouts)
+- `Given a TLS backend` (certificate for `localhost` from the scenario's test CA;
+  sets `${tls.backend}` = `localhost:<port>` and `${tls.backend.port}`). Also
+  `a TLS backend that requires a client certificate`, `a TLS backend whose
+  certificate is for "<name>"`, `a TLS backend whose certificate is from an unknown
+  CA`, `a TLS backend that accepts TLSv1.2 only`. Once one is started, the
+  gateway's `https` calls to a real host go to it (over TLS) instead of the mock
+  backend.
+- `Given the target server "<name>" in "<env>" points at the TLS backend with sSLInfo:`
+  + the `sSLInfo` JSON as Apigee's API takes it
+- `Then the TLS backend received <n> request(s)` / `received a request with path "<path>"`
+- `Then the TLS backend saw the client certificate "<common name>"` / `saw no client certificate`
+- `Then the TLS backend negotiated the protocol "<TLSv1.2>"` / `the cipher "<Java name>"`
+
+**Keystores and references** (`steps/keystores.rs`; written as records, not through
+the management API)
+
+- `Given the truststore "<name>" in "<env>" holds the test CA` / `holds another CA`
+- `Given the keystore "<name>" in "<env>" holds the certificate "<common name>" under the alias "<alias>"`
+  (issued by the test CA; `holds the untrusted certificate ...` for one from another CA)
+- `Given the reference "<name>" in "<env>" refers to the keystore "<keystore>"`
+
+**Large bodies** (`steps/big_bodies.rs`)
+
+- `When I send <POST|PUT|PATCH|DELETE> <path> with a body of <n> MB`
+- `Given the backend responds with a body of <n> MB`
+- `Then the backend received a request with a body of <n> MB`
+- `Then the response body has <n> MB`
+
+**Shutdown** (`steps/shutdown.rs`)
+
+- `When the gateway shuts down with a grace period of <n> ms`
+- `When I send GET <path> and the gateway shuts down with a grace period of <n> ms while it is in flight`
+- `Then the request in flight was cut off`
+- `Then the shutdown took less than <n> ms`
+- `Then the gateway accepts no new connections`
+
 **Requests** (`steps/requests.rs`)
 
 - `Given the request header "<name>" is "<value>"` (stays for later requests)
@@ -167,6 +214,9 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the response header "<name>" is "<value>"` / `is present` / `is absent`
 - `Then the response body is:` + docstring / `is "<text>"` / `contains "<text>"`
 - `Then the response JSON at "<a.b[0].c>" is "<value>"`
+- `Then the response header "<name>" has the values "<a, b>"` and `Then the backend received a
+  request with header "<name>" having the values "<a, b>"`: every value, in order
+  (`steps/header_values.rs`)
 - `Then the fault name is "<QuotaViolation>"` (last part of `fault.detail.errorcode`)
 - `Then the fault code is "<policies.ratelimit.QuotaViolation>"`
 - `Then the fault string is "<text>"`
@@ -178,6 +228,44 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `When I call the management API <VERB> <path> with body:` + JSON docstring
 - `Then the management API status is <n>`
 - `Then the management API JSON at "<path>" is "<value>"`
+- `Given the management API JSON at "<path>" is kept as "<name>"` (then `${name}`;
+  `steps/management_keep.rs`)
+
+**Management tokens** (`steps/mgmt_tokens.rs`; calls with a token other than the admin token)
+
+- `When I call the management API <VERB> <path> with the token "<token>"` (`... and body:` + JSON docstring)
+- `Then the management API token is kept as "<name>"` (the `token` field of the last reply; then `${name}`)
+- `When I deploy the Apigee bundle "<path>" to "<env>" with the token "<token>"`
+
+**A second process** (`steps/second_process.rs`; another gateway on the same data directory)
+
+- `Given a second gateway process on the same data directory`
+- `When the second process calls the management API <VERB> <path>` (`... with body:` + JSON
+  docstring); returns once the first gateway serves the change
+- `When the second process deploys the Apigee bundle "<path>" to "<env>"`
+
+**apply** (`steps/apply.rs`; as `rust-gateway apply`, with the outcome kept)
+
+- `When I apply the Apigee config "<directory or edge.json>"`
+- `Given the Apigee config file "<env/test/aliases.json>":` + docstring, then `When I apply the Apigee config files`
+- `Then the apply succeeds` / `fails` / `Then the apply error mentions "<text>"`
+- `Then apply reports "<a line of what was not applied>"`
+
+**validate and convert** (`steps/cli.rs`; run in-process with the commands' own code)
+
+- `Given the inline bundle file "<path under the bundle root>":` + docstring
+- `When I run validate on "<path>"` / `on the inline bundle`
+- `Then the validate exit code is <n>`
+- `Then validate prints the error "<text>"` / `the warning "<text>"` / `no warning`
+- `Given an output directory holding the file "<path>"` / `holding a copy of "<path>"`
+- `When I convert "<path>" to <xml|yaml> into the output directory` (`... with --force`)
+- `When I convert the output directory to <xml|yaml> into the output directory with --force`
+- `Then the conversion is refused` / `Then the conversion error mentions "<text>"`
+- `Then the output directory holds "<path>"` / `does not hold "<path>"`
+
+**Reload** (`steps/reload.rs`)
+
+- `Then the gateway has parsed <n> bundle archive(s)` (unzipped and parsed since it started)
 
 **Time** (`steps/time.rs`)
 
@@ -189,6 +277,9 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Then the migration report lists "<policy name or file>" as "<supported | partially supported | unsupported>"`
 - `Then the migration report mentions "<text>"`
 - `Then the migrate-check exit code is <n>`
+
+A `Scenario Outline` cannot hold XML in a docstring (`<Name>` is read as a placeholder); write
+plain scenarios instead.
 
 A string holding double quotes is written in single quotes:
 `'ApiKey realm="orders"'`.

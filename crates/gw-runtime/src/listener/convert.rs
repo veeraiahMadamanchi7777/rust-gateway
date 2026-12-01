@@ -1,11 +1,11 @@
 //! Between hyper's request and response types and the gateway's `Message`.
 
+use crate::body::{outgoing, Outgoing};
 use crate::engine::ClientInfo;
-use bytes::Bytes;
+use gw_core::ports::BodyStream;
 use gw_core::Message;
 use http::header::{HeaderName, HeaderValue};
 use http::request::Parts;
-use http_body_util::Full;
 use hyper::Response;
 use std::net::SocketAddr;
 
@@ -18,14 +18,16 @@ fn query(raw: Option<&str>) -> Vec<(String, String)> {
     pairs.map(split).collect()
 }
 
-pub fn to_message(parts: &Parts, body: Bytes) -> Message {
+/// The request without its body.
+pub fn to_message(parts: &Parts) -> Message {
     let mut message = Message::request(parts.method.as_str(), parts.uri.path());
     message.query = query(parts.uri.query());
-    for (name, value) in &parts.headers {
+    // `X-Apigee-*` is reserved: a client cannot send it.
+    let reserved = |name: &str| name.starts_with("x-apigee-");
+    for (name, value) in parts.headers.iter().filter(|(n, _)| !reserved(n.as_str())) {
         let value = String::from_utf8_lossy(value.as_bytes());
         message.headers.add(name.as_str(), &value);
     }
-    message.body = body.to_vec();
     message
 }
 
@@ -56,24 +58,22 @@ const FRAMING: [&str; 4] = [
     "keep-alive",
 ];
 
-pub fn to_response(message: Message) -> Response<Full<Bytes>> {
-    let mut response = Response::new(Full::new(Bytes::from(message.body)));
+/// A streamed body keeps the `Content-Length` it came with.
+fn sent(name: &str, streamed: bool) -> bool {
+    let name = name.to_ascii_lowercase();
+    !FRAMING.contains(&name.as_str()) || (streamed && name == "content-length")
+}
+
+pub fn to_response(mut message: Message, body: Option<BodyStream>) -> Response<Outgoing> {
+    let streamed = body.is_some();
+    let mut response = Response::new(outgoing(std::mem::take(&mut message.body), body));
     *response.status_mut() =
         http::StatusCode::from_u16(message.status).unwrap_or(http::StatusCode::BAD_GATEWAY);
-    for (name, value) in message.headers.iter() {
-        if FRAMING.contains(&name.to_ascii_lowercase().as_str()) {
-            continue;
-        }
+    for (name, value) in message.headers.iter().filter(|(n, _)| sent(n, streamed)) {
         let parsed = (HeaderName::try_from(name), HeaderValue::try_from(value));
         if let (Ok(name), Ok(value)) = parsed {
             response.headers_mut().append(name, value);
         }
     }
-    response
-}
-
-pub fn bad_request() -> Response<Full<Bytes>> {
-    let mut response = Response::new(Full::default());
-    *response.status_mut() = http::StatusCode::BAD_REQUEST;
     response
 }

@@ -121,3 +121,27 @@ async fn the_binary_runs_and_deploy_and_apply_drive_it() {
         "the imported key works"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sigterm_stops_the_binary_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut running, traffic, _management) = start(dir.path()).await;
+    let pid = running.0.id().to_string();
+    let signalled = Command::new("kill").args(["-TERM", &pid]).status().unwrap();
+    assert!(signalled.success());
+
+    let mut exited = None;
+    for _ in 0..100 {
+        exited = running.0.try_wait().unwrap();
+        if exited.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(
+        exited.is_some_and(|status| status.success()),
+        "exit: {exited:?}"
+    );
+    let refused = tokio::net::TcpStream::connect(("127.0.0.1", traffic)).await;
+    assert!(refused.is_err(), "the traffic port is still open");
+}

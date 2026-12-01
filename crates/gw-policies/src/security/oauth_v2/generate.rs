@@ -1,29 +1,34 @@
-//! GenerateAccessToken for the client_credentials and password grants.
+//! GenerateAccessToken for the client_credentials, password and
+//! authorization_code grants.
 
-use super::client::{authenticate, parameter};
+use super::client::authenticate;
 use super::config::OAuthConfig;
-use super::faults::{self, refuse, required, Refusal};
-use super::issue::{issue, report, Grant};
+use super::faults::{required, unsupported_grant, Refusal};
+use super::issue::{issue, Grant};
+use super::{code_grant, params, report, scopes, Outcome};
 use crate::security::consumer::Consumer;
-use gw_core::ports::{EntityKind, StoreResult};
-use gw_core::{Fault, MessageContext, Services, Variables};
-use gw_kit::entities::{self, ApiProduct};
-use gw_kit::store_fault;
+use gw_core::{MessageContext, Services, Variables};
 use std::collections::BTreeMap;
 
-const SUPPORTED: [&str; 2] = ["client_credentials", "password"];
+/// The grants this operation issues tokens for.
+const ISSUED: [&str; 3] = ["client_credentials", "password", "authorization_code"];
+/// The grants allowed when `<SupportedGrantTypes>` is absent.
+const DEFAULT: [&str; 2] = ["authorization_code", "implicit"];
 
 fn grant_type(ctx: &MessageContext, config: &OAuthConfig) -> Result<String, Refusal> {
-    let given = parameter(ctx, &config.locations.grant_type, "grant_type");
+    let given = params::parameter(ctx, &config.locations.grant_type, "grant_type");
     let grant_type = given.ok_or_else(|| required("grant_type"))?;
-    let listed = config.supported_grant_types.contains(&grant_type);
-    match listed && SUPPORTED.contains(&grant_type.as_str()) {
+    let listed = match config.supported_grant_types.is_empty() {
+        true => DEFAULT.contains(&grant_type.as_str()),
+        false => config.supported_grant_types.contains(&grant_type),
+    };
+    match listed && ISSUED.contains(&grant_type.as_str()) {
         true => Ok(grant_type),
-        false => Err(refuse(faults::UNSUPPORTED_GRANT_TYPE, grant_type)),
+        false => Err(unsupported_grant(config.generate_response, &grant_type)),
     }
 }
 
-/// The custom attributes of a new token, from `<Attributes>`.
+/// The custom attributes of a new token or code, from `<Attributes>`.
 pub fn attributes(vars: &dyn Variables, config: &OAuthConfig) -> BTreeMap<String, String> {
     let resolved = config.attributes.iter();
     resolved
@@ -31,88 +36,60 @@ pub fn attributes(vars: &dyn Variables, config: &OAuthConfig) -> BTreeMap<String
         .collect()
 }
 
-/// The scopes of the consumer's approved products, used when the request
-/// asks for none.
-async fn product_scopes(
-    services: &Services,
-    products: &[entities::ProductRef],
-) -> StoreResult<String> {
-    let mut scopes: Vec<String> = Vec::new();
-    for product in products
-        .iter()
-        .filter(|p| p.status.eq_ignore_ascii_case("approved"))
-    {
-        let kind = EntityKind::ApiProduct;
-        let loaded = entities::load::<ApiProduct>(services, kind, &product.apiproduct).await?;
-        for scope in loaded.map(|p| p.scopes).unwrap_or_default() {
-            if !scopes.contains(&scope) {
-                scopes.push(scope);
-            }
-        }
-    }
-    Ok(scopes.join(" "))
+/// The app end user id, when `<AppEndUser>` names where it is.
+pub fn end_user(ctx: &MessageContext, config: &OAuthConfig) -> String {
+    let location = config.locations.app_end_user.as_ref();
+    location
+        .and_then(|v| params::variable(ctx, v))
+        .unwrap_or_default()
 }
 
-/// What to issue for an authenticated request, or why not.
-async fn grant(
+/// The scopes the request asks for, when `<Scope>` names where they are.
+pub fn requested_scope(ctx: &MessageContext, config: &OAuthConfig) -> Option<String> {
+    let location = config.locations.scope.as_ref();
+    location.and_then(|v| params::variable(ctx, v))
+}
+
+/// What the client credentials and password grants issue.
+async fn direct_grant(
     ctx: &MessageContext,
     services: &Services,
     config: &OAuthConfig,
     consumer: &Consumer,
     grant_type: String,
-) -> StoreResult<Result<Grant, Refusal>> {
+) -> Outcome<Grant> {
     let password_grant = grant_type == "password";
-    let user = parameter(ctx, &config.locations.user_name, "username");
-    let password = parameter(ctx, &config.locations.password, "password");
-    let missing = [
-        (user.is_none(), "username"),
-        (password.is_none(), "password"),
-    ];
-    if let Some((_, name)) = missing.iter().find(|(absent, _)| password_grant && *absent) {
-        return Ok(Err(required(name)));
+    for (location, name) in [
+        (&config.locations.user_name, "username"),
+        (&config.locations.password, "password"),
+    ] {
+        if password_grant && params::parameter(ctx, location, name).is_none() {
+            return Ok(Err(required(name)));
+        }
     }
-    let scope = match parameter(ctx, &config.locations.scope, "scope") {
-        Some(scope) => scope,
-        None => product_scopes(services, &consumer.credential.api_products).await?,
-    };
-    let end_user = config
-        .locations
-        .app_end_user
-        .as_ref()
-        .and_then(|v| ctx.get(v));
+    let requested = requested_scope(ctx, config);
     Ok(Ok(Grant {
         grant_type,
-        scope,
-        end_user: end_user.map(|v| v.to_string()).or(user).unwrap_or_default(),
+        scope: scopes::grant(services, consumer, requested.as_deref()).await?,
+        end_user: end_user(ctx, config),
         attributes: attributes(ctx, config),
         with_refresh_token: password_grant,
-        refresh_count: 0,
+        ..Default::default()
     }))
 }
 
-pub async fn execute(config: &OAuthConfig, ctx: &mut MessageContext) -> Result<(), Fault> {
-    let services = ctx.services()?;
-    let unavailable = |e| store_fault(&config.name, e);
-    let refused = |ctx: &mut MessageContext, refusal: Refusal| {
-        refusal.into_fault(ctx, &config.name, config.generate_response)
+pub async fn run(
+    config: &OAuthConfig,
+    ctx: &mut MessageContext,
+    services: &Services,
+) -> Outcome<()> {
+    let grant_type = attempt!(grant_type(ctx, config));
+    let consumer = attempt!(authenticate(ctx, services, config).await?);
+    let grant = match grant_type.as_str() {
+        "authorization_code" => code_grant::grant(ctx, services, config, &consumer).await?,
+        _ => direct_grant(ctx, services, config, &consumer, grant_type).await?,
     };
-    let grant_type = match grant_type(ctx, config) {
-        Ok(grant_type) => grant_type,
-        Err(refusal) => return Err(refused(ctx, refusal)),
-    };
-    let consumer = match authenticate(ctx, &services, config).await? {
-        Ok(consumer) => consumer,
-        Err(refusal) => return Err(refused(ctx, refusal)),
-    };
-    let grant = grant(ctx, &services, config, &consumer, grant_type).await;
-    let grant = match grant.map_err(unavailable)? {
-        Ok(grant) => grant,
-        Err(refusal) => return Err(refused(ctx, refusal)),
-    };
-    let client_id = consumer.credential.consumer_key.clone();
-    let issued = issue(ctx, &services, config, &client_id, grant)
-        .await
-        .map_err(unavailable)?;
-    report(ctx, config, &consumer, &issued);
-    Ok(())
+    let issued = attempt!(issue(ctx, services, config, &consumer, attempt!(grant)).await?);
+    report::report(ctx, config, &consumer, &issued);
+    Ok(Ok(()))
 }

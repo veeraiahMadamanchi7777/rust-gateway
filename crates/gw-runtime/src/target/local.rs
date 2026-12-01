@@ -1,22 +1,30 @@
 //! `<LocalTargetConnection>`: proxy chaining. The request goes straight to
 //! another proxy of the same environment, without the network.
 
+use super::Bodies;
 use crate::deployment::Environment;
 use crate::engine::{exchange, ClientInfo, Handled};
 use crate::router::Matched;
+use gw_core::ports::read_all;
 use gw_core::{Element, Fault, MessageContext, Variables};
+use gw_expr::Template;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
 pub enum LocalTarget {
     /// `<APIProxy>` and optionally `<ProxyEndpoint>` (the first when absent).
+    /// Both are message templates.
     Proxy {
-        proxy: String,
-        endpoint: Option<String>,
+        proxy: Template,
+        endpoint: Option<Template>,
     },
-    /// `<Path>`: routed like a request from outside.
-    Path(String),
+    /// `<Path>`, a message template: routed like a request from outside.
+    Path(Template),
+}
+
+fn template(text: &str) -> Result<Template, String> {
+    Template::parse(text.trim()).map_err(|e| e.to_string())
 }
 
 fn not_found(what: &str) -> Fault {
@@ -28,26 +36,30 @@ fn not_found(what: &str) -> Fault {
 impl LocalTarget {
     pub fn parse(element: &Element) -> Result<LocalTarget, String> {
         if let Some(proxy) = element.child_text("APIProxy") {
-            let endpoint = element.child_text("ProxyEndpoint").map(str::to_string);
+            let endpoint = element.child_text("ProxyEndpoint").map(template);
             return Ok(LocalTarget::Proxy {
-                proxy: proxy.to_string(),
-                endpoint,
+                proxy: template(proxy)?,
+                endpoint: endpoint.transpose()?,
             });
         }
         let path = element.child_text("Path");
         let path = path.ok_or("<LocalTargetConnection> needs an <APIProxy> or a <Path>")?;
-        Ok(LocalTarget::Path(path.to_string()))
+        Ok(LocalTarget::Path(template(path)?))
     }
 
     /// The proxy endpoint this connection leads to, and the path to send.
-    fn resolve(&self, env: &Arc<Environment>, suffix: &str) -> Option<(Matched, String)> {
+    fn resolve(&self, env: &Arc<Environment>, ctx: &MessageContext) -> Option<(Matched, String)> {
+        let suffix = ctx.get("proxy.pathsuffix").map(|v| v.to_string());
+        let suffix = suffix.unwrap_or_default();
         match self {
             LocalTarget::Path(path) => {
-                let full = format!("{path}{suffix}");
+                let full = format!("{}{suffix}", path.render(ctx));
                 Some((env.route_local(&full)?, full))
             }
             LocalTarget::Proxy { proxy, endpoint } => {
-                let proxy = env.proxies.iter().find(|p| &p.name == proxy)?;
+                let (name, endpoint) =
+                    (proxy.render(ctx), endpoint.as_ref().map(|e| e.render(ctx)));
+                let proxy = env.proxies.iter().find(|p| p.name == name)?;
                 let wanted = |name: &String| endpoint.as_ref().is_none_or(|e| e == name);
                 let index = proxy.proxy_endpoints.iter().position(|e| wanted(&e.name))?;
                 let path = format!("{}{suffix}", proxy.proxy_endpoints[index].base_path);
@@ -55,7 +67,7 @@ impl LocalTarget {
                     env: env.clone(),
                     proxy: proxy.clone(),
                     endpoint: index,
-                    suffix: suffix.to_string(),
+                    suffix,
                 };
                 Some((matched, path))
             }
@@ -66,12 +78,17 @@ impl LocalTarget {
         &self,
         env: &Arc<Environment>,
         ctx: &mut MessageContext,
+        bodies: &mut Bodies,
     ) -> Result<(), Fault> {
         let text = |name: &str| ctx.get(name).map(|v| v.to_string()).unwrap_or_default();
-        let resolved = self.resolve(env, &text("proxy.pathsuffix"));
+        let resolved = self.resolve(env, ctx);
         let (matched, path) = resolved.ok_or_else(|| not_found("proxy"))?;
         let mut request = ctx.request.clone();
         request.path = path;
+        if let Some(body) = bodies.request.take() {
+            let read = read_all(body, usize::MAX).await;
+            request.body = read.map_err(super::faults::of_io)?;
+        }
         let client = ClientInfo {
             ip: text("client.ip"),
             port: 0,
@@ -80,6 +97,7 @@ impl LocalTarget {
         };
         let handled = chained(matched, request, client).await;
         ctx.response = handled.response;
+        bodies.response = handled.body;
         ctx.in_response = true;
         if let Some(after) = handled.after {
             after.run().await;
@@ -96,8 +114,9 @@ impl LocalTarget {
         env: &Arc<Environment>,
         mut request: gw_core::Message,
     ) -> Result<gw_core::Message, Fault> {
-        let suffix = std::mem::take(&mut request.path);
-        let resolved = self.resolve(env, &suffix);
+        let mut ctx = MessageContext::new(gw_core::Message::default());
+        ctx.set("proxy.pathsuffix", std::mem::take(&mut request.path));
+        let resolved = self.resolve(env, &ctx);
         let (matched, path) = resolved.ok_or_else(|| not_found("proxy"))?;
         request.path = path;
         let client = ClientInfo {
@@ -105,7 +124,11 @@ impl LocalTarget {
             scheme: "http".to_string(),
             ..ClientInfo::default()
         };
-        let handled = chained(matched, request, client).await;
+        let mut handled = chained(matched, request, client).await;
+        if let Some(body) = handled.body.take() {
+            let read = read_all(body, usize::MAX).await;
+            handled.response.body = read.map_err(super::faults::of_io)?;
+        }
         if let Some(after) = handled.after {
             after.run().await;
         }
@@ -119,5 +142,5 @@ fn chained(
     request: gw_core::Message,
     client: ClientInfo,
 ) -> Pin<Box<dyn Future<Output = Handled> + Send>> {
-    Box::pin(async move { exchange::run(matched, request, &client).await })
+    Box::pin(async move { exchange::run(matched, request, None, &client).await })
 }

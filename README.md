@@ -5,8 +5,8 @@ Apigee bundles (`apiproxy/`, `sharedflowbundle/`, in XML or an equivalent
 YAML), runs them with Apigee's flow order, fault rules, target load
 balancing, shared flows and flow hooks, and is managed through Apigee's
 management REST API paths, so existing build tooling can import and deploy
-to it. Configuration lives in files on one instance, or in Redis when
-several instances share it.
+to it. Configuration lives in files (one instance, or several processes
+sharing the directory), or in Redis when several instances share it.
 
 Two rules hold for all work on it: behaviour-driven development
 ([docs/design/BDD.md](docs/design/BDD.md)) and Apigee bundles working
@@ -35,8 +35,9 @@ rust-gateway run --config examples/config/gateway.yaml
 [`examples/config/gateway.yaml`](examples/config/gateway.yaml) sets the
 traffic and management listeners (TLS optional), the organization, the
 data directory, the stores (`file` for one instance, `redis` for several),
-the admin token, and the environments and environment groups to create at
-first start. Every instance loads its deployment from the stores before it
+the admin token, the shutdown grace period, and the environments and environment
+groups to create at first start. On SIGTERM or SIGINT the gateway stops accepting,
+lets requests in flight finish for the grace period, then exits. Every instance loads its deployment from the stores before it
 accepts traffic and follows the change feed afterwards: deployments, flow
 hooks, target servers and environment groups take effect without a
 restart, and API keys, apps and products are read live by the policies.
@@ -50,7 +51,9 @@ rust-gateway deploy examples/weatherapi --env test \
   --url http://127.0.0.1:9080 --org acme            # import a new revision and deploy it
 ```
 
-`deploy` takes a bundle directory or zip. The same calls work from any
+`deploy` takes a bundle directory or zip. When a Maven deploy plugin `config.json`
+lies beside `apiproxy/` (or is named with `--config`), the configuration called like
+the environment (or `--profile`) is applied while the bundle is packaged. The same calls work from any
 tool that can be pointed at another API host:
 
 ```sh
@@ -74,6 +77,10 @@ is loaded with:
 rust-gateway apply examples/config/apigee --url http://127.0.0.1:9080 --org acme
 ```
 
+`apply` also takes the plugin's single-file `edge.json`, and reads keystores, aliases
+(PEM files), references, resource files, caches and AppGroups in either form. What it
+has no resource for is listed as not applied.
+
 ## Management API
 
 Under `/v1/organizations/{org}`, with `Authorization: Bearer <admin token>`:
@@ -84,12 +91,16 @@ organization, environment and proxy scope, `apiproducts`, `developers`,
 `developers/{d}/apps` and their `keys` (create, approve, revoke, products).
 Errors use Google's `{"error": {"code", "message", "status"}}` shape.
 
+Besides the admin token, an admin can create named tokens with a role under
+`gatewaytokens` (`{"name": "ci", "role": "deployer"}`; roles `read-only`, `deployer`,
+`admin`). The token is shown once, in the reply.
+
 ## Policies
 
 | Category | Policies |
 |---|---|
 | Traffic | Quota, SpikeArrest, ResponseCache, PopulateCache, LookupCache, InvalidateCache, ResetQuota |
-| Security | VerifyAPIKey, OAuthV2, BasicAuthentication, AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC, JSONThreatProtection, RegularExpressionProtection |
+| Security | VerifyAPIKey, OAuthV2, BasicAuthentication, AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC, JSONThreatProtection, XMLThreatProtection, RegularExpressionProtection |
 | Mediation | AssignMessage, ExtractVariables, RaiseFault, KeyValueMapOperations, AccessEntity, JSONToXML, XMLToJSON |
 | Extension | ServiceCallout, FlowCallout, MessageLogging, AssertCondition, JavaScript (feature `javascript`) |
 
@@ -99,14 +110,17 @@ Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
   ResetQuota cannot reset product-based quotas.
 - OAuthV2 has no authorization code or implicit grant, `InvalidateToken`,
   `ValidateToken` or JWT access tokens. JWT policies handle signed tokens only (no JWE).
-- `XMLPayload` is not supported by RegularExpressionProtection or ExtractVariables.
-- AccessEntity loads developers, apps, API products and consumer keys only.
+- XPath (ExtractVariables, RegularExpressionProtection) has no `parent`, `ancestor`,
+  `following` or `preceding` axes (as on Apigee) and no `$variable` references.
+- AccessEntity has no AppGroup, authorization code, request token, verifier or
+  `consumerkey_scope` entities.
+- AssignMessage: `PropertySetRef` and `<Set><Authentication>` are refused; `<Version>` is
+  kept as a flow variable and does not change the HTTP version sent to the backend.
 - ServiceCallout does not support `LocalTargetConnection`, `SSLInfo` or `LoadBalancer`.
 - MessageLogging has no Syslog over TLS and no Cloud Logging.
 - JavaScript's `httpClient` and `crypto` objects are unfinished.
-- Targets: the connect timeout is not per target, HTTPS to backends is untested and
-  `SSLInfo` beyond `enabled` is ignored. Shutdown is not graceful.
-- `convert` leaves stale files in its output directory.
+- Targets: some transport properties (`compression.algorithm`, `supports.http11`, ...)
+  are not applied. Without a `TrustStore` a backend must chain to a public CA.
 
 ## Layout
 

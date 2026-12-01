@@ -25,6 +25,7 @@ async fn edit(
         current.version,
     )
     .await?;
+    state.forget_map(&key).await?;
     Ok(Json(shown))
 }
 

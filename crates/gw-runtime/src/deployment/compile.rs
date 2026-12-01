@@ -2,6 +2,7 @@
 
 use super::compiled::*;
 use super::policies::PolicySet;
+use super::proxy_properties::ProxyProperties;
 use crate::error::DeployError;
 use crate::router::BasePath;
 use crate::target::{Connection, HttpTarget, TargetContext};
@@ -57,7 +58,7 @@ fn route(proxy: &ApiProxy, rule: &RouteRule) -> Result<CompiledRoute, DeployErro
                 target: url.clone(),
                 message,
             })?;
-            Destination::Url(direct)
+            Destination::Url(Box::new(direct))
         }
         RouteTarget::Endpoint(name) => {
             let found = proxy.target_endpoints.iter().position(|t| &t.name == name);
@@ -85,6 +86,12 @@ fn proxy_endpoint(
         .iter()
         .map(|r| route(proxy, r))
         .collect();
+    let properties = ProxyProperties::parse(&endpoint.properties);
+    let properties = properties.map_err(|message| DeployError::Endpoint {
+        proxy: proxy.name.clone(),
+        endpoint: endpoint.name.clone(),
+        message,
+    })?;
     Ok(CompiledProxyEndpoint {
         name: endpoint.name.clone(),
         base_path: endpoint.base_path.clone(),
@@ -98,6 +105,7 @@ fn proxy_endpoint(
         post_client: set.steps(&endpoint.post_client_flow.response)?,
         faults: faults(set, &endpoint.fault_rules, &endpoint.default_fault_rule)?,
         routes: routes?,
+        properties,
     })
 }
 

@@ -5,8 +5,7 @@
 use crate::records::BundleType;
 use crate::StoreLoader;
 use async_trait::async_trait;
-use gw_bundle::BundleContent;
-use gw_runtime::{DeploymentBuilder, EnvironmentSpec, SnapshotLoader};
+use gw_runtime::{DeploymentBuilder, SnapshotLoader};
 use std::sync::Arc;
 
 /// Called by the management API before it records a deployment.
@@ -33,21 +32,6 @@ impl BuildCheck {
     }
 }
 
-fn put_in(env: &mut EnvironmentSpec, content: BundleContent, name: &str, revision: &str) {
-    match content {
-        BundleContent::Proxy(mut proxy) => {
-            (proxy.name, proxy.revision) = (name.to_string(), revision.to_string());
-            env.proxies.retain(|p| p.name != name);
-            env.proxies.push(proxy);
-        }
-        BundleContent::SharedFlow(mut flow) => {
-            (flow.name, flow.revision) = (name.to_string(), revision.to_string());
-            env.shared_flows.retain(|f| f.name != name);
-            env.shared_flows.push(flow);
-        }
-    }
-}
-
 #[async_trait]
 impl DeployCheck for BuildCheck {
     async fn check(
@@ -58,14 +42,11 @@ impl DeployCheck for BuildCheck {
         rev: &str,
     ) -> Result<(), String> {
         let mut spec = self.loader.load_all().await.map_err(|e| e.to_string())?;
-        let bundle = self
-            .loader
-            .revision(kind, name, rev)
-            .await
-            .map_err(|e| e.to_string())?;
+        let content = self.loader.content(kind, name, rev).await;
+        let content = content.map_err(|e| e.to_string())?;
         let target = spec.environments.iter_mut().find(|e| e.name == env);
         let target = target.ok_or_else(|| format!("environment {env} is not loaded"))?;
-        put_in(target, bundle.content, name, rev);
+        crate::loader::put_in(target, content, name, rev);
         self.builder
             .build(&spec)
             .await

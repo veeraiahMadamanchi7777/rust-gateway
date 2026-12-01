@@ -15,7 +15,7 @@ const WRITE_ATTEMPTS: usize = 5;
 
 impl MapStore<'_> {
     fn cache_key(&self, entry: &str) -> String {
-        format!("kvm:{}:{entry}", self.key.path())
+        gw_kit::kvm_cache::entry_key(&self.key, entry)
     }
 
     async fn cache(&self, entry: &str, values: &[String]) -> StoreResult<()> {
@@ -45,6 +45,11 @@ impl MapStore<'_> {
             }
             None => Ok(None),
         }
+    }
+
+    /// Whether the map's record exists.
+    pub async fn exists(&self) -> StoreResult<bool> {
+        Ok(self.services.entities.get(&self.key).await?.is_some())
     }
 
     /// Read the map, let `change` edit its entries, and write it back.

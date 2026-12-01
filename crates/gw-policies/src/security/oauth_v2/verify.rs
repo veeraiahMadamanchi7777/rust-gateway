@@ -1,36 +1,50 @@
-//! VerifyAccessToken: checks a bearer token, then the app, developer and
-//! API product behind it, exactly as VerifyAPIKey does for a key.
+//! VerifyAccessToken: checks a bearer token (opaque, or a JWT access
+//! token), then the app, developer and API product behind it, exactly
+//! as VerifyAPIKey does for a key.
 
 use super::config::OAuthConfig;
 use super::faults::{self, denied, refuse, Refusal};
 use super::issue::now_millis;
+use super::{jwt_token, params, Outcome};
 use crate::security::consumer::Consumer;
 use crate::security::product_match::{self, RequestTarget};
 use crate::security::{consumer_vars, faults as key_faults};
-use gw_core::ports::{EntityKind, StoreResult};
-use gw_core::{Fault, MessageContext, Services};
-use gw_kit::entities::{self, AccessToken};
-use gw_kit::{store_fault, CredentialSource};
+use gw_core::{MessageContext, Services};
+use gw_kit::entities::{tokens, AccessToken};
+use gw_kit::CredentialSource;
 
-/// The token the request presents.
+/// The token in the variable `<AccessToken>` names. It is the whole
+/// value, unless `<AccessTokenPrefix>` names a prefix to strip.
+fn from_variable(
+    ctx: &MessageContext,
+    config: &OAuthConfig,
+    variable: &str,
+) -> Result<String, Refusal> {
+    let unresolved = || refuse(faults::FAILED_TO_RESOLVE_ACCESS_TOKEN, variable);
+    let value = params::variable(ctx, variable).ok_or_else(unresolved)?;
+    let Some(prefix) = &config.access_token_prefix else {
+        return Ok(value);
+    };
+    let stripped = value
+        .strip_prefix(prefix.as_str())
+        .and_then(|r| r.strip_prefix(' '));
+    let stripped = stripped.map(|token| token.trim().to_string());
+    stripped.ok_or_else(|| denied(faults::INVALID_ACCESS_TOKEN))
+}
+
+/// The token the request presents: by default a bearer token in the
+/// `Authorization` header.
 fn presented(ctx: &MessageContext, config: &OAuthConfig) -> Result<String, Refusal> {
     match &config.locations.access_token {
-        Some(variable) => CredentialSource::variable(variable)
-            .read(ctx)
-            .ok_or_else(|| refuse(faults::FAILED_TO_RESOLVE_ACCESS_TOKEN, variable)),
+        Some(variable) => from_variable(ctx, config, variable),
         None => {
-            let source = CredentialSource::Scheme {
-                header: "Authorization".into(),
-                scheme: config.access_token_prefix.clone(),
-            };
-            source
-                .read(ctx)
-                .ok_or_else(|| denied(faults::INVALID_ACCESS_TOKEN))
+            let bearer = CredentialSource::bearer().read(ctx);
+            bearer.ok_or_else(|| denied(faults::INVALID_ACCESS_TOKEN))
         }
     }
 }
 
-/// The stored token, when it is approved, unexpired and in scope.
+/// The token, when it is approved, unexpired and in scope.
 fn usable(
     token: Option<AccessToken>,
     config: &OAuthConfig,
@@ -72,22 +86,18 @@ fn set_token_variables(ctx: &mut MessageContext, token: &AccessToken, org: &str,
     }
 }
 
-async fn verify(
+pub async fn run(
     config: &OAuthConfig,
     ctx: &mut MessageContext,
     services: &Services,
-) -> StoreResult<Result<(), Refusal>> {
+) -> Outcome<()> {
     let now = now_millis(services);
-    let presented = match presented(ctx, config) {
-        Ok(presented) => presented,
-        Err(refusal) => return Ok(Err(refusal)),
+    let presented = attempt!(presented(ctx, config));
+    let stored = match &config.jwt {
+        Some(jwt) => Some(attempt!(jwt_token::verify(ctx, jwt, &presented))),
+        None => tokens::access(services, &presented).await?,
     };
-    let stored =
-        entities::load::<AccessToken>(services, EntityKind::AccessToken, &presented).await?;
-    let token = match usable(stored, config, now) {
-        Ok(token) => token,
-        Err(refusal) => return Ok(Err(refusal)),
-    };
+    let token = attempt!(usable(stored, config, now));
     let consumer = match Consumer::find(services, &token.client_id).await? {
         Ok(consumer) => consumer,
         Err(spec) => return Ok(Err(denied(spec))),
@@ -105,13 +115,4 @@ async fn verify(
     consumer_vars::set_consumer(ctx, "", &consumer);
     consumer_vars::set_product(ctx, "", &token.client_id, &target, &authorized);
     Ok(Ok(()))
-}
-
-pub async fn execute(config: &OAuthConfig, ctx: &mut MessageContext) -> Result<(), Fault> {
-    let services = ctx.services()?;
-    let verified = verify(config, ctx, &services).await;
-    match verified.map_err(|e| store_fault(&config.name, e))? {
-        Ok(()) => Ok(()),
-        Err(refusal) => Err(refusal.into_fault(ctx, &config.name, false)),
-    }
 }

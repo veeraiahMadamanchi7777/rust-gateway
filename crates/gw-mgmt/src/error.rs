@@ -41,6 +41,7 @@ impl ApiError {
             StatusCode::CONFLICT => "ALREADY_EXISTS",
             StatusCode::BAD_REQUEST => "INVALID_ARGUMENT",
             StatusCode::UNAUTHORIZED => "UNAUTHENTICATED",
+            StatusCode::FORBIDDEN => "PERMISSION_DENIED",
             StatusCode::PRECONDITION_FAILED => "FAILED_PRECONDITION",
             StatusCode::SERVICE_UNAVAILABLE => "UNAVAILABLE",
             _ => "INTERNAL",

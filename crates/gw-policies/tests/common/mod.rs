@@ -33,6 +33,7 @@ fn element(node: roxmltree::Node) -> Element {
             .filter(|c| c.is_element())
             .map(element)
             .collect(),
+        ..Default::default()
     }
 }
 

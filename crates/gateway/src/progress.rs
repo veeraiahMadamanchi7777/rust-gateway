@@ -32,6 +32,11 @@ impl FeedProgress {
         })
     }
 
+    /// How many changes the feed has announced so far.
+    pub fn published(&self) -> u64 {
+        self.published.load(Ordering::SeqCst)
+    }
+
     fn caught_up(&self, level: u64) -> bool {
         self.published.load(Ordering::SeqCst) == level
             && self.applied.load(Ordering::SeqCst) >= level

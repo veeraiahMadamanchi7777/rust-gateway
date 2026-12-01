@@ -1,11 +1,17 @@
-//! File adapters for a single instance: records and blobs under one data
-//! directory. Version checks are atomic within this process only, so two
-//! processes must not write to the same directory.
+//! File adapters: records and blobs under one data directory. Several
+//! processes may share the directory: a lock file makes each version
+//! check and its write one step across them (`lock.rs`), and each
+//! process polls the directory for records the others wrote and
+//! announces them on its change feed (`watch.rs`). The directory must be
+//! on a file system with working advisory locks (not every network file
+//! system has them); counters and caches stay per process.
 
 mod atomic;
 mod blob;
 mod entity;
+mod lock;
 mod paths;
+mod watch;
 
 pub use blob::FileBlobStore;
 pub use entity::FileEntityStore;

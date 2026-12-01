@@ -32,7 +32,7 @@ const OUTPUT_VARIABLE_IS_NOT_AVAILABLE: FaultDef = FaultDef::new(
 const SOURCE_UNAVAILABLE: FaultDef = FaultDef::new(
     "steps.xmltojson.SourceUnavailable",
     500,
-    "XMLToJSON[{policy}]: Source is not available",
+    "XMLToJSON[{policy}]: Source {0} is not available",
 );
 
 fn io_fault(error: IoError) -> FaultDef {
@@ -61,7 +61,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 
 impl XmlToJson {
     fn run(&self, ctx: &mut MessageContext) -> Result<(), (FaultDef, String)> {
-        let no_arg = |error| (io_fault(error), String::new());
+        let no_arg = |error| (io_fault(error), self.io.source_name().to_string());
         let input = self.io.read(ctx).map_err(no_arg)?;
         // A message that does not say it is XML is not converted.
         if input.content_type().is_some_and(|t| !t.contains("xml")) {

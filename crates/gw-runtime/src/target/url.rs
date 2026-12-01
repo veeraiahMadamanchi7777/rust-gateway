@@ -1,5 +1,6 @@
 //! Builds the outbound request for a target call.
 
+use super::properties::TargetProperties;
 use gw_core::{Message, MessageContext, Value, Variables};
 
 fn enabled(ctx: &MessageContext, variable: &str) -> bool {
@@ -12,16 +13,17 @@ fn enabled(ctx: &MessageContext, variable: &str) -> bool {
 
 /// What follows the target's own URL: the proxy path suffix and the query
 /// string, unless `target.copy.pathsuffix` or `target.copy.queryparams`
-/// is false.
-pub fn tail(ctx: &MessageContext) -> String {
+/// is false. `retain.queryparams` decides which parameters are kept.
+pub fn tail(ctx: &MessageContext, properties: &TargetProperties) -> String {
     let mut tail = String::new();
     if enabled(ctx, "target.copy.pathsuffix") {
         if let Some(suffix) = ctx.get("proxy.pathsuffix") {
             tail.push_str(&suffix.to_string());
         }
     }
-    if enabled(ctx, "target.copy.queryparams") && !ctx.request.query.is_empty() {
-        let pairs: Vec<String> = ctx.request.query.iter().map(pair).collect();
+    let kept = |(name, _): &&(String, String)| properties.query.keeps(name);
+    let pairs: Vec<String> = ctx.request.query.iter().filter(kept).map(pair).collect();
+    if enabled(ctx, "target.copy.queryparams") && !pairs.is_empty() {
         tail.push('?');
         tail.push_str(&pairs.join("&"));
     }
@@ -48,23 +50,44 @@ pub fn join(base: &str, tail: &str) -> String {
     )
 }
 
-const HOP_BY_HOP: [&str; 8] = [
-    "host",
+const HOP_BY_HOP: [&str; 6] = [
     "connection",
     "keep-alive",
     "proxy-connection",
     "te",
     "transfer-encoding",
     "upgrade",
-    "content-length",
 ];
 
 /// The request as sent to the backend: the context's request without the
-/// headers that belong to the client's connection.
-pub fn outbound(request: &Message) -> Message {
+/// headers that belong to the client's connection, and without those
+/// `request.retain.headers` drops. A streamed body keeps its
+/// `Content-Length`; a buffered one gets its own. The Host header names
+/// the target unless `use.proxy.host.header.with.target.uri` is false.
+pub fn outbound(request: &Message, properties: &TargetProperties, streamed: bool) -> Message {
     let mut message = request.clone();
+    if properties.target_host_header {
+        message.headers.remove("host");
+    }
     for header in HOP_BY_HOP {
         message.headers.remove(header);
     }
+    if !streamed {
+        message.headers.remove("content-length");
+    }
+    keep_only(&mut message, |name| {
+        let framing = ["content-length", "host"]
+            .iter()
+            .any(|f| name.eq_ignore_ascii_case(f));
+        properties.request_headers.keeps(name) || framing
+    });
     message
+}
+
+/// Drop the headers `keeps` refuses.
+pub fn keep_only(message: &mut Message, keeps: impl Fn(&str) -> bool) {
+    let names: Vec<String> = message.headers.iter().map(|(n, _)| n.to_string()).collect();
+    for name in names.iter().filter(|name| !keeps(name)) {
+        message.headers.remove(name);
+    }
 }
