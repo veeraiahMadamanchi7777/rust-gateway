@@ -52,16 +52,61 @@ Feature: apply loads the Apigee Maven config plugin's configuration
     Scenario: An entity the gateway has no resource for is named, not silently skipped
       Then apply reports "organization reports: not supported by this gateway"
 
+  # Apigee: apigee-config-maven-plugin README#sample-project
+  # Apigee: apigee-config-maven-plugin samples/EdgeConfig/resources/edge/env/test/aliases.json
+  Rule: Keystores, aliases and references (multi-file form)
+
+    Scenario: A keystore, its keycertfile alias and a reference to it are created
+      When I apply the Apigee config "compat/edge-config/multi"
+      Then the apply succeeds
+      When I call the management API GET /environments/test/keystores/testKeyStorename
+      Then the management API status is 200
+      And the management API JSON at "aliases[0]" is "testAliasKeyCertFileAndKey"
+      When I call the management API GET /environments/test/keystores/testKeyStorename/aliases/testAliasKeyCertFileAndKey
+      Then the management API JSON at "type" is "KEY_CERT"
+      And the management API JSON at "certsInfo.certInfo[0].subject" is "CN=backend.example.com"
+      When I call the management API GET /environments/test/references/sampleReference
+      Then the management API JSON at "refers" is "testKeyStorename"
+      And the management API JSON at "resourceType" is "KeyStore"
+
+    @assumed
+    # Assumed: the README says apply creates or updates; applying twice leaves one keystore, alias and reference
+    Scenario: Applying the same keystores, aliases and references twice succeeds
+      When I apply the Apigee config "compat/edge-config/multi"
+      And I apply the Apigee config "compat/edge-config/multi"
+      Then the apply succeeds
+      When I call the management API GET /environments/test/keystores/testKeyStorename/aliases
+      Then the management API JSON at "" has 1 items
+
+    @gateway-only
+    Scenario: Aliases in the selfsignedcert and pkcs12 formats are reported, not applied
+      Given the Apigee config file "env/test/keystores.json":
+        """
+        [{"name": "testKeyStorename"}]
+        """
+      And the Apigee config file "env/test/aliases.json":
+        """
+        [
+          {"alias": "testSelfSignedCert", "keystorename": "testKeyStorename", "format": "selfsignedcert",
+           "keySize": "2048", "sigAlg": "SHA256withRSA", "subject": {"commonName": "testcommonName"}},
+          {"alias": "testAliasPKCS12", "keystorename": "testKeyStorename", "format": "pkcs12",
+           "filePath": "/tmp/certs/myKeystore.p12", "password": "dummy"}
+        ]
+        """
+      When I apply the Apigee config files
+      Then the apply succeeds
+      And apply reports "environment test alias testSelfSignedCert: format selfsignedcert is not supported by this gateway"
+      And apply reports "environment test alias testAliasPKCS12: format pkcs12 is not supported by this gateway"
+      When I call the management API GET /environments/test/keystores/testKeyStorename
+      Then the management API JSON at "aliases" has 0 items
+
   Rule: Entities whose management resources are not built yet are named
 
     @assumed
     # Assumed: the plugin's README does not say what a server without the entity does; this gateway names what it did not apply
-    Scenario: TLS, resource file, cache and AppGroup entities are reported, not sent
+    Scenario: Resource file, cache and AppGroup entities are reported, not sent
       When I apply the Apigee config "compat/edge-config/multi"
       Then the apply succeeds
-      And apply reports "environment test keystores: not supported by this gateway"
-      And apply reports "environment test aliases: not supported by this gateway"
-      And apply reports "environment test references: not supported by this gateway"
       And apply reports "environment test resourcefiles: not supported by this gateway"
       And apply reports "environment test caches: not supported by this gateway"
       And apply reports "organization appGroups: not supported by this gateway"

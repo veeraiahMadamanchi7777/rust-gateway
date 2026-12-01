@@ -1124,7 +1124,9 @@ JSONThreatProtection, AssertCondition, the management API (except `GET apiproduc
 | `importKeys`: a list of keys per developer, each naming its app | covered: `apply_config.feature` |
 | `kvms` with entries at organization, environment and proxy scope | covered: `apply_config.feature` |
 | `targetServers`, `flowhooks` (`flowHookPoint`, or `name` as in the `edge.json` sample) | covered: `apply_config.feature` |
-| `keystores`, `aliases`, `references`, `resourcefiles`, `caches`, `appGroups`, `appGroupApps`, `importAppGroupAppKeys` | not-supported: read and reported by name as not applied, because their management resources are not built (`apply_config.feature`, `@assumed`) |
+| `keystores`, `aliases` (`format: keycertfile`, `certFilePath`, `keyFilePath`, `password`) and `references`, in that order | covered: `apply_config.feature`; applying twice replaces an existing alias (`@assumed`) |
+| `aliases` in the `selfsignedcert` and `pkcs12` formats | not-supported: reported by name as not applied (`apply_config.feature`, `@gateway-only`) |
+| `resourcefiles`, `caches`, `appGroups`, `appGroupApps`, `importAppGroupAppKeys` | not-supported: read and reported by name as not applied, because their management resources are not built (`apply_config.feature`, `@assumed`) |
 | `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs` | not-supported: listed as not applied (`apply_config.feature`) |
 | `-Dapigee.config.options` create / update / delete / sync; `exportAppKeys` | not-supported: `apply` always creates or updates |
 | `-Dapigee.kvm.override`, `-Dapigee.app.ignoreAPIProducts` | not-supported |

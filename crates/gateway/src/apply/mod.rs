@@ -11,12 +11,14 @@
 //! env/<env>/targetServers.json [TargetServer]
 //! env/<env>/kvms.json          (as org/kvms.json)
 //! env/<env>/flowhooks.json     [{ flowHookPoint, sharedFlow, continueOnError }]
+//! env/<env>/keystores.json    [{ name }]
+//! env/<env>/aliases.json       [{ alias, keystorename, format: keycertfile, certFilePath, keyFilePath }]
+//! env/<env>/references.json   [Reference]
 //! api/<proxy>/kvms.json        (as org/kvms.json)
 //! ```
 //!
-//! Keystores, aliases, references, resource files, caches and AppGroups are
-//! read and reported as not supported: their management resources are not
-//! built yet.
+//! Resource files, caches and AppGroups are read and reported as not
+//! supported: their management resources are not built yet.
 //!
 //! Files with a suffix (`kvms-targets.json`) are read like the plain
 //! file. The single-file form, `edge.json`, holds the same entities
@@ -29,6 +31,7 @@ mod env;
 mod kvms;
 mod org;
 mod source;
+mod tls;
 
 pub use source::{Config, Section};
 
@@ -87,7 +90,14 @@ const ORG_KINDS: &[&str] = &[
     "importKeys",
     "kvms",
 ];
-const ENV_KINDS: &[&str] = &["targetServers", "kvms", "flowhooks"];
+const ENV_KINDS: &[&str] = &[
+    "targetServers",
+    "kvms",
+    "flowhooks",
+    "keystores",
+    "aliases",
+    "references",
+];
 
 /// The kinds of a section the gateway has no resource for.
 fn unknown(section: &Section, known: &[&str], scope: &str) -> Vec<String> {
@@ -111,9 +121,12 @@ fn skipped(config: &Config) -> Vec<String> {
 
 /// Apply everything in `config`.
 pub async fn apply_config(client: &MgmtClient, config: &Config) -> Result<Applied, String> {
-    let mut counts = Counts::new();
+    let (mut counts, mut skipped) = (Counts::new(), self::skipped(config));
     for (name, section) in &config.envs {
         counts.extend(env::apply(client, name, section).await?);
+        let tls = tls::apply(client, config, name, section).await?;
+        counts.extend(tls.counts);
+        skipped.extend(tls.skipped);
     }
     let maps = kvms::apply(client, &config.org, "/keyvaluemaps").await?;
     counts.push(("organization kvms".into(), maps));
@@ -128,10 +141,7 @@ pub async fn apply_config(client: &MgmtClient, config: &Config) -> Result<Applie
         counts.push(env::apply_hooks(client, name, section).await?);
     }
     counts.retain(|(_, count)| *count > 0);
-    Ok(Applied {
-        counts,
-        skipped: skipped(config),
-    })
+    Ok(Applied { counts, skipped })
 }
 
 /// Load the configuration at `args.dir` and apply it.

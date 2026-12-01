@@ -78,10 +78,9 @@ of `{flowHookPoint, sharedFlow}`). Suffixed files such as `kvms-targets.json` ar
 like the plain ones (the plugin's matching rule is not documented; assumed).
 
 Assumed: the shape of `org/importKeys.json` (`{email: {app: [{consumerKey,
-consumerSecret, apiProducts}]}}`; the plugin has no sample). Not loaded:
-`references.json`, `keystores.json`, `aliases.json`, `caches.json`, `appGroups*.json`,
-`reports.json`, the single-file `edge.json`, and the deploy plugin's `config.json`
-token replacement. apigeecli's export/import folder layout is not documented, so it is
+consumerSecret, apiProducts}]}}`; the plugin has no sample). Not loaded
+(reported by name): `caches.json`, `resourcefiles.json`, `appGroups*.json`,
+`importAppGroupAppKeys.json`, `reports.json`. apigeecli's export/import folder layout is not documented, so it is
 not supported.
 
 ## Known gaps
@@ -254,8 +253,9 @@ files. Details of each:
   the XPath subset (absolute element paths, `[@attr='v']`, `[n]`, a final `@attr` or
   `text()`; anything else is an error); a rule that matches nothing is a warning; no
   configuration for the profile deploys the bundle unchanged.
-- **`apply`** reads the single-file `edge.json`. It reports `keystores`, `aliases`,
-  `references`, `resourcefiles`, `caches`, `appGroups`, `appGroupApps` and
+- **`apply`** reads the single-file `edge.json`. It applies `keystores`, `aliases`
+  (`keycertfile` only; other formats are reported) and `references` (management API
+  session). It reports `resourcefiles`, `caches`, `appGroups`, `appGroupApps` and
   `importAppGroupAppKeys` by name as not applied, because their management resources
   were never committed (see "Lost work" below); the session had written code that sent
   them to endpoints that do not exist, which made `apply` fail part-way. Verified against the config
