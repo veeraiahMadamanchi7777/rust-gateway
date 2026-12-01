@@ -10,6 +10,9 @@ mod flow_callout;
 #[cfg(feature = "javascript")]
 #[path = "extension/javascript.rs"]
 mod javascript;
+#[cfg(feature = "javascript")]
+#[path = "extension/javascript_engine.rs"]
+mod javascript_engine;
 #[path = "extension/message_logging.rs"]
 mod message_logging;
 #[path = "extension/message_logging_buffer.rs"]
