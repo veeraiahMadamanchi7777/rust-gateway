@@ -26,3 +26,17 @@ fn an_unknown_field_is_refused() {
     let text = "organization: acme\ntraffic: {listen: '127.0.0.1:0'}\nmanagement: {listen: '127.0.0.1:0', admin_token: t}\nnope: 1\n";
     assert!(GatewayConfig::parse(text).is_err());
 }
+
+#[test]
+fn the_shutdown_grace_period_is_30_seconds_unless_given() {
+    let base = "organization: acme\ntraffic: {listen: '127.0.0.1:0'}\nmanagement: {listen: '127.0.0.1:0', admin_token: t}\n";
+    assert_eq!(
+        GatewayConfig::parse(base).unwrap().shutdown_grace_seconds,
+        30
+    );
+    let given = format!("{base}shutdown_grace_seconds: 5\n");
+    assert_eq!(
+        GatewayConfig::parse(&given).unwrap().shutdown_grace_seconds,
+        5
+    );
+}

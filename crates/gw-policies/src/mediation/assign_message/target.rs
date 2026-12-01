@@ -41,9 +41,12 @@ impl Target {
     }
 
     fn new_message(&self, ctx: &MessageContext) -> Message {
-        let response = self
-            .response
-            .unwrap_or_else(|| self.message.is_response(ctx));
+        // Without `type`, a new message follows the flow the policy runs in.
+        let by_flow = match &self.message {
+            MessageRef::Named(_) => ctx.in_response,
+            other => other.is_response(ctx),
+        };
+        let response = self.response.unwrap_or(by_flow);
         if response {
             let mut message = Message::response(200);
             message.reason = "OK".into();

@@ -1,0 +1,5 @@
+<XMLToJSON name="X2J-block">
+  <Options>
+    <NamespaceBlockName>#namespaces</NamespaceBlockName>
+  </Options>
+</XMLToJSON>

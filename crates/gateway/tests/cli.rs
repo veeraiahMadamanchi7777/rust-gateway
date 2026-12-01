@@ -136,17 +136,9 @@ fn migrate_check_exits_0_for_a_bundle_that_works_unchanged() {
     assert!(out.contains("This bundle works unchanged."), "{out}");
 }
 
-#[test]
-fn migrate_check_names_what_is_not_supported_and_exits_1() {
-    let (code, out) = gateway(&["migrate-check", &compat("mtls-backend")]);
-    assert_eq!(code, Some(1), "{out}");
-    assert!(out.contains("HTTPTargetConnection/SSLInfo"), "{out}");
-    assert!(out.contains("1 partially supported"), "{out}");
-}
-
-#[test]
-fn validate_warns_about_elements_the_gateway_does_not_act_on() {
-    // PreciseAtSecondsLevel is an Apigee Edge Quota element nothing here reads.
+/// A bundle whose Quota has `PreciseAtSecondsLevel`, an Apigee Edge
+/// element nothing here reads.
+fn bundle_with_an_unread_element() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let write = |path: &str, text: &str| {
         let file = dir.path().join("apiproxy").join(path);
@@ -156,6 +148,21 @@ fn validate_warns_about_elements_the_gateway_does_not_act_on() {
     write("p.xml", "<APIProxy name=\"p\"/>");
     write("policies/Q.xml", "<Quota name=\"Q\"><Allow count=\"1\"/><Interval>1</Interval><TimeUnit>hour</TimeUnit><PreciseAtSecondsLevel>true</PreciseAtSecondsLevel></Quota>");
     write("proxies/default.xml", "<ProxyEndpoint name=\"default\"><PreFlow><Request><Step><Name>Q</Name></Step></Request></PreFlow><HTTPProxyConnection><BasePath>/p</BasePath></HTTPProxyConnection><RouteRule name=\"r\"/></ProxyEndpoint>");
+    dir
+}
+
+#[test]
+fn migrate_check_names_what_is_not_supported_and_exits_1() {
+    let dir = bundle_with_an_unread_element();
+    let (code, out) = gateway(&["migrate-check", dir.path().to_str().unwrap()]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("Quota/PreciseAtSecondsLevel"), "{out}");
+    assert!(out.contains("1 partially supported"), "{out}");
+}
+
+#[test]
+fn validate_warns_about_elements_the_gateway_does_not_act_on() {
+    let dir = bundle_with_an_unread_element();
     let (code, out) = gateway(&["validate", dir.path().to_str().unwrap()]);
     assert_eq!(code, Some(0), "a warning is not an error: {out}");
     assert!(out.contains("warning:"), "{out}");

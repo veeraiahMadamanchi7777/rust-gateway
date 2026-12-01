@@ -25,6 +25,12 @@ pub enum DeployError {
         target: String,
         message: String,
     },
+    #[error("proxy {proxy}, proxy endpoint {endpoint}: {message}")]
+    Endpoint {
+        proxy: String,
+        endpoint: String,
+        message: String,
+    },
     #[error("environment group {group} names environment `{environment}`, which is missing")]
     UnknownEnvironment { group: String, environment: String },
     #[error("base path `{base_path}` is used by both {first} and {second}")]

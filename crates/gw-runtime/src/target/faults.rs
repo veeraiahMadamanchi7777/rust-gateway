@@ -1,0 +1,48 @@
+//! The faults of the backend call, with Apigee's names and codes.
+
+use gw_core::ports::HttpError;
+use gw_core::Fault;
+
+const PREFIX: &str = "messaging.adaptors.http.flow";
+
+pub fn unavailable(name: &str) -> Fault {
+    let message = "The Service is temporarily unavailable";
+    Fault::new(name, &format!("{PREFIX}.{name}"), 503, message)
+}
+
+pub fn gateway_timeout() -> Fault {
+    let code = format!("{PREFIX}.GatewayTimeout");
+    Fault::new("GatewayTimeout", &code, 504, "Gateway Timeout")
+}
+
+/// A buffered body over its limit: 413 for the client's request, 502
+/// for the backend's response.
+pub fn too_big(status: u16) -> Fault {
+    let code = "protocol.http.TooBigBody";
+    Fault::new("TooBigBody", code, status, "Body buffer overflow")
+}
+
+fn handshake_failed(reason: &str) -> Fault {
+    let code = format!("{PREFIX}.SslHandshakeFailed");
+    let message = format!("SSL Handshake failed {reason}");
+    Fault::new("SslHandshakeFailed", &code, 503, &message)
+}
+
+pub fn error_response(status: u16) -> Fault {
+    let message = format!("The backend answered with status {status}");
+    let code = format!("{PREFIX}.ErrorResponseCode");
+    Fault::new("ErrorResponseCode", &code, status, &message)
+}
+
+pub fn of_io(error: HttpError) -> Fault {
+    if let Some(reason) = error.tls_reason() {
+        return handshake_failed(reason);
+    }
+    if error.is_too_big() {
+        return too_big(502);
+    }
+    match error {
+        HttpError::Timeout(_) => gateway_timeout(),
+        HttpError::Connect(_) | HttpError::Io(_) => unavailable("ServiceUnavailable"),
+    }
+}

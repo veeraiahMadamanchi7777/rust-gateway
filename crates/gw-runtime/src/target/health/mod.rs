@@ -11,7 +11,6 @@ pub use tcp::TcpProbe;
 use super::pool::Pool;
 use super::server::TargetServer;
 use async_trait::async_trait;
-use gw_core::ports::HttpClient;
 use gw_core::Element;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -43,7 +42,7 @@ pub(crate) fn port(element: &Element) -> Option<u16> {
 /// `None` when there is no monitor or `IsEnabled` is not true.
 pub fn parse(
     element: Option<&Element>,
-    http: &Arc<dyn HttpClient>,
+    targets: &super::TargetContext,
 ) -> Result<Option<Monitor>, String> {
     let Some(element) = element else {
         return Ok(None);
@@ -55,7 +54,7 @@ pub fn parse(
     let probe: Arc<dyn HealthProbe> = if let Some(tcp) = element.child("TCPMonitor") {
         Arc::new(TcpProbe::parse(tcp))
     } else if let Some(monitor) = element.child("HTTPMonitor") {
-        Arc::new(HttpProbe::parse(monitor, http.clone())?)
+        Arc::new(HttpProbe::parse(monitor, targets)?)
     } else {
         return Err("<HealthMonitor> needs a <TCPMonitor> or an <HTTPMonitor>".to_string());
     };

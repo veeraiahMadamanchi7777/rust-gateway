@@ -59,6 +59,8 @@ Each item is used by at least two features, which is why it is shared:
 | `CredentialSource` — read a key or token from header, query or variable | VerifyAPIKey, OAuthV2, BasicAuthentication, JWT |
 | `JwtCodec` | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
 | `fault!` catalog — name, error code, status, message per fault | every policy and the runtime |
+| `XPath`, `XmlDoc` — XPath 1.0 over `roxmltree`, with declared namespace prefixes (what is and is not supported: `gw-kit/src/xpath/mod.rs`) | ExtractVariables, RegularExpressionProtection |
+| `inner_content` — a `<Payload>` as it was written (`Element::raw`) | AssignMessage, RaiseFault, ServiceCallout request |
 | `gw-testkit` (dev only): mock backend, bundle builder, fake clock, in-memory stores | every crate's tests |
 
 ## Crate layout (replaces the earlier table)

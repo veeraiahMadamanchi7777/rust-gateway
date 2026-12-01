@@ -146,15 +146,21 @@ Feature: Apigee-style bundles deploy and run unchanged
 
   Rule: mtls-backend (target SSLInfo)
 
-    @assumed
-    # Assumed: the forwarded URL is the target URL plus the path suffix; TLS to the backend is not exercised (STATUS.md)
-    Scenario: The bundle deploys and forwards
-      Given the Apigee bundle "compat/mtls-backend" is deployed to "test"
+    # Apigee: reference/api-proxy-configuration-reference#advancedtargetendpoint
+    # Apigee: system-administration/options-configuring-tls
+    Scenario: The bundle deploys and calls its backend with two-way TLS
+      Given a TLS backend that requires a client certificate
+      And the truststore "payments-truststore-2024" in "test" holds the test CA
+      And the keystore "payments-keystore-2024" in "test" holds the certificate "gateway-client" under the alias "gateway-client"
+      And the reference "payments-truststore" in "test" refers to the keystore "payments-truststore-2024"
+      And the reference "payments-keystore" in "test" refers to the keystore "payments-keystore-2024"
+      And the Apigee bundle "compat/mtls-backend" is deployed to "test"
       When I send GET /payments/v1/charges
       Then the response status is 200
       And the gateway called the URL "https://payments.internal.example.com/v1/charges"
+      And the TLS backend received a request with path "/v1/charges"
+      And the TLS backend saw the client certificate "gateway-client"
 
-    @known-gap @gap-target-sslinfo
     @gateway-only
     Scenario: mtls-backend is supported in full
       When I run migrate-check on "compat/mtls-backend"
@@ -162,8 +168,7 @@ Feature: Apigee-style bundles deploy and run unchanged
 
   Rule: soap-orders (ExtractVariables XMLPayload)
 
-    @known-gap @gap-extractvariables-xmlpayload
-    # Apigee: reference/policies/extract-variables-policy#xmlpayload
+    # Apigee: reference/policies/extract-variables-policy#xmlpayloadelement
     Scenario: A value is extracted from a SOAP body with XPath
       Given the Apigee bundle "compat/soap-orders" is deployed to "test"
       And the request header "Content-Type" is "text/xml"
@@ -177,8 +182,7 @@ Feature: Apigee-style bundles deploy and run unchanged
       And the backend received a request with header "X-Order-Id" equal to "42"
 
     @gateway-only
-    Scenario: The unsupported element is named
+    Scenario: The XMLPayload policy is listed as supported
       When I run migrate-check on "compat/soap-orders"
-      Then the migration report lists "EV-SoapAction" as "unsupported"
-      And the migration report mentions "XMLPayload"
-      And the migrate-check exit code is 1
+      Then the migration report lists "EV-SoapAction" as "supported"
+      And the migrate-check exit code is 0

@@ -18,3 +18,4 @@ pub mod kvm_scope;
 pub mod kvms;
 pub mod new_key;
 pub mod target_servers;
+pub mod tokens;

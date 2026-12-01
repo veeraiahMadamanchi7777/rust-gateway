@@ -1,0 +1,8 @@
+<KeyValueMapOperations name="GetExpiry" mapIdentifier="FooKVM">
+  <Scope>environment</Scope>
+  <Get assignTo="foo_variable" index="2">
+    <Key>
+      <Parameter>FooKey_1</Parameter>
+    </Key>
+  </Get>
+</KeyValueMapOperations>

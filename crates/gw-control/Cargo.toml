@@ -14,8 +14,11 @@ gw-runtime = { path = "../gw-runtime" }
 async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["time", "macros"] }
 
 [dev-dependencies]
 gw-testkit.workspace = true
 gw-policies = { path = "../gw-policies" }
+gw-store.workspace = true
+tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

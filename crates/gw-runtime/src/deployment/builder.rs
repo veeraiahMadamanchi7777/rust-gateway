@@ -28,8 +28,8 @@ pub struct Ports {
 
 pub struct DeploymentBuilder {
     registry: PolicyRegistry,
-    ports: Ports,
-    observer: Arc<dyn FlowObserver>,
+    pub(super) ports: Ports,
+    pub(super) observer: Arc<dyn FlowObserver>,
 }
 
 impl DeploymentBuilder {
@@ -62,15 +62,20 @@ impl DeploymentBuilder {
         })
     }
 
-    async fn environment(
+    pub(super) async fn environment(
         &self,
         org: &str,
         spec: &EnvironmentSpec,
     ) -> Result<Arc<Environment>, DeployError> {
         let servers = load_servers(self.ports.entities.as_ref(), org, &spec.name).await?;
+        let entities = self.ports.entities.as_ref();
+        let tls = gw_kit::entities::TlsStores::load(entities, org, &spec.name).await;
+        let tls = Arc::new(tls.map_err(|e| DeployError::Store(e.to_string()))?);
+        let ssl_enforce = super::env_settings::ssl_enforce(entities, org, &spec.name).await?;
         let targets = TargetContext {
             servers: &servers,
             http: self.ports.http.clone(),
+            tls: tls.clone(),
         };
         let mut proxies = Vec::new();
         for proxy in &spec.proxies {
@@ -88,10 +93,12 @@ impl DeploymentBuilder {
             shared_flows,
             hooks: spec.flow_hooks.clone(),
             observer: self.observer.clone(),
+            tls,
+            ssl_enforce,
         }))
     }
 
-    fn proxy(
+    pub(super) fn proxy(
         &self,
         proxy: &gw_bundle::ApiProxy,
         targets: &TargetContext,
@@ -101,7 +108,10 @@ impl DeploymentBuilder {
         compile::proxy(proxy, &set, targets)
     }
 
-    fn shared_flow(&self, bundle: &SharedFlowBundle) -> Result<Vec<CompiledStep>, DeployError> {
+    pub(super) fn shared_flow(
+        &self,
+        bundle: &SharedFlowBundle,
+    ) -> Result<Vec<CompiledStep>, DeployError> {
         let label = format!("shared flow {}", bundle.name);
         let set = PolicySet::build(&label, &bundle.policies, &self.registry)?;
         let mut steps = Vec::new();
@@ -111,7 +121,12 @@ impl DeploymentBuilder {
         Ok(steps)
     }
 
-    fn services(&self, org: &str, env: &str, environment: Weak<Environment>) -> Services {
+    pub(super) fn services(
+        &self,
+        org: &str,
+        env: &str,
+        environment: Weak<Environment>,
+    ) -> Services {
         Services {
             organization: org.to_string(),
             environment: env.to_string(),

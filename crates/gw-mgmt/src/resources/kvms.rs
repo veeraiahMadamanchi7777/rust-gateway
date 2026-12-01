@@ -49,6 +49,7 @@ async fn remove(State(s): State<MgmtState>, Path(p): Path<Params>) -> ApiResult<
     let key = map_key(&s, &p)?;
     records::get::<Map>(s.entities.as_ref(), &key).await?;
     records::delete(s.entities.as_ref(), &key).await?;
+    s.forget_map(&key).await?;
     Ok(Json(json!({ "name": key.name, "encrypted": true })))
 }
 

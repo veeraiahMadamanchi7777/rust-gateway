@@ -4,10 +4,11 @@
 
 use crate::error::{ApiError, ApiResult};
 use crate::ids::now_millis;
+use crate::paging::StartCount;
 use crate::path::{check_org, org};
 use crate::records;
 use crate::state::MgmtState;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use gw_core::ports::{EntityKind, Scope};
@@ -39,7 +40,18 @@ async fn create(
     Ok(Json(body))
 }
 
-async fn list(State(s): State<MgmtState>, Path(o): Path<String>) -> ApiResult<Json<Value>> {
+fn product_name(product: &Value) -> &str {
+    product["name"].as_str().unwrap_or_default()
+}
+
+/// Apigee returns at most 1000 products per call.
+const MAX_PRODUCTS: usize = 1000;
+
+async fn list(
+    State(s): State<MgmtState>,
+    Path(o): Path<String>,
+    Query(page): Query<StartCount>,
+) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let all: Vec<Value> = records::list(
         s.entities.as_ref(),
@@ -48,7 +60,8 @@ async fn list(State(s): State<MgmtState>, Path(o): Path<String>) -> ApiResult<Js
         EntityKind::ApiProduct,
     )
     .await?;
-    Ok(Json(json!({ "apiProduct": all })))
+    let page = page.apply(all, product_name, MAX_PRODUCTS);
+    Ok(Json(json!({ "apiProduct": page })))
 }
 
 async fn one(State(s): State<MgmtState>, Path((o, n)): OneProduct) -> ApiResult<Json<Value>> {

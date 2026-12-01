@@ -4,9 +4,11 @@
 
 mod endpoints;
 mod files;
+mod lines;
 mod policies;
 mod report;
 
+pub use lines::{refusals, stray_files, warnings};
 pub use report::{Finding, Report, Section, Status};
 
 use gw_bundle::{load_from, source_for, Bundle, BundleKind};
@@ -40,18 +42,6 @@ pub fn inspect(bundle: &Bundle) -> Vec<Finding> {
     let mut findings = policies::findings(bundle, &registry());
     findings.extend(endpoints::findings(bundle));
     findings
-}
-
-/// One line per file that deploys but holds something the gateway does
-/// not act on; printed by `validate` and `deploy`.
-pub fn warnings(bundle: &Bundle) -> Vec<String> {
-    let partial = |f: &Finding| f.status == Status::Partial;
-    let line = |f: Finding| format!("{}: {}: {}", f.file, f.label, f.notes.join("; "));
-    inspect(bundle)
-        .into_iter()
-        .filter(partial)
-        .map(line)
-        .collect()
 }
 
 pub fn check(path: &Path) -> Result<Report, String> {

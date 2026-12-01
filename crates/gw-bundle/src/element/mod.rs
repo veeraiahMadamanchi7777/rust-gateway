@@ -1,6 +1,7 @@
 //! Strategies that turn the text of a configuration file into an
 //! [`Element`] tree and back: one for XML, one for YAML.
 
+mod raw;
 mod xml;
 mod yaml;
 mod yaml_read;

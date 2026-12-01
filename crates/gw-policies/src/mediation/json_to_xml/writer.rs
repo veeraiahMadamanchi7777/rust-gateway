@@ -1,4 +1,4 @@
-use super::options::Options;
+use super::options::{Content, Options};
 use serde_json::{Map, Value as Json};
 
 /// Convert a JSON document to XML text.
@@ -6,6 +6,7 @@ pub fn to_xml(json: &Json, options: &Options) -> String {
     let mut writer = Writer {
         options,
         out: String::new(),
+        glued: false,
     };
     if !options.omit_declaration {
         writer
@@ -32,6 +33,8 @@ fn single_entry(map: &Map<String, Json>) -> Option<(&String, &Json)> {
 struct Writer<'a> {
     options: &'a Options,
     out: String,
+    /// Text was just written: what follows continues on the same line.
+    glued: bool,
 }
 
 impl Writer<'_> {
@@ -42,6 +45,9 @@ impl Writer<'_> {
     }
 
     fn pad(&mut self, depth: usize) {
+        if std::mem::take(&mut self.glued) {
+            return;
+        }
         if self.options.indent {
             self.out.push_str(&"  ".repeat(depth));
         }
@@ -81,16 +87,34 @@ impl Writer<'_> {
             self.out.push_str(&format!(" {attr}=\"{value}\""));
         }
         self.out.push('>');
-        self.out.push_str(&escape(&parts.text, false));
-        if !parts.children.is_empty() {
+        let nested = parts
+            .content
+            .iter()
+            .any(|c| matches!(c, Content::Child(..)));
+        if nested {
             self.newline();
-            for (key, value) in &parts.children {
-                self.element(key, value, depth + 1);
+        }
+        for item in &parts.content {
+            match item {
+                Content::Text(text) => self.text(text),
+                Content::Child(key, value) => self.element(key, value, depth + 1),
             }
+        }
+        if nested {
             self.pad(depth);
         }
+        self.glued = false;
         self.out.push_str(&format!("</{name}>"));
         self.newline();
+    }
+
+    /// Text among child elements stays on the line of the element before it.
+    fn text(&mut self, text: &str) {
+        if self.out.ends_with('\n') {
+            self.out.pop();
+        }
+        self.out.push_str(&escape(text, false));
+        self.glued = true;
     }
 
     fn scalar(&self, value: &Json) -> String {

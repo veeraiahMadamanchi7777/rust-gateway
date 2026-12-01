@@ -75,3 +75,7 @@ pub use per_instance::PerInstance;
 mod http_date;
 
 pub use http_date::parse_http_date;
+pub mod kvm_cache;
+mod xpath;
+
+pub use xpath::{XPath, XValue, XmlDoc, XmlNode};

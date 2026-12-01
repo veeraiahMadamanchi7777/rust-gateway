@@ -56,12 +56,10 @@ fn element(node: Node, path: &str, options: &Options) -> Json {
             None => groups.push((name, vec![value])),
         }
     }
-    let text: String = node
-        .children()
-        .filter_map(|c| c.text().filter(|_| c.is_text()))
-        .collect();
-    let text = text.trim();
-    if map.is_empty() && groups.is_empty() && !options.text_always_as_property {
+    let text = text_of(node, !groups.is_empty());
+    let text = text.as_str();
+    let as_value = text.is_empty() || !options.text_always_as_property;
+    if map.is_empty() && groups.is_empty() && as_value {
         return leaf(text, options);
     }
     if !text.is_empty() {
@@ -82,6 +80,21 @@ fn element(node: Node, path: &str, options: &Options) -> Json {
         map.insert(name, value);
     }
     Json::Object(map)
+}
+
+/// The text of an element. Text that is the only content is trimmed. Text
+/// beside child elements keeps its line breaks: the indentation before the
+/// next tag is dropped, and so is text that is only whitespace.
+fn text_of(node: Node, mixed: bool) -> String {
+    let texts = node.children().filter(Node::is_text);
+    let texts = texts.filter_map(|c| c.text());
+    if !mixed {
+        return texts.collect::<String>().trim().to_string();
+    }
+    texts
+        .filter(|text| !text.trim().is_empty())
+        .map(|text| text.trim_end_matches([' ', '\t']))
+        .collect()
 }
 
 /// Namespace declarations and attributes, as the options place them.

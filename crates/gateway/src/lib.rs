@@ -5,11 +5,16 @@ pub mod apply;
 pub mod bootstrap;
 pub mod client;
 pub mod config;
+pub mod convert;
 pub mod deploy;
 pub mod instance;
+pub mod kvm_feed;
 pub mod migrate;
 pub mod observability;
+mod package;
 pub mod progress;
+mod safety_net;
+pub mod validate;
 pub mod wiring;
 
 pub use config::GatewayConfig;

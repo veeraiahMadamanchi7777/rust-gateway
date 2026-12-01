@@ -20,6 +20,11 @@ pub struct Instance {
     pub management: SocketAddr,
     /// How far this instance has followed the change feed.
     pub progress: FeedProgress,
+    /// The loader behind the snapshot.
+    pub loader: Arc<StoreLoader>,
+    /// The record store, for tests that write records the management
+    /// API does not serve yet.
+    pub entities: Arc<dyn gw_core::ports::EntityStore>,
     server: ServerHandle,
     tasks: Vec<JoinHandle<()>>,
 }
@@ -57,10 +62,58 @@ fn text<E: std::fmt::Display>(error: E) -> String {
     error.to_string()
 }
 
+/// Load the first snapshot and follow the change feed: the deployment,
+/// the progress tests wait on, and the KVM cache.
+async fn follow_feeds(
+    config: &GatewayConfig,
+    stores: &gw_store::Stores,
+    loader: Arc<dyn gw_runtime::SnapshotLoader>,
+    builder: Arc<DeploymentBuilder>,
+) -> Result<(Arc<Gateway>, FeedProgress, Vec<JoinHandle<()>>), String> {
+    let changes = stores.feed.subscribe().await.map_err(text)?;
+    let changes = config.version_check(changes, stores.entities.clone());
+    let subscriber = FeedSubscriber::bootstrap(loader, builder);
+    let subscriber = subscriber.await.map_err(text)?;
+    let gateway = Arc::new(Gateway::new(subscriber.handle()));
+    let progress = FeedProgress::new(subscriber.applied());
+    let counted = progress.count(stores.feed.subscribe().await.map_err(text)?);
+    let mut tasks = vec![counted, tokio::spawn(subscriber.follow(changes))];
+    let kvm_changes = stores.feed.subscribe().await.map_err(text)?;
+    tasks.push(crate::kvm_feed::follow(kvm_changes, stores.cache.clone()));
+    Ok((gateway, progress, tasks))
+}
+
+/// The management API, with `/metrics` outside its token check.
+fn serve_management(
+    listener: TcpListener,
+    state: gw_mgmt::MgmtState,
+    observe: &Observability,
+) -> JoinHandle<()> {
+    let routes = gw_mgmt::router(state).merge(observe.routes());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, routes).await;
+    })
+}
+
 async fn bind(addr: std::net::SocketAddr, what: &str) -> Result<TcpListener, String> {
     TcpListener::bind(addr)
         .await
         .map_err(|e| format!("{what} {addr}: {e}"))
+}
+
+/// The management API's state: the stores, the admin token, and the trial
+/// build that refuses a deployment which could not run.
+fn management_state(
+    config: &GatewayConfig,
+    stores: &gw_store::Stores,
+    check: Arc<BuildCheck>,
+) -> Result<MgmtState, String> {
+    let token = config.admin_token()?;
+    let (entities, blobs) = (stores.entities.clone(), stores.blobs.clone());
+    let state = MgmtState::new(&config.organization, entities, blobs, &token);
+    Ok(state
+        .with_cache(stores.cache.clone())
+        .with_deploy_check(check))
 }
 
 impl Instance {
@@ -93,32 +146,32 @@ impl Instance {
             blobs.clone(),
         ));
         let builder = Arc::new(builder(config, &stores, wiring, &observe));
-        let changes = stores.feed.subscribe().await.map_err(text)?;
         let counted = observe.loader(loader.clone());
-        let subscriber = FeedSubscriber::bootstrap(counted, builder.clone());
-        let subscriber = subscriber.await.map_err(text)?;
-        let gateway = Arc::new(Gateway::new(subscriber.handle()));
-        let progress = FeedProgress::new(subscriber.applied());
-        let counted = progress.count(stores.feed.subscribe().await.map_err(text)?);
-        let mut tasks = vec![counted, tokio::spawn(subscriber.follow(changes))];
+        let (gateway, progress, mut tasks) =
+            follow_feeds(config, &stores, counted, builder.clone()).await?;
         let traffic = bind(config.traffic.listen, "traffic").await?;
         let server = gw_runtime::serve(traffic, gateway, tls(config)?);
-        let token = config.admin_token()?;
-        let state = MgmtState::new(&config.organization, entities, blobs, &token);
-        let state = state.with_deploy_check(Arc::new(BuildCheck::new(loader, builder)));
+        let check = Arc::new(BuildCheck::new(loader.clone(), builder));
+        let state = management_state(config, &stores, check)?;
         let management = bind(config.management.listen, "management").await?;
         let management_addr = management.local_addr().map_err(text)?;
-        let routes = gw_mgmt::router(state).merge(observe.routes());
-        tasks.push(tokio::spawn(async move {
-            let _ = axum::serve(management, routes).await;
-        }));
+        tasks.push(serve_management(management, state, &observe));
         Ok(Instance {
             traffic: server.addr,
             management: management_addr,
             progress,
+            loader,
+            entities: stores.entities.clone(),
             server,
             tasks,
         })
+    }
+
+    /// Stop accepting traffic, let the requests in flight finish for up
+    /// to `grace`, then close what is left and stop the background work.
+    pub async fn shutdown(&self, grace: std::time::Duration) {
+        self.server.shutdown_gracefully(grace).await;
+        self.tasks.iter().for_each(JoinHandle::abort);
     }
 
     pub fn stop(self) {

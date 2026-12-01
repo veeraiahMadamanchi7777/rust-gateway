@@ -1,0 +1,53 @@
+{
+    "version": "1.0",
+    "envConfig": {
+        "test": {
+            "targetServers": [
+                {"name": "ESBTarget", "host": "enterprise.com", "isEnabled": true, "port": 8080}
+            ],
+            "kvms": [
+                {"name": "backend_account_config", "entry": [
+                    {"name": "COMPANY", "value": "example.com"},
+                    {"name": "PREFIX", "value": "EXMPL"}
+                ]}
+            ],
+            "flowhooks": [
+                {"name": "PreProxyFlowHook", "continueOnError": "true", "sharedFlow": "sf-security"}
+            ]
+        }
+    },
+    "orgConfig": {
+        "apiProducts": [
+            {"name": "EchoProduct", "displayName": "Echo Product", "approvalType": "auto",
+             "apiResources": ["/", "/**"], "environments": ["test"], "proxies": [],
+             "quota": "10000", "quotaInterval": "1", "quotaTimeUnit": "month"}
+        ],
+        "developers": [
+            {"email": "john@example.com", "firstName": "John", "lastName": "Doe", "userName": "jdoe"}
+        ],
+        "developerApps": {
+            "john@example.com": [
+                {"name": "coolechoapp", "apiProducts": ["EchoProduct"], "callbackUrl": "http://coolapp.com"}
+            ]
+        },
+        "importKeys": {
+            "john@example.com": [
+                {"apiProducts": ["EchoProduct"], "name": "coolechoapp",
+                 "consumerKey": "abcd", "consumerSecret": "xyz123"}
+            ]
+        },
+        "kvms": [
+            {"name": "org_config", "entry": [{"name": "REGION", "value": "eu"}]}
+        ],
+        "reports": [
+            {"name": "traffic", "metrics": [{"name": "message_count", "function": "sum"}]}
+        ]
+    },
+    "apiConfig": {
+        "forecastweatherapi": {
+            "kvms": [
+                {"name": "proxy_config", "entry": [{"name": "UNITS", "value": "metric"}]}
+            ]
+        }
+    }
+}

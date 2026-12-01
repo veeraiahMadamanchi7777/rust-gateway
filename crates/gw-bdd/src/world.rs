@@ -37,6 +37,26 @@ pub struct GatewayWorld {
     pub metrics: Option<Reply>,
     /// What the backend answers once its queue is empty.
     pub backend_reply: Option<Message>,
+    /// A second gateway on the same data directory, when a step started one.
+    pub second: Option<crate::second::Second>,
+    /// The last `validate` run.
+    pub validation: Option<gateway::validate::Outcome>,
+    /// The scenario's output directory for `convert`, and the last
+    /// conversion: the number of files written, or why it was refused.
+    pub out_dir: Option<tempfile::TempDir>,
+    pub conversion: Option<Result<usize, String>>,
+    /// The last `apply` run, and the directory of configuration files
+    /// the scenario wrote.
+    pub applied: Option<Result<gateway::apply::Applied, String>>,
+    pub config_dir: Option<tempfile::TempDir>,
+    /// Things a step started that must live as long as the scenario.
+    kept: Vec<Box<dyn std::any::Any + Send>>,
+    /// The test CA and TLS backend of a TLS scenario.
+    pub tls: crate::tls_fixture::TlsFixture,
+    /// How long the last shutdown took, and whether the request in
+    /// flight during it got no response.
+    pub shutdown_took: Option<std::time::Duration>,
+    pub in_flight_cut_off: bool,
 }
 
 impl std::fmt::Debug for GatewayWorld {
@@ -89,6 +109,11 @@ impl GatewayWorld {
         let rows = table.rows.iter().filter(|row| row[0] != "name");
         rows.map(|row| (self.expand(&row[0]), self.expand(&row[1])))
             .collect()
+    }
+
+    /// Keep `thing` alive until the scenario ends.
+    pub fn keep(&mut self, thing: Box<dyn std::any::Any + Send>) {
+        self.kept.push(thing);
     }
 
     pub fn last_response(&self) -> &Reply {

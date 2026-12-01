@@ -119,6 +119,8 @@ pub async fn deploy(gw: &Gw, path: PathBuf) -> String {
         path,
         env: "test".into(),
         name: None,
+        config: None,
+        profile: None,
         target: gw.target(),
     };
     gateway::deploy::deploy(&args).await.unwrap()

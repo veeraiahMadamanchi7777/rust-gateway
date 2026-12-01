@@ -877,6 +877,7 @@ dependencies = [
  "gw-bundle",
  "gw-control",
  "gw-core",
+ "gw-kit",
  "gw-mgmt",
  "gw-policies",
  "gw-runtime",
@@ -1008,6 +1009,7 @@ dependencies = [
  "gw-core",
  "gw-expr",
  "roxmltree 0.21.2",
+ "serde_json",
  "serde_yaml_ng",
  "thiserror",
  "zip",
@@ -1022,9 +1024,11 @@ dependencies = [
  "gw-core",
  "gw-policies",
  "gw-runtime",
+ "gw-store",
  "gw-testkit",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 
@@ -1066,8 +1070,10 @@ dependencies = [
  "gw-testkit",
  "jsonwebtoken",
  "regex",
+ "roxmltree 0.21.2",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 
@@ -1087,6 +1093,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "uuid",
 ]
@@ -1122,6 +1129,8 @@ dependencies = [
  "arc-swap",
  "async-trait",
  "bytes",
+ "futures-util",
+ "gw-bdd",
  "gw-bundle",
  "gw-core",
  "gw-expr",
@@ -1138,7 +1147,9 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -1166,8 +1177,10 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "rcgen",
  "serde_json",
  "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]
@@ -2975,6 +2988,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "futures-util",
  "libc",
  "pin-project-lite",
  "tokio",

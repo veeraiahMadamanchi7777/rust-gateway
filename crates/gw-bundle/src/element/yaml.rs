@@ -19,6 +19,8 @@ pub struct YamlSource;
 pub(super) const TEXT_KEY: &str = "_text";
 /// Key of the map of attributes that cannot be written as plain keys.
 pub(super) const ATTRS_KEY: &str = "_attrs";
+/// Key of an element's inner content kept as XML source text.
+pub(super) const RAW_KEY: &str = "_raw";
 /// Elements whose names start lowercase yet are written as plain scalars.
 const LOWERCASE_ELEMENTS: [&str; 1] = ["logLevel"];
 

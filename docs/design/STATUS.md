@@ -53,8 +53,8 @@ Read from the Apigee REST reference (docs.cloud.google.com/apigee/docs/reference
   `{}`; shared flow paths mirror the proxy paths, listed under `sharedFlows`; target
   server and KVM lists hold names; the entries list is wrapped in `keyValueEntries` with
   `nextPageToken`; the `Deployment` fields are `environment`, `apiProxy`, `revision`,
-  `deployStartTime`, `state`. Operations come back already `done`. Paging parameters
-  are accepted and ignored: every list returns everything.
+  `deployStartTime`, `state`. Operations come back already `done`. Paging: see
+  Known gaps.
 - Not built: environments other than create/list/get/delete, caches, references,
   keystores, app groups, `generateDeployChangeReport`, trace sessions over the API.
 
@@ -91,6 +91,22 @@ Reported by the earlier sessions; none fixed here unless marked.
 - JWT: signed tokens only, no JWE.
 - RegularExpressionProtection and ExtractVariables: `XMLPayload` unsupported.
 - AccessEntity: developer, app, API product and consumer key only.
+  are aborted); `LocalTargetConnection` `Path` is untested. **All fixed** (runtime
+  hardening session, below).
+- Quota: `Distributed` and `Synchronous` are ignored (the counter store decides);
+  the rolling window is approximate. ResetQuota cannot reach product-based quotas.
+- OAuthV2: all documented operations are implemented with scenarios (authorization
+  code, implicit, password, client credentials, refresh, `VerifyAccessToken`,
+  `InvalidateToken`, `ValidateToken`, JWT access tokens), plus GetOAuthV2Info,
+  SetOAuthV2Info, DeleteOAuthV2Info and RevokeOAuthV2. The OAuth session stopped before
+  writing its final report, so behaviours its scenarios mark `@assumed` (for example the
+  default lifetime of an authorization code) have not been reviewed.
+- JWT: signed tokens only, no JWE (not reached by the OAuth and JWT session).
+- RegularExpressionProtection and ExtractVariables: `XMLPayload` unsupported — **fixed** (XML
+  session); XPath `$variable` references are still refused.
+- AccessEntity: developer, app, API product and consumer key only — **mostly fixed**: every
+  documented identifier of those four; AppGroup, authorization code, request token, verifier and
+  `consumerkey_scope` are refused by name.
 - ServiceCallout: `LocalTargetConnection`, `SSLInfo` and `LoadBalancer` unsupported.
 - MessageLogging: Syslog over TLS and Cloud Logging unsupported.
 - JavaScript: `httpClient` and `crypto` unfinished; the policy is behind the
@@ -103,11 +119,13 @@ Found in this session:
 
 - The file store's change feed is in-process: two instances sharing one data directory
   do not see each other's changes. Use Redis for several instances.
-- Every change that affects the snapshot reloads every deployed bundle from its zip
-  (no per-record reload, no parse cache).
-- KVM entries written through the management API bypass the KeyValueMapOperations read
-  cache, so a policy may serve a cached value until its `ExpiryTimeInSecs` passes.
-- Management API lists are not paged, and `expand` / `count` / `startKey` are ignored.
+- ~~Every change reloads every bundle~~ fixed: per-record reload with a parse cache
+  (control-plane session, below).
+- ~~KVM writes bypass the policy's read cache~~ fixed: writes invalidate it
+  (control-plane session, below).
+- Management API paging: only `GET apiproducts` honours `startKey` and `count`
+  (`management_paging.feature`). Every other list returns everything, `expand` is
+  ignored, and the `pageSize` / `pageToken` form is not implemented.
 
 ## BDD foundation session
 
@@ -122,13 +140,13 @@ Found in this session:
   act on.
 - `@known-gap` scenarios (remove the tags when the gap is closed):
   `@gap-target-sslinfo` (target `SSLInfo`, and the `keepalive.timeout.millis`
-  property), `@gap-extractvariables-xmlpayload` (ExtractVariables `XMLPayload`).
+  property; **closed** by the runtime session), `@gap-extractvariables-xmlpayload` (ExtractVariables
+  `XMLPayload`; **closed** by the XML session).
 - Found by `migrate-check` while building the tables (not acted on, so reported):
   ExtractVariables `IgnoreUnresolvedVariables`; `CacheLookupTimeoutInSeconds`
   (checked, never applied); a disabled Syslog `SSLInfo` block; GenerateJWT / VerifyJWT
   options such as `CriticalHeaders`, `KnownHeaders`, `IgnoreIssuedAt`, `MaxLifespan`;
-  OAuthV2 `ExternalAuthorization`, `StoreToken`, `ReuseRefreshToken`,
-  `RFCCompliantRequestResponse`; AccessControl `IgnoreTrueClientIPHeader`;
+  AccessControl `IgnoreTrueClientIPHeader`;
   AssignMessage `Set/Version`, `AssignVariable/PropertySetRef`; MessageLogging
   `BufferMessage` and file rotation; ServiceCallout properties other than
   `success.codes` are accepted without a report.
@@ -180,3 +198,162 @@ ResponseCache attachment and size limits, `InvalidCacheResourceReference`,
 the client's first byte, and target host/IP/response-code dimensions are not written.
 VerifyAPIKey reads the entity store on every request, which dominates the API-key
 benchmark (security session's area).
+## Control-plane session (`claude/t1-control-plane`)
+
+Closes these gaps listed above: per-record reload and the parse cache; the KVM read
+cache behind the management API; the file store's in-process feed; `convert`'s stale
+files. Details of each:
+
+- **Reload per record.** `StoreLoader::apply_scoped` reads only the record a change
+  names and says how much to rebuild (`gw_runtime::Rebuild`); parsed bundles are kept
+  per revision record (`loader/cache.rs`); `DeploymentBuilder::rebuild` keeps the
+  compiled proxies and environments the change did not touch. Measured with
+  `cargo run --release -p gw-control --example reload_timing` (file stores, the weather
+  example under 200 names): redeploying one proxy took 117 ms before and 9 ms after;
+  a flow hook change 116 ms and 10 ms; a target server change 118 ms and 30 ms (every
+  proxy of that environment is compiled again). With 1000 proxies a redeploy takes
+  38 ms; most of that is cloning the spec in `FeedSubscriber::on_change`, which is not
+  changed here.
+- **Periodic version check.** `gw_control::VersionCheck` wraps the feed's stream; every
+  `version_check_seconds` (default 30, 0 = off) it compares the versions of the
+  records the snapshot is built from with what the feed announced and yields the put
+  or delete that was missed. Revision records and consumer records are not checked.
+- **KVM read cache.** `gw_kit::kvm_cache` defines the cache keys (`entry_key`) and
+  `invalidate(cache, map)`. The policy builds its keys with `entry_key` (its only
+  change); the management API calls `invalidate` after every entry or map write; each
+  instance calls it for `KeyValueMap` changes on the feed (`gateway::kvm_feed`).
+- **File store shared by processes.** Puts and deletes hold an advisory lock on
+  `<data dir>/entities/.lock`; each process scans the directory every
+  `store.file_poll_ms` (default 1000, 0 = off) and announces what another process wrote
+  or deleted. Limits: the directory needs working advisory locks; two writes by another
+  process to one record within the same modification-time tick may be announced as one;
+  counters and caches stay per process.
+- **Redis Cluster** is not supported (the scripts and the client assume one node);
+  connecting to a Redis in cluster mode now fails with a message saying so.
+- **Management tokens with roles** (gateway-only): `/gatewaytokens`, roles `read-only`,
+  `deployer`, `admin`, stored hashed as `MgmtToken` records; 403 `PERMISSION_DENIED`
+  when the role does not permit the request. The configured admin token still works.
+- **`convert`** refuses a non-empty output bundle directory (`--force` clears it) and
+  never converts a bundle over itself. **`validate`** reports as errors what
+  `migrate-check` finds unsupported in policies and endpoints (what a deployment
+  refuses) and warns about files the gateway does not load.
+- **`deploy`** applies the Maven deploy plugin's `config.json` (from `--config`, or
+  beside `apiproxy/`) for `--profile` (default: the environment) when it packages the
+  bundle. Verified against the plugin's README and its sample `config.json`. Assumed:
+  the XPath subset (absolute element paths, `[@attr='v']`, `[n]`, a final `@attr` or
+  `text()`; anything else is an error); a rule that matches nothing is a warning; no
+  configuration for the profile deploys the bundle unchanged.
+- **`apply`** reads the single-file `edge.json`. It reports `keystores`, `aliases`,
+  `references`, `resourcefiles`, `caches`, `appGroups`, `appGroupApps` and
+  `importAppGroupAppKeys` by name as not applied, because their management resources
+  were never committed (see "Lost work" below); the session had written code that sent
+  them to endpoints that do not exist, which made `apply` fail part-way. Verified against the config
+  plugin's README and samples (`samples/APIandConfig/HelloWorld/edge.json`,
+  `samples/EdgeConfig/resources/edge/**`): `importKeys` is `{email: [{name,
+  consumerKey, consumerSecret, apiProducts}]}` (the shape assumed earlier was wrong; it
+  is still read); the `edge.json` sample names a flow hook's point `name` and writes
+  `continueOnError` as a string. Assumed: relative file paths are tried from the
+  current directory, then from the configuration's directory; `apiConfig.<proxy>.kvms`
+  mirrors `api/<proxy>/kvms.json`. Not applied, and listed as such when present:
+  `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs`. The plugin's `-Dapigee.config.options`
+  (create / update / delete / sync) are not modelled: `apply` always creates or updates.
+- **Lost work.** The session's management API work against the Apigee REST reference
+  (its item c) was written in two local worktrees and never pushed; the container has
+  since been reclaimed. Not built, so still open: developer apps and app keys checked
+  against the reference, debug sessions over the API, environment update and
+  properties, caches, references, keystores and aliases, resource files, AppGroups,
+  developer and API product attributes, `pageSize` / `pageToken` paging. Its held-back
+  `apply` scenarios were lost with it. The session never wrote its final report.
+- Contract additions: `gw_core::ports::EntityKind::{Keystore, KeystoreAlias, Cache,
+  AppGroup, ResourceFile, MgmtToken}`; `gw_runtime::{Rebuild,
+  SnapshotLoader::apply_scoped, DeploymentBuilder::rebuild}`; `gw_kit::kvm_cache`;
+  `gw_bundle::{apply_tokens, TokenReport, XPath}`; `gw_control::{VersionCheck,
+  StoreLoader::content, StoreLoader::bundles_parsed}`; `gw_store::StoreConfig::file_poll_ms`,
+  `FileEntityStore::{poll, watch}`; `gateway::{validate, convert, apply::{Applied,
+  Config}}`, `deploy::Args::{config, profile}`, `GatewayConfig::version_check_seconds`,
+  `Instance::loader`.
+
+## XML session (`claude/t1-xml`)
+
+- Contract additions: `gw_core::Element::raw` (the inner text of a `<Payload>` holding XML, kept
+  by the XML loader, `_raw` in YAML, written back unchanged by `convert`; any `Element { .. }`
+  literal needs `..Default::default()`); `gw_kit::{XPath, XmlDoc, XValue, XmlNode}` (an XPath 1.0
+  evaluator over `roxmltree`, written here: the full expression grammar, the `child`,
+  `descendant`, `descendant-or-self`, `self` and `attribute` axes, namespace prefixes declared by
+  the policy, the core function library; refused when compiled: the other axes, `$variables`,
+  `id()`, `lang()`); `gw_kit::form::is_form`; `gw_kit::MutateError::SetVariableFailed`. The
+  supported-elements tables are one file per policy (`supported/mediation/`,
+  `supported/xml_security/`).
+- New policy: XMLThreatProtection. New steps: `the inline bundle is converted to YAML ...`,
+  `the management API JSON at ... is kept as ...`, `the response header ... has the values ...`,
+  `the backend received a request with header ... having the values ...`.
+- RegularExpressionProtection: the error code prefix `steps.regexprotection` and the statuses
+  (400 for `ThreatDetected`, 500 otherwise) are still assumed: the page lists neither. JSON and
+  form bodies are screened only for their Content-Type, as the page says.
+- KeyValueMapOperations: `KeyValueMapStoreFailed` is this gateway's (assumed) fault for a map named
+  by `<MapName>` that does not exist; the page documents only `UnsupportedOperationException`.
+  `<InitialEntries>` are written the first time the policy runs after a deployment, not at the
+  deployment itself.
+- AccessEntity: `EntityStoreFailed` (a store failure) is not in Apigee's reference, which lists no
+  runtime errors.
+- Found: query parameter values reach policies percent-encoded (`request.queryparam.*`, in
+  `gw-runtime/src/listener/convert.rs`); RegularExpressionProtection decodes them itself.
+- Not done here: reading indexed and multi-valued header variables (`request.header.h.2`,
+  `.values`, `.values.count`), which are `gw-core` built-ins.
+
+## Runtime hardening session
+
+- Done: graceful shutdown (`ServerHandle::shutdown_gracefully`, `Instance::shutdown`,
+  `shutdown_grace_seconds`, SIGTERM and SIGINT in `run`); backend TLS from `<SSLInfo>`
+  and target server `sSLInfo`; per-target timeouts, `api.timeout`, `success.codes`, the
+  retain properties; `LocalTargetConnection` with templates; request bodies forwarded,
+  payload size limits and streaming. Tables in `CONFORMANCE.md`.
+- Contract additions: `gw_core::ports::{Exchange, Answer, ConnectOptions, TlsOptions,
+  BodyReader, BodyStream, read_all}` and `HttpClient::exchange` (default: buffer and
+  call `send`, so existing clients keep working); `HttpError::{tls, tls_reason, too_big,
+  is_too_big}` (carried inside `Connect` and `Io`, no new variant);
+  `EntityKind::Keystore`; `gw_kit::entities::{Keystore, KeystoreAlias, Reference,
+  TlsStores}`; `gw_runtime::Gateway::handle_stream`, `Handled::body`, `Bodies`,
+  `limits`; `DeployError::Endpoint`; `gateway::Instance::{shutdown, entities}`;
+  `gw_testkit::{TestCa, Issued, TlsBackend}`; `GatewayWorld::{keep, tls,
+  shutdown_took, in_flight_cut_off}`, `Reroute::send_https_to`.
+- Keystore records (`gw_kit::entities::keystore`): `EntityKind::Keystore` in
+  `Scope::Environment(env)`, named by the keystore, body `{"name", "aliases":
+  [{"alias", "certPem", "keyPem"?}]}` with PEM as text (`certPem` is the certificate
+  followed by its chain); a truststore is a keystore whose every certificate is
+  trusted. `EntityKind::Reference` in the same scope, body Apigee's `Reference`
+  (`name`, `description`, `resourceType`, `refers`). Both are loaded with the
+  snapshot, so a change is in service once the change feed has delivered it. The
+  management API for them belongs to another session; the scenarios write the records
+  directly.
+- Assumed (tagged `@assumed` in the scenarios): without a `TrustStore` the backend
+  must chain to a public CA, and the host name is always checked unless
+  `IgnoreValidationErrors` is true. Apigee is laxer on both, so a bundle that relies
+  on that needs a `TrustStore` or `IgnoreValidationErrors`. A keystore, alias or
+  reference that does not exist fails the call (503 `SslHandshakeFailed`) rather than
+  the deployment. Statuses: 503 for a failed handshake, 413 and 502 for
+  `TooBigBody`. A payload limit outside 10M..30M refuses the deployment.
+- Streaming follows the properties, not the policies: an endpoint with
+  `request.streaming.enabled` or `response.streaming.enabled` passes the body on
+  unread and its policies see an empty body; an endpoint without it buffers up to its
+  limit. A streamed request is not retried on another target server. PostClientFlow
+  and observers see the response without a streamed body.
+- Known gaps left: the unapplied transport properties listed in `CONFORMANCE.md`
+  (`supports.http11`, `compression.algorithm`, `allow.*.without.content.length`,
+  `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset property); 408
+  for a slow client request; 504 and Apigee's three retries for a connect timeout
+  behind a load balancer; the client IP of a chained call is the original client's;
+  proxy endpoint properties outside Apigee's reference (such as `allow.http10`) are
+  not judged by `migrate-check`; ServiceCallout does not use `SSLInfo` (it can,
+  through `HttpClient::exchange`, but `gw-policies` belongs to another session).
+- Gaps closed in a second pass: a name mismatch is no longer excused by
+  `IgnoreValidationErrors`; `Enforce` for expired and self-signed certificates;
+  `CommonName` `wildcardMatch` (assumed meaning: a leading `*.` matches a wildcard
+  certificate for that domain); `features.SSLInfo.Enforce`, read from the
+  environment record's `properties.property` list (the management API for
+  environments should keep that field); `UseTargetServerSSLInfo`;
+  `allow.tls.session.resumption`; `X-Forwarded-For`;
+  `use.proxy.host.header.with.target.uri`; `X-Apigee-*` dropped; URL and header
+  size limits (status and codes `@assumed`); the shutdown waits for PostClientFlow.
+  Contract additions: `TlsOptions::{wildcard_match, no_session_resumption}`,
+  `Environment::ssl_enforce`, `TargetContext::tls`.

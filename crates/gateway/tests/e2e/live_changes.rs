@@ -110,6 +110,8 @@ async fn a_revision_that_cannot_build_is_refused_and_the_old_one_keeps_serving()
         path: example("weatherapi"),
         env: "test".into(),
         name: None,
+        config: None,
+        profile: None,
         target: gw.target(),
     };
     let error = gateway::deploy::deploy(&args).await.unwrap_err();

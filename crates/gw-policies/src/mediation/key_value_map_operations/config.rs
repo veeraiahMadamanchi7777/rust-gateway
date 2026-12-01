@@ -5,6 +5,24 @@ use gw_kit::{ElementReader, RefOrValue};
 /// The parts of a `<Key>`, joined with a double underscore.
 pub struct KeyParts(Vec<RefOrValue>);
 
+/// The key Apigee writes when a `<Put>` key is null.
+const EMPTY_KEY: &str = "__$$_EDGE_KVM_EMPTY_KEY_$$__";
+
+/// The `<Scope>` values the page lists.
+const SCOPES: [&str; 4] = ["organization", "environment", "apiproxy", "policy"];
+
+/// `<Scope>`, `environment` when absent; any other value is refused.
+pub fn scope(policy: ElementReader<'_>) -> Result<String, ConfigError> {
+    let scope = policy.text("Scope").unwrap_or("environment").to_lowercase();
+    match SCOPES.contains(&scope.as_str()) {
+        true => Ok(scope),
+        false => Err(policy.error(
+            "Scope",
+            &format!("must be one of {SCOPES:?}, found `{scope}`"),
+        )),
+    }
+}
+
 impl KeyParts {
     fn parse(parent: ElementReader<'_>) -> Result<Self, ConfigError> {
         let parts: Vec<RefOrValue> = parent
@@ -30,6 +48,16 @@ impl KeyParts {
             .map(|p| p.resolve(vars).unwrap_or_default())
             .collect();
         parts.join("__")
+    }
+
+    /// The key a `<Put>` writes: a key that resolves to nothing is
+    /// Apigee's documented empty-key entry.
+    pub fn resolve_for_put(&self, vars: &dyn Variables) -> String {
+        let key = self.resolve(vars);
+        match key.trim_matches('_').is_empty() {
+            true => EMPTY_KEY.to_string(),
+            false => key,
+        }
     }
 }
 
@@ -106,6 +134,7 @@ pub fn initial_entries(policy: ElementReader<'_>) -> Result<Vec<Entry>, ConfigEr
     let mut out = Vec::new();
     for entry in initial.children("Entry") {
         let key = KeyParts::parse(entry).map_err(|e| initial.error("Entry", &e.message))?;
+        literals_only(initial, entry)?;
         let literal = |v| RefOrValue::parse(v).literal_value().cloned();
         let values: Vec<String> = entry
             .element()
@@ -125,4 +154,17 @@ pub fn initial_entries(policy: ElementReader<'_>) -> Result<Vec<Entry>, ConfigEr
         out.push(Entry { name, values });
     }
     Ok(out)
+}
+
+/// Keys and values under `<InitialEntries>` must be literals.
+fn literals_only(initial: ElementReader<'_>, entry: ElementReader<'_>) -> Result<(), ConfigError> {
+    let parameters = entry
+        .child("Key")
+        .into_iter()
+        .flat_map(|k| k.children("Parameter"));
+    let mut parts = parameters.chain(entry.children("Value"));
+    match parts.any(|part| part.attr("ref").is_some()) {
+        true => Err(initial.error("Entry", "keys and values must be literals, not `ref`")),
+        false => Ok(()),
+    }
 }
