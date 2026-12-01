@@ -1064,6 +1064,32 @@ token: `gateway_requests_total` (proxy, status), `gateway_request_duration_secon
 name), `gateway_requests_in_flight`, `gateway_snapshot_reloads_total`,
 `gateway_store_errors_total` (store).
 
+## Management API: keystores and aliases (`reference/apis/apigee/rest/v1/organizations.environments.keystores`, `....keystores.aliases`, `Alias`)
+
+Scenarios are in `management_keystores.feature`, `management_keystore_aliases.feature` and
+`management_keystores_tls.feature`. A keystore is one `EntityKind::Keystore` record holding its
+aliases (`gw_kit::entities::Keystore`), the record the runtime reads.
+
+| Behaviour | Status |
+|---|---|
+| `keystores.create`: body `Keystore`, returns it; `name` query parameter overrides the body | covered |
+| `Keystore.name` pattern `[\w[:space:].-]{1,255}` | covered (status 400 `@assumed`) |
+| `keystores.list` returns a `ListValue` of names; `get` returns `name` and `aliases[]`; `delete` returns the keystore | covered |
+| Errors for an unknown keystore or environment, a taken name | covered, `@assumed` (404, 409; the pages list no errors) |
+| `aliases.create` `format=keycertfile`: `keyFile`, `certFile` (with its chain) in `multipart/form-data`; `keyFile` left out for a truststore | covered |
+| `password` for an encrypted key | not-supported: an encrypted key is refused by name |
+| `format=pkcs12`, `format=selfsignedcert` | not-supported: refused by name, 400 (`@gateway-only` scenario) |
+| `format` required; `alias` required for keycertfile | covered (status `@assumed`) |
+| `ignoreExpiryValidation`: an expired certificate is refused unless true | covered |
+| `ignoreNewlineValidation`: a chain without a newline between certificates is refused unless true | covered |
+| `Alias`: `alias`, `type` (`KEY_CERT`, `CERT`), `certsInfo.certInfo[]` with `version`, `isValid` (`Yes`/`No`), `subjectAlternativeNames` | covered |
+| `CertInfo` `subject`, `issuer`, `expiryDate`, `validFrom`, `sigAlgName`, `publicKey`, `basicConstraints`, `serialNumber` | not-covered (written: Java signature names, the key algorithm name, `CA:true/false`, the serial in decimal; formats `@assumed` in `STATUS.md`) |
+| `aliases.get`, `aliases.list` (`ListValue` of names), `aliases.delete` (returns the `Alias`) | covered |
+| `aliases.getCertificate`: the certificate in PEM form | covered (the body being the PEM text is `@assumed`) |
+| `aliases.csr`: a PKCS #10 request for the alias's key | covered; refused for an alias without a key (`@assumed`, 400) |
+| `aliases.update`: a new certificate, `ignoreExpiryValidation` required | covered (the certificate as the request body is `@assumed`; a `file` form field is also taken) |
+| Uploaded keystores serve a target's `SSLInfo` (`TrustStore`, `KeyStore`, `KeyAlias`) | covered: `management_keystores_tls.feature` |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,

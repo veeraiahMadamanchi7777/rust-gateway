@@ -247,6 +247,17 @@ the management API)
 - `Given the management API JSON at "<path>" is kept as "<name>"` (then `${name}`;
   `steps/management_keep.rs`)
 
+**Management API forms and certificates** (`steps/mgmt_forms.rs`)
+
+- `Given the certificate "<common name>" from the test CA is kept as "<name>"` (sets `${name.cert}`,
+  `${name.key}`); `Given an expired certificate from the test CA is kept as "<name>"`;
+  `Given the test CA certificate is kept as "<name>"` (`${name.cert}` only)
+- `Given the chain of "<a>" and "<b>" without a newline between them is kept as "<name>"`
+- `When I call the management API <POST|PUT> <path> with the form:` + table `| field | value |`
+  (`multipart/form-data`, each field a file part)
+- `When I call the management API <POST|PUT> <path> with the text:` + docstring
+- `Then the management API reply text is "<text>"` / `contains "<text>"` (a reply that is not JSON)
+
 **Management tokens** (`steps/mgmt_tokens.rs`; calls with a token other than the admin token)
 
 - `When I call the management API <VERB> <path> with the token "<token>"` (`... and body:` + JSON docstring)

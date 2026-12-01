@@ -55,8 +55,15 @@ Read from the Apigee REST reference (docs.cloud.google.com/apigee/docs/reference
   `nextPageToken`; the `Deployment` fields are `environment`, `apiProxy`, `revision`,
   `deployStartTime`, `state`. Operations come back already `done`. Paging: see
   Known gaps.
+- Keystores and aliases (management API session, `claude/t1b-management-api`): see
+  `CONFORMANCE.md`. Aliases are stored inside the keystore record the runtime reads;
+  `EntityKind::KeystoreAlias` is unused. Only `format=keycertfile` with unencrypted PEM
+  keys; `pkcs12`, `selfsignedcert` and encrypted keys are refused by name. Assumed: the
+  `CertInfo` formats (`subject` and `issuer` as `CN=..`, Java signature names, `publicKey`
+  as the key algorithm, `basicConstraints` as `CA:true`, the serial in decimal), errors
+  (404, 409, 400), the body of `getCertificate`, `csr` and `update` (PEM text).
 - Not built: environments other than create/list/get/delete, caches, references,
-  keystores, app groups, `generateDeployChangeReport`, trace sessions over the API.
+  app groups, `generateDeployChangeReport`, trace sessions over the API.
 
 ## `rust-gateway apply`: verified and assumed
 
