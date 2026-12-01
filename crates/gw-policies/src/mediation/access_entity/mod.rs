@@ -1,98 +1,103 @@
 //! AccessEntity: load the profile of a developer, app, API product or
-//! consumer key into a flow variable.
+//! consumer key into the flow variable `AccessEntity.{policy_name}`.
 
+mod config;
 mod lookup;
 mod profile;
 
 use async_trait::async_trait;
 use gw_core::ports::StoreResult;
-use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
-use gw_kit::{ElementReader, FaultDef, RefOrValue};
-use lookup::{to_json, Directory, Identifier};
+use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Services, Variables};
+use gw_kit::{ElementReader, FaultDef};
+use lookup::{Directory, Identifier};
 use serde_json::Value as Json;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Not in Apigee's error reference (which lists no runtime errors):
-/// raised only when the entity store itself fails.
+/// raised only when the entity store or the cache itself fails.
 const STORE_FAILED: FaultDef = FaultDef::new(
     "steps.accessentity.EntityStoreFailed",
     500,
     "AccessEntity[{policy}]: {0}",
 );
 
-/// The entity types this gateway can load, with their XML root names.
-const SUPPORTED: [(&str, &str); 4] = [
-    ("developer", "Developer"),
-    ("app", "App"),
-    ("apiproduct", "ApiProduct"),
-    ("consumerkey", "Credential"),
-];
-/// Valid in Apigee, but there is nothing here to load them from.
-const UNAVAILABLE: [&str; 5] = [
-    "appgroup",
-    "authorizationcode",
-    "consumerkey_scope",
-    "requesttoken",
-    "verifier",
-];
+/// "Apigee keeps the entities in cache for a minimum of 180 seconds
+/// after the entities are accessed."
+const CACHE_TIME: Duration = Duration::from_secs(180);
 
 pub struct AccessEntity {
     name: String,
     entity: &'static str,
-    root: &'static str,
-    identifiers: Vec<(String, RefOrValue)>,
+    /// Identifier type and the variable holding its value.
+    identifiers: Vec<(String, String)>,
     json: bool,
 }
 
 pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     let reader = ElementReader::new(&def.name, &def.config);
-    let kind = reader
-        .child("EntityType")
-        .and_then(|t| t.attr("value"))
-        .unwrap_or_default();
-    let Some((entity, root)) = SUPPORTED.iter().find(|(name, _)| *name == kind) else {
-        let problem = if UNAVAILABLE.contains(&kind) {
-            format!("entity type `{kind}` is not supported by this gateway")
-        } else {
-            format!(
-                "Invalid type {kind} in ACCESSENTITYStepDefinition {}",
-                def.name
-            )
-        };
+    let entity = config::entity_type(&reader, &def.name)?;
+    if reader.child("Identifiers").is_some() {
+        let problem = "<Identifiers> in <AccessEntity> is not supported by this gateway";
         return Err(ConfigError::new(&def.name, problem));
-    };
-    let mut identifiers = Vec::new();
-    for name in ["EntityIdentifier", "SecondaryIdentifier"] {
-        if let Some(identifier) = reader.child(name) {
-            let kind = identifier.attr("type").unwrap_or_default().to_lowercase();
-            identifiers.push((kind, RefOrValue::parse(identifier.element())));
-        }
     }
-    if identifiers.is_empty() {
+    let Some(primary) = reader.child("EntityIdentifier") else {
         return Err(reader.error("EntityIdentifier", "is required"));
+    };
+    let mut identifiers = vec![config::identifier(&reader, "EntityIdentifier", primary)?];
+    let mut secondaries = reader.children("SecondaryIdentifier");
+    if let Some(secondary) = secondaries.next() {
+        identifiers.push(config::identifier(&reader, "SecondaryIdentifier", secondary)?);
     }
-    let format = reader.text("OutputFormat").unwrap_or("XML");
+    if secondaries.next().is_some() {
+        return Err(reader.error("SecondaryIdentifier", "may be given only once"));
+    }
+    let secondary = identifiers.get(1).map(|(kind, _)| kind.as_str());
+    config::check_identifiers(&reader, entity, &identifiers[0].0, secondary)?;
+    let json = match reader.text("OutputFormat").unwrap_or("XML") {
+        format if format.eq_ignore_ascii_case("XML") => false,
+        format if format.eq_ignore_ascii_case("JSON") => true,
+        _ => return Err(reader.error("OutputFormat", "must be XML or JSON")),
+    };
     Ok(Arc::new(AccessEntity {
         name: def.name.clone(),
         entity,
-        root,
         identifiers,
-        json: format.eq_ignore_ascii_case("JSON"),
+        json,
     }))
 }
 
 impl AccessEntity {
-    async fn find(
-        &self,
-        directory: &Directory<'_>,
-        ids: &[Identifier],
-    ) -> StoreResult<Option<Json>> {
-        Ok(match self.entity {
-            "developer" => to_json(directory.developer(ids).await?),
-            "app" => to_json(directory.app(ids).await?),
-            "apiproduct" => to_json(directory.product(ids).await?),
-            _ => to_json(directory.credential(ids).await?),
-        })
+    async fn find(&self, services: &Services, ids: &[Identifier]) -> StoreResult<Option<Json>> {
+        let directory = Directory {
+            store: services.entities.as_ref(),
+            org: &services.organization,
+        };
+        match self.entity {
+            "developer" => directory.developer(ids).await,
+            "app" => directory.app(ids).await,
+            "apiproduct" => directory.product(ids).await,
+            _ => directory.credential(ids).await,
+        }
+    }
+
+    /// The record from the cache, else from the store (and then cached).
+    async fn cached(&self, services: &Services, ids: &[Identifier]) -> StoreResult<Option<Json>> {
+        let mut key = format!("accessentity:{}:{}", services.organization, self.entity);
+        for (kind, value) in ids {
+            key.push_str(&format!(":{kind}={value}"));
+        }
+        if let Some(bytes) = services.cache.get(&key).await? {
+            if let Ok(record) = serde_json::from_slice(&bytes) {
+                return Ok(Some(record));
+            }
+        }
+        let found = self.find(services, ids).await?;
+        if let Some(record) = &found {
+            let bytes = serde_json::to_vec(record).unwrap_or_default();
+            services.cache.put(&key, bytes, CACHE_TIME).await?;
+        }
+        Ok(found)
     }
 }
 
@@ -101,18 +106,18 @@ impl Policy for AccessEntity {
     /// An entity that is not found sets no variable and is not an error.
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         let services = ctx.services()?;
-        let resolve = |(kind, source): &(String, RefOrValue)| {
-            (kind.clone(), source.resolve(ctx).unwrap_or_default())
-        };
-        let ids: Vec<Identifier> = self.identifiers.iter().map(resolve).collect();
-        let directory = Directory {
-            store: services.entities.as_ref(),
-            org: &services.organization,
-        };
-        let found = self.find(&directory, &ids).await;
-        match found {
-            Ok(Some(body)) => {
-                let text = profile::render(self.root, &body, self.json);
+        let value = |name: &str| ctx.get(name).map(|v| v.to_string()).unwrap_or_default();
+        let ids: Vec<Identifier> = self
+            .identifiers
+            .iter()
+            .map(|(kind, variable)| (kind.clone(), value(variable)))
+            .collect();
+        if ids[0].1.is_empty() {
+            return Ok(());
+        }
+        match self.cached(&services, &ids).await {
+            Ok(Some(record)) => {
+                let text = profile::render(self.entity, &record, self.json);
                 ctx.set(&format!("AccessEntity.{}", self.name), text);
                 Ok(())
             }

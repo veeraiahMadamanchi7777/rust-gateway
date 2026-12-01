@@ -10,6 +10,7 @@ pub mod consumers;
 pub mod convert;
 pub mod inline;
 pub mod management;
+pub mod management_keep;
 pub mod migration;
 pub mod requests;
 pub mod responses;
