@@ -16,10 +16,14 @@ gw-core.workspace = true
 gw-store.workspace = true
 gw-testkit.workspace = true
 gw-runtime = { path = "../gw-runtime" }
+gw-policies = { path = "../gw-policies" }
 async-trait = "0.1"
 base64 = "0.22"
 cucumber = "0.23"
+rcgen = "0.13"
+regex.workspace = true
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tempfile = "3"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "io-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

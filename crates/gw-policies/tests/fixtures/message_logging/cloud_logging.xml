@@ -1,0 +1,6 @@
+<MessageLogging name="LogToCloudLogging">
+  <CloudLogging>
+    <LogName>projects/{organization.name}/logs/{log.id}</LogName>
+    <Message>hello</Message>
+  </CloudLogging>
+</MessageLogging>

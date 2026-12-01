@@ -1,0 +1,6 @@
+<MessageLogging name="LogToSyslog">
+  <Syslog>
+    <Message>hello</Message>
+    <DateFormat>yyyy-ww</DateFormat>
+  </Syslog>
+</MessageLogging>

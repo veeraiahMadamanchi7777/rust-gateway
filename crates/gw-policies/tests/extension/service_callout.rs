@@ -74,6 +74,10 @@ async fn defaults_are_a_get_with_a_55_second_timeout_and_a_cleared_request() {
     reply(&fakes, 404, "nothing");
     let mut ctx = fakes.ctx();
     sc("defaults").execute(&mut ctx).await.unwrap();
+    // No <Response>: the call is sent without the flow waiting for it.
+    while fakes.http.sent.lock().unwrap().is_empty() {
+        tokio::task::yield_now().await;
+    }
     let sent = fakes.http.sent.lock().unwrap();
     assert_eq!(sent[0].message.verb, "GET");
     assert_eq!(sent[0].url, "http://example.com/log");

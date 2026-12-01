@@ -10,9 +10,16 @@ mod flow_callout;
 #[cfg(feature = "javascript")]
 #[path = "extension/javascript.rs"]
 mod javascript;
+#[cfg(feature = "javascript")]
+#[path = "extension/javascript_engine.rs"]
+mod javascript_engine;
 #[path = "extension/message_logging.rs"]
 mod message_logging;
+#[path = "extension/message_logging_buffer.rs"]
+mod message_logging_buffer;
 #[path = "extension/service_callout.rs"]
 mod service_callout;
+#[path = "extension/service_callout_balancer.rs"]
+mod service_callout_balancer;
 #[path = "extension/service_callout_faults.rs"]
 mod service_callout_faults;

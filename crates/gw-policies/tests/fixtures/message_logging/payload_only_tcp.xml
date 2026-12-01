@@ -1,0 +1,9 @@
+<MessageLogging name="LogToSyslog">
+  <Syslog>
+    <Message>message {n}</Message>
+    <Host>127.0.0.1</Host>
+    <Port>PORT</Port>
+    <Protocol>TCP</Protocol>
+    <PayloadOnly>true</PayloadOnly>
+  </Syslog>
+</MessageLogging>

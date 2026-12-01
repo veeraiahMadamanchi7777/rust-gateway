@@ -993,13 +993,17 @@ dependencies = [
  "gw-bundle",
  "gw-core",
  "gw-kit",
+ "gw-policies",
  "gw-runtime",
  "gw-store",
  "gw-testkit",
+ "rcgen",
+ "regex",
  "reqwest",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]
@@ -1110,6 +1114,7 @@ dependencies = [
  "gw-store",
  "hmac",
  "md-5",
+ "rcgen",
  "regex",
  "roxmltree 0.20.0",
  "rquickjs",
@@ -1119,7 +1124,9 @@ dependencies = [
  "sha1",
  "sha2",
  "tokio",
+ "tokio-rustls",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]

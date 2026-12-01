@@ -1,0 +1,6 @@
+<MessageLogging name="LogToSyslog">
+  <Syslog>
+    <Message>hello</Message>
+  </Syslog>
+  <logLevel>DEBUG</logLevel>
+</MessageLogging>

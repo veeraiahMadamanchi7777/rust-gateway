@@ -1,0 +1,9 @@
+<MessageLogging name="Both">
+  <Syslog>
+    <Message>hello</Message>
+  </Syslog>
+  <CloudLogging>
+    <LogName>projects/{organization.name}/logs/{log.id}</LogName>
+    <Message>hello</Message>
+  </CloudLogging>
+</MessageLogging>

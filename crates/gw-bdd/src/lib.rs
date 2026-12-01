@@ -19,6 +19,7 @@ mod reroute;
 mod runner;
 mod second;
 pub mod steps;
+mod syslog;
 mod tls_fixture;
 mod world;
 
@@ -33,5 +34,6 @@ pub use reply::Reply;
 pub use reroute::Reroute;
 pub use runner::{run, KNOWN_GAP};
 pub use second::Second;
+pub use syslog::SyslogServer;
 pub use tls_fixture::TlsFixture;
 pub use world::GatewayWorld;

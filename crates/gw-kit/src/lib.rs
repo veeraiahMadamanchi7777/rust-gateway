@@ -75,7 +75,21 @@ pub use per_instance::PerInstance;
 mod http_date;
 
 pub use http_date::parse_http_date;
+
+mod target_server;
+
+pub use target_server::TargetServerRecord;
+
+mod java_date_format;
+mod time_zone;
+
+pub use java_date_format::JavaDateFormat;
+pub use time_zone::TimeZone;
 pub mod kvm_cache;
 mod xpath;
 
 pub use xpath::{XPath, XValue, XmlDoc, XmlNode};
+
+mod ssl_info;
+
+pub use ssl_info::SslInfo;

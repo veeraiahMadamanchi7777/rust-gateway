@@ -7,6 +7,9 @@ use gw_expr::Template;
 use gw_kit::{ElementReader, RefOrValue};
 use std::sync::Arc;
 
+/// Set to the shared flow's name while it runs.
+const SHARED_FLOW_NAME: &str = "apigee.edge.sharedflow.name";
+
 // The policy has no faults of its own. `flow.SharedFlowNotFound` (500) is
 // raised by the `FlowInvoker` when the shared flow is not deployed, and
 // faults raised inside the shared flow pass through unchanged.
@@ -64,7 +67,8 @@ impl Parameter {
 impl Policy for FlowCallout {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         let flows = ctx.services()?.flows.clone();
-        let mut before = Vec::new();
+        let mut before = vec![(SHARED_FLOW_NAME, ctx.get(SHARED_FLOW_NAME))];
+        ctx.set(SHARED_FLOW_NAME, self.shared_flow.as_str());
         for parameter in &self.parameters {
             before.push((parameter.name.as_str(), ctx.get(&parameter.name)));
             match parameter.value(ctx) {

@@ -6,7 +6,7 @@ use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, UdpSocket};
 
 /// Build a fixture after filling in its upper-case placeholders.
-fn logging(name: &str, fill: &[(&str, &str)]) -> Arc<dyn Policy> {
+pub fn logging(name: &str, fill: &[(&str, &str)]) -> Arc<dyn Policy> {
     let mut xml = fixture(&format!("message_logging/{name}.xml"));
     for (placeholder, value) in fill {
         xml = xml.replace(placeholder, value);
@@ -15,7 +15,7 @@ fn logging(name: &str, fill: &[(&str, &str)]) -> Arc<dyn Policy> {
 }
 
 /// A context whose clock stands at the Unix epoch.
-fn ctx() -> MessageContext {
+pub fn ctx() -> MessageContext {
     Fakes::default().ctx()
 }
 
@@ -111,10 +111,15 @@ async fn the_file_sink_appends_a_line_per_request() {
     policy.execute(&mut ctx()).await.unwrap();
     policy.execute(&mut ctx()).await.unwrap();
     let line = "GET /v1/weather/forecast key=abc\n";
-    assert_eq!(
-        std::fs::read_to_string(&path).unwrap(),
-        format!("{line}{line}")
-    );
+    // The lines are written in the background.
+    let written = || std::fs::read_to_string(&path).unwrap_or_default();
+    for _ in 0..200 {
+        if written().len() >= 2 * line.len() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    assert_eq!(written(), format!("{line}{line}"));
     let _ = std::fs::remove_file(&path);
 }
 
@@ -151,6 +156,11 @@ fn deployment_errors_name_the_documented_problem() {
     for (file, error) in [
         ("invalid_protocol", "InvalidProtocol"),
         ("invalid_port", "InvalidPort"),
+        ("tls_over_udp", "InvalidProtocol"),
+        ("bad_log_level", "logLevel"),
+        ("bad_date_format", "DateFormat"),
+        ("cloud_logging", "CloudLogging"),
+        ("cloud_and_syslog", "cannot be used together"),
         ("no_destination", "<Syslog>"),
     ] {
         let message = config_error(&format!("message_logging/{file}.xml"));

@@ -2,11 +2,12 @@
 //! read once, resolved per request into the PEM the client connects with.
 //! `Enabled`, `ClientAuthEnabled`, `KeyStore`, `KeyAlias` and `TrustStore`
 //! are message templates; stores are named directly or as `ref://name`.
+//! Shared by the runtime's targets and ServiceCallout.
 
+use crate::entities::TlsStores;
 use gw_core::ports::TlsOptions;
 use gw_core::{Element, MessageContext};
 use gw_expr::Template;
-use gw_kit::entities::TlsStores;
 use serde_json::Value;
 
 pub struct SslInfo {

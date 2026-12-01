@@ -15,6 +15,7 @@ the gap means removing the tag, not changing the bundle.
 | `js-headers` | Javascript with a `jsc` resource and a property |
 | `sf-security` + `catalog-v1` | a shared flow bundle called through FlowCallout |
 | `mtls-backend` | target `SSLInfo` (two-way TLS, key store and trust store through references), `keepalive.timeout.millis` |
+| `data-manager` | a plain pass-through proxy, the target of ServiceCallout's `LocalTargetConnection` samples (`service_callout.feature`) |
 | `soap-orders` | ExtractVariables `XMLPayload` with namespaces and XPath |
 | `maven-mock` | a Maven deploy plugin project: `apiproxy/` with the plugin's sample `config.json` beside it (per-environment token replacement at packaging) |
 

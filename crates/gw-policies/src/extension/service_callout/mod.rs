@@ -1,15 +1,20 @@
 //! ServiceCallout: call another service from the flow and keep its
-//! response in a variable.
+//! response in a variable. Without `<Response>` the call is sent and the
+//! flow goes on without waiting for it.
 
+mod balancer;
+mod call;
 mod config;
 mod faults;
+mod route;
+mod tls;
 
 use async_trait::async_trait;
+use call::Call;
 use config::Connection;
 use faults::*;
-use gw_core::ports::OutboundRequest;
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{render_checked, ElementReader, FaultDef, MessageMutator, MessageRef};
+use gw_kit::{ElementReader, FaultDef, MessageMutator, MessageRef};
 use std::sync::Arc;
 
 const DEFAULT_REQUEST_VARIABLE: &str = "servicecallout.request";
@@ -47,9 +52,13 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 /// A fault definition with its message argument.
 type Failure = (FaultDef, String);
 
+fn failed(reason: String) -> Failure {
+    (EXECUTION_FAILED, reason)
+}
+
 impl ServiceCallout {
     /// Find or create the request message and apply the `<Request>` actions.
-    fn build_request(&self, ctx: &mut MessageContext) -> Result<(String, Message), Failure> {
+    fn build_request(&self, ctx: &mut MessageContext) -> Result<Message, Failure> {
         let name = self.request.name().to_string();
         match self.request.get(ctx) {
             Some(message) if message.verb.is_empty() && message.status != 0 => {
@@ -61,70 +70,40 @@ impl ServiceCallout {
             }
             None => self.request.put(ctx, Message::request("GET", "")),
         }
-        let failed = |reason: String| (EXECUTION_FAILED, reason);
         self.mutator
             .apply(ctx, &self.request, self.ignore_unresolved)
             .map_err(|e| failed(format!("{e:?}")))?;
-        let base = render_checked(&self.connection.url, ctx, self.ignore_unresolved)
-            .map_err(|name| failed(format!("unresolved variable {name}")))?;
-        let message = self.request.get(ctx).cloned().unwrap_or_default();
-        Ok((full_url(&base, &message), message))
+        Ok(self.request.get(ctx).cloned().unwrap_or_default())
     }
 
     async fn call(&self, ctx: &mut MessageContext) -> Result<(), Failure> {
-        let (url, message) = self.build_request(ctx)?;
-        ctx.set(
-            &format!("servicecallout.{}.target.url", self.name),
-            url.as_str(),
-        );
-        ctx.set("servicecallout.requesturi", message.uri());
+        let message = self.build_request(ctx)?;
+        let request = (&message, self.ignore_unresolved);
+        let destination = route::destination(&self.connection, &self.name, ctx, request).await;
+        let destination = destination.map_err(failed)?;
         if self.clear_payload {
             ctx.messages.remove(self.request.name());
         }
-        let http = ctx
-            .services()
-            .map_err(|f| (EXECUTION_FAILED, f.message))?
-            .http
-            .clone();
-        let request = OutboundRequest {
-            url,
+        let services = ctx.services().map_err(|f| failed(f.message))?;
+        let call = Call {
+            destination,
             message,
             timeout: self.connection.timeout,
         };
-        let response = http
-            .send(request)
-            .await
-            .map_err(|e| (EXECUTION_FAILED, e.to_string()))?;
+        let Some(variable) = &self.response else {
+            // No <Response>: the flow does not wait and never learns how
+            // the call ended.
+            tokio::spawn(call.run(services));
+            return Ok(());
+        };
+        let response = call.run(services).await.map_err(failed)?;
         let status = response.status;
-        if let Some(variable) = &self.response {
-            variable.put(ctx, response);
-        }
-        if self.connection.is_success(status) {
-            Ok(())
-        } else {
-            Err((
-                EXECUTION_FAILED,
-                format!("ResponseCode {status} is treated as error"),
-            ))
+        variable.put(ctx, response);
+        match self.connection.is_success(status) {
+            true => Ok(()),
+            false => Err(failed(format!("ResponseCode {status} is treated as error"))),
         }
     }
-}
-
-/// The connection URL followed by the request message's path and query.
-fn full_url(base: &str, message: &Message) -> String {
-    let mut url = base.to_string();
-    if !message.path.is_empty() && message.path != "/" {
-        url = format!(
-            "{}/{}",
-            url.trim_end_matches('/'),
-            message.path.trim_start_matches('/')
-        );
-    }
-    for (name, value) in &message.query {
-        let separator = if url.contains('?') { '&' } else { '?' };
-        url.push_str(&format!("{separator}{name}={value}"));
-    }
-    url
 }
 
 #[async_trait]

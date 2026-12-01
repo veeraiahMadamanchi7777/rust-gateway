@@ -16,7 +16,10 @@ name = "rust-gateway"
 path = "src/main.rs"
 
 [features]
-default = ["redis"]
+# JavaScript (QuickJS) needs a C compiler to build, which Rust on Linux
+# already uses as its linker; build with --no-default-features --features
+# redis to leave it out (bundles with Javascript policies are then refused).
+default = ["redis", "javascript"]
 redis = ["gw-store/redis"]
 javascript = ["gw-policies/javascript"]
 
@@ -27,7 +30,7 @@ gw-store.workspace = true
 gw-kit.workspace = true
 gw-control = { path = "../gw-control" }
 gw-mgmt = { path = "../gw-mgmt" }
-gw-policies = { path = "../gw-policies" }
+gw-policies = { path = "../gw-policies", default-features = false }
 gw-runtime = { path = "../gw-runtime" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 clap = { version = "4", features = ["derive", "env"] }

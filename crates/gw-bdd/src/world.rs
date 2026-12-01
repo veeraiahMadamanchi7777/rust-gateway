@@ -37,6 +37,8 @@ pub struct GatewayWorld {
     pub metrics: Option<Reply>,
     /// What the backend answers once its queue is empty.
     pub backend_reply: Option<Message>,
+    /// The scenario's syslog server, once a step has started one.
+    pub syslog: Option<crate::syslog::SyslogServer>,
     /// A second gateway on the same data directory, when a step started one.
     pub second: Option<crate::second::Second>,
     /// The last `validate` run.
