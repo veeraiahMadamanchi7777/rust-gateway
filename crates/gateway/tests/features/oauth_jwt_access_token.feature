@@ -262,6 +262,19 @@ Feature: OAuthV2 JWT access tokens
       And the response JSON at "scope" is "READ"
       And the response JSON at "product" is "read-product"
 
+    # Apigee: security/oauth/working-scopes#summary
+    @assumed
+    # Assumed: the page says the call fails but names no fault; InvalidAPICallAsNoApiProductMatchFound (401), checked after the product match, is assumed.
+    Scenario: A JWT access token none of whose scopes the app still recognizes is refused
+      When I call the management API PUT /apiproducts/read-product with body:
+        """
+        {"name":"read-product","displayName":"read-product","approvalType":"auto","environments":["test"],"proxies":["oauth"],"apiResources":["/","/**"],"scopes":["OTHER"]}
+        """
+      Then the management API status is 200
+      When I send GET /oauth/resource
+      Then the response status is 401
+      And the fault name is "InvalidAPICallAsNoApiProductMatchFound"
+
     # Apigee: reference/policies/oauthv2-policy#verificationerrors
     Scenario: A token signed with another secret raises InvalidJWTSignature
       Given this policy XML:

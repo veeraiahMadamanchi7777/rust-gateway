@@ -5,7 +5,7 @@
 use super::config::OAuthConfig;
 use super::faults::{self, denied, refuse, Refusal};
 use super::issue::now_millis;
-use super::{jwt_token, params, Outcome};
+use super::{jwt_token, params, scopes, Outcome};
 use crate::security::consumer::Consumer;
 use crate::security::product_match::{self, RequestTarget};
 use crate::security::{consumer_vars, faults as key_faults};
@@ -113,6 +113,11 @@ pub async fn run(
         }
         Err(_) => return Ok(Err(denied(faults::NO_PRODUCT_MATCH))),
     };
+    // After the product match; the fault is assumed (the page names none).
+    let recognized = scopes::recognized_within(services, &consumer, max_age).await?;
+    if !scopes::still_recognized(&recognized, &token.scope) {
+        return Ok(Err(denied(faults::NO_PRODUCT_MATCH)));
+    }
     set_token_variables(ctx, &token, &services.organization, now);
     consumer_vars::set_consumer(ctx, "", &consumer);
     consumer_vars::set_product(ctx, "", &token.client_id, &target, &authorized);

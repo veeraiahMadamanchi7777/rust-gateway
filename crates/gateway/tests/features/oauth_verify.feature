@@ -259,6 +259,82 @@ Feature: OAuthV2 VerifyAccessToken, InvalidateToken and ValidateToken
       Then the response status is 401
       And the fault name is "InvalidAPICallAsNoApiProductMatchFound"
 
+    # Apigee: security/oauth/working-scopes#summary
+    Scenario: A token is accepted while one of its scopes is still recognized by the app
+      When I call the management API PUT /apiproducts/read-product with body:
+        """
+        {"name":"read-product","displayName":"read-product","approvalType":"auto","environments":["test"],"proxies":["oauth"],"apiResources":["/","/**"],"scopes":["READ","OTHER"]}
+        """
+      Then the management API status is 200
+      Given the request header "Authorization" is "Bearer ${token}"
+      When I send GET /oauth/resource
+      Then the response status is 200
+      And the response JSON at "scope" is "READ WRITE"
+
+    # Apigee: security/oauth/working-scopes#summary
+    @assumed
+    # Assumed: the page says the call fails but names no fault; InvalidAPICallAsNoApiProductMatchFound (401), checked after <Scope> and the product match, is assumed.
+    Scenario: A token none of whose scopes the app still recognizes is refused
+      When I call the management API PUT /apiproducts/read-product with body:
+        """
+        {"name":"read-product","displayName":"read-product","approvalType":"auto","environments":["test"],"proxies":["oauth"],"apiResources":["/","/**"],"scopes":["OTHER"]}
+        """
+      Then the management API status is 200
+      Given the request header "Authorization" is "Bearer ${token}"
+      When I send GET /oauth/resource
+      Then the response status is 401
+      And the fault name is "InvalidAPICallAsNoApiProductMatchFound"
+
+    # Apigee: security/oauth/working-scopes#howarescopesassignedtoaccesstokens
+    @assumed
+    # Assumed: "calls made with that token will fail" but no fault is named; InvalidAPICallAsNoApiProductMatchFound (401), checked after <Scope> and the product match, is assumed.
+    Scenario: A token with scopes is refused when none of the app's products specify scopes
+      When I call the management API PUT /apiproducts/read-product with body:
+        """
+        {"name":"read-product","displayName":"read-product","approvalType":"auto","environments":["test"],"proxies":["oauth"],"apiResources":["/","/**"],"scopes":[]}
+        """
+      Then the management API status is 200
+      Given the request header "Authorization" is "Bearer ${token}"
+      When I send GET /oauth/resource
+      Then the response status is 401
+      And the fault name is "InvalidAPICallAsNoApiProductMatchFound"
+
+    # Apigee: security/oauth/working-scopes#summary
+    Scenario: A token without scopes is accepted when VerifyAccessToken has no <Scope>
+      Given an API product "plain-product" for the proxy "oauth"
+      And an app "plain-app" of developer "ada@example.com" with:
+        | apiProducts | plain-product |
+      And the request header "Authorization" is "Basic ${plain-app.basic}"
+      When I send POST /oauth/token with body:
+        """
+        grant_type=password&username=ada&password=secret
+        """
+      Then the response JSON at "scope" is ""
+      Given the response JSON at "access_token" is kept as "bare"
+      And the request header "Authorization" is "Bearer ${bare}"
+      When I send GET /oauth/resource
+      Then the response status is 200
+      And the response JSON at "product" is "plain-product"
+
+    # Apigee: security/oauth/working-scopes#howarescopesassignedtoaccesstokens
+    # Apigee: security/oauth/working-scopes#summary
+    Scenario: Scopes set on the app count as recognized at verification
+      Given an API product "plain-product" for the proxy "oauth"
+      And an app "scoped-app" of developer "ada@example.com" with:
+        | apiProducts | plain-product |
+        | scopes      | P Q           |
+      And the request header "Authorization" is "Basic ${scoped-app.basic}"
+      When I send POST /oauth/token with body:
+        """
+        grant_type=password&username=ada&password=secret&scope=P
+        """
+      Then the response JSON at "scope" is "P"
+      Given the response JSON at "access_token" is kept as "app-scoped"
+      And the request header "Authorization" is "Bearer ${app-scoped}"
+      When I send GET /oauth/resource
+      Then the response status is 200
+      And the response JSON at "scope" is "P"
+
     # Apigee: security/oauth/validating-and-invalidating-access-tokens#understandingtokenrevocation
     Scenario: Revoking the app's key makes its tokens useless
       Given the key of app "mobile-app" of developer "ada@example.com" is revoked
