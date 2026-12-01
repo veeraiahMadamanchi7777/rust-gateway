@@ -7,6 +7,13 @@ pub struct Element {
     /// Trimmed text content.
     pub text: String,
     pub children: Vec<Element>,
+    /// The inner content exactly as the file has it, kept by the loaders
+    /// for elements whose content belongs to the message (a `<Payload>`
+    /// holding XML): whitespace, the order of siblings, comments and CDATA
+    /// are all as written, with only the space around the whole trimmed.
+    /// It is XML source text, so `&amp;` is still `&amp;`. `None` when the
+    /// loader keeps nothing beyond `text` and `children`.
+    pub raw: Option<String>,
 }
 
 impl Element {
@@ -72,7 +79,9 @@ impl Element {
             return;
         }
         out.push('>');
-        if self.children.is_empty() {
+        if let Some(raw) = &self.raw {
+            out.push_str(raw);
+        } else if self.children.is_empty() {
             out.push_str(&escape(&self.text, false));
         } else {
             out.push('\n');

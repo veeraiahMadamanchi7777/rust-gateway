@@ -69,3 +69,6 @@ pub use cors_headers::{apply_cors_response_headers, CORS_VARS};
 pub mod entities;
 
 pub mod kvm_cache;
+mod xpath;
+
+pub use xpath::{XPath, XValue, XmlDoc, XmlNode};

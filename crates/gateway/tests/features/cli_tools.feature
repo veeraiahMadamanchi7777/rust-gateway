@@ -6,13 +6,22 @@ Feature: validate, migrate-check and convert agree with what a deployment does
   Rule: validate refuses what a deployment refuses
 
     Scenario: A policy the gateway cannot honour fails validate, as it fails a deployment
-      When I run validate on "compat/soap-orders"
+      Given this policy XML:
+        """
+        <MessageLogging name="ML-Cloud">
+          <CloudLogging>
+            <LogName>projects/p/logs/l</LogName>
+            <Message contentType="text/plain">hello</Message>
+          </CloudLogging>
+        </MessageLogging>
+        """
+      And a proxy "cloudlog" with base path "/cloudlog" that runs "ML-Cloud" on the request
+      When I run validate on the inline bundle
       Then the validate exit code is 1
-      And validate prints the error "XMLPayload"
-      When I run migrate-check on "compat/soap-orders"
-      Then the migration report lists "EV-SoapAction" as "unsupported"
-      When I deploy the Apigee bundle "compat/soap-orders" to "test"
+      And validate prints the error "CloudLogging"
+      When I deploy the inline bundle to "test"
       Then the deployment is refused
+      And the deployment error mentions "CloudLogging"
 
     Scenario: A policy type the gateway does not have fails validate
       Given this policy XML:

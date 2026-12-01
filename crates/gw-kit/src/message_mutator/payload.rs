@@ -25,21 +25,22 @@ impl Payload {
             return Ok(None);
         };
         let text = inner_content(payload.element());
-        let body = match (
-            payload.attr("variablePrefix"),
-            payload.attr("variableSuffix"),
-        ) {
-            (Some(prefix), Some(suffix)) if !prefix.is_empty() && !suffix.is_empty() => {
-                Body::Delimited {
-                    text,
-                    prefix: prefix.to_string(),
-                    suffix: suffix.to_string(),
+        let body =
+            match (
+                payload.attr("variablePrefix"),
+                payload.attr("variableSuffix"),
+            ) {
+                (Some(prefix), Some(suffix)) if !prefix.is_empty() && !suffix.is_empty() => {
+                    Body::Delimited {
+                        text,
+                        prefix: prefix.to_string(),
+                        suffix: suffix.to_string(),
+                    }
                 }
-            }
-            _ => Body::Template(
-                Template::parse(&text).map_err(|e| reader.error("Payload", &e.message))?,
-            ),
-        };
+                _ => Body::Template(Template::parse(&text).map_err(|e| {
+                    reader.error("Payload", &format!("InvalidPayload: {}", e.message))
+                })?),
+            };
         Ok(Some(Payload {
             content_type: payload.attr("contentType").map(str::to_string),
             body,

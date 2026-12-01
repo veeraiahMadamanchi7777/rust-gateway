@@ -144,3 +144,34 @@ fn deployment_errors_name_the_documented_problem() {
         assert!(message.contains(error), "{file}: {message}");
     }
 }
+
+/// The cache times of the entries the policy cached.
+fn cached_ttls(fakes: &Fakes) -> Vec<Duration> {
+    let entries = fakes.cache.0.lock().unwrap();
+    entries.values().map(|e| e.1).collect()
+}
+
+// Apigee: reference/policies/key-value-map-operations-policy#ExpiryTimeInSecsElement
+// The default is 300 seconds, and -1 or 0 also mean 300 seconds. These are
+// checked here rather than in a scenario: the gateway clears a map's cached
+// values whenever the map is written anywhere, so end to end the expiry time
+// only bounds how stale a read can be when a change notification is lost.
+#[tokio::test]
+async fn expiry_defaults_to_300_seconds_and_minus_one_or_zero_mean_300() {
+    for fixture in [
+        "get_expiry_default",
+        "get_expiry_minus_one",
+        "get_expiry_zero",
+    ] {
+        let fakes = Fakes::default();
+        seed_foo(&fakes, env(), "a,first");
+        let mut ctx = fakes.ctx();
+        kvm(fixture).execute(&mut ctx).await.unwrap();
+        let ttls = cached_ttls(&fakes);
+        assert!(!ttls.is_empty(), "{fixture}: nothing cached");
+        assert!(
+            ttls.iter().all(|t| *t == Duration::from_secs(300)),
+            "{fixture}: {ttls:?}"
+        );
+    }
+}

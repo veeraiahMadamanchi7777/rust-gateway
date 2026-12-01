@@ -2,15 +2,16 @@
 
 mod config;
 mod record;
+mod run;
 mod store;
 
 use async_trait::async_trait;
 use config::Operation;
-use gw_core::ports::{EntityKey, EntityKind, Scope, StoreError};
+use gw_core::ports::{EntityKey, EntityKind, Scope};
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
 use gw_kit::{ElementReader, FaultDef, RefOrValue};
 use record::Entry;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 use store::MapStore;
@@ -20,8 +21,9 @@ const UNSUPPORTED_OPERATION: FaultDef = FaultDef::new(
     500,
     "KeyValueMapOperations[{policy}]: mapIdentifier must not be empty",
 );
-/// Not in Apigee's error reference: raised when the entity store or the
-/// cache fails, which Apigee's managed store does not surface this way.
+/// Not in Apigee's error reference: raised when a map named by
+/// `<MapName>` does not exist (the page says only that Apigee "throws a
+/// runtime error") or when the store fails. The name is this gateway's.
 const STORE_FAILED: FaultDef = FaultDef::new(
     "steps.keyvaluemapoperations.KeyValueMapStoreFailed",
     500,
@@ -35,6 +37,8 @@ pub struct KeyValueMapOperations {
     map: RefOrValue,
     scope: String,
     ttl: Duration,
+    /// The map is named by `<MapName>`, so it must already exist.
+    must_exist: bool,
     seeds: Vec<Entry>,
     seeded: AtomicBool,
     operations: Vec<Operation>,
@@ -60,7 +64,8 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     Ok(Arc::new(KeyValueMapOperations {
         name: def.name.clone(),
         map,
-        scope: reader.text("Scope").unwrap_or("environment").to_lowercase(),
+        must_exist: reader.child("MapName").is_some(),
+        scope: config::scope(reader)?,
         ttl: Duration::from_secs(expiry.unwrap_or(DEFAULT_EXPIRY_SECS) as u64),
         seeds,
         seeded: AtomicBool::new(false),
@@ -83,44 +88,6 @@ impl KeyValueMapOperations {
         };
         EntityKey::new(org, scope, EntityKind::KeyValueMap, &name)
     }
-
-    async fn run(&self, ctx: &mut MessageContext, store: &MapStore<'_>) -> Result<(), StoreError> {
-        if !self.seeds.is_empty() && !self.seeded.swap(true, Ordering::SeqCst) {
-            store.put(&self.seeds, true).await?;
-        }
-        for operation in &self.operations {
-            match operation {
-                Operation::Get {
-                    assign_to,
-                    index,
-                    key,
-                } => {
-                    let values = store.get(&key.resolve(ctx)).await?.unwrap_or_default();
-                    let value = match index {
-                        Some(index) => values.get(index - 1).cloned(),
-                        None => (!values.is_empty()).then(|| values.join(",")),
-                    };
-                    if let Some(value) = value {
-                        ctx.set(assign_to, value);
-                    }
-                }
-                Operation::Put {
-                    overwrite,
-                    key,
-                    values,
-                } => {
-                    let values = values.iter().filter_map(|v| v.resolve(ctx)).collect();
-                    let entry = Entry {
-                        name: key.resolve(ctx),
-                        values,
-                    };
-                    store.put(&[entry], *overwrite).await?;
-                }
-                Operation::Delete { key } => store.delete(&key.resolve(ctx)).await?,
-            }
-        }
-        Ok(())
-    }
 }
 
 #[async_trait]
@@ -137,7 +104,7 @@ impl Policy for KeyValueMapOperations {
             key,
             ttl: self.ttl,
         };
-        let result = self.run(ctx, &store).await;
-        result.map_err(|e| STORE_FAILED.raise(ctx, &self.name, &[&e.to_string()]))
+        let result = run::run(self, ctx, &store).await;
+        result.map_err(|e| STORE_FAILED.raise(ctx, &self.name, &[&e]))
     }
 }

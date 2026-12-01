@@ -67,6 +67,9 @@ impl Policy for RaiseFault {
             Ok(response) => (response, self.reason()),
             Err(reason) => (None, reason),
         };
+        // The page documents both as an empty string when not available.
+        ctx.set("fault.type", "");
+        ctx.set("fault.category", "");
         let mut fault = RAISE_FAULT.raise(ctx, &self.name, &[&reason]);
         if let Some(response) = response {
             fault.status = response.status;

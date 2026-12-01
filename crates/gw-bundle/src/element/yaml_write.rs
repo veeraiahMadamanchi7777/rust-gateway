@@ -1,4 +1,4 @@
-use super::yaml::{is_attribute_key, ATTRS_KEY, TEXT_KEY};
+use super::yaml::{is_attribute_key, ATTRS_KEY, RAW_KEY, TEXT_KEY};
 use gw_core::Element;
 use serde_yaml_ng::{Mapping, Value};
 
@@ -9,6 +9,12 @@ pub fn render(element: &Element) -> String {
 }
 
 fn body(el: &Element) -> Value {
+    if let Some(raw) = &el.raw {
+        let mut map = Mapping::new();
+        write_attributes(el, &mut map);
+        map.insert(RAW_KEY.into(), Value::String(raw.clone()));
+        return Value::Mapping(map);
+    }
     if el.attrs.is_empty() && el.children.is_empty() {
         return match el.text.as_str() {
             "" => Value::Null,

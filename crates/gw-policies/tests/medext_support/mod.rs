@@ -34,6 +34,7 @@ fn convert(node: roxmltree::Node) -> Element {
             .filter(|c| c.is_element())
             .map(convert)
             .collect(),
+        ..Default::default()
     }
 }
 

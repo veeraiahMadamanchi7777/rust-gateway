@@ -1,0 +1,28 @@
+<ExtractVariables name="EV-xml">
+  <XMLPayload>
+    <Namespaces>
+      <Namespace prefix="o">urn:orders</Namespace>
+    </Namespaces>
+    <Variable name="id" type="long">
+      <XPath>/o:order/@id</XPath>
+    </Variable>
+    <Variable name="name" type="string">
+      <XPath>/o:order/o:name</XPath>
+    </Variable>
+    <Variable name="many" type="boolean">
+      <XPath>count(/o:order/o:item) > 1</XPath>
+    </Variable>
+    <Variable name="present">
+      <XPath>/o:order/o:name</XPath>
+    </Variable>
+    <Variable name="total" type="double">
+      <XPath>/o:order/o:total</XPath>
+    </Variable>
+    <Variable name="items" type="nodeset">
+      <XPath>/o:order/o:item</XPath>
+    </Variable>
+    <Variable name="absent" type="string">
+      <XPath>/o:order/o:nothing</XPath>
+    </Variable>
+  </XMLPayload>
+</ExtractVariables>

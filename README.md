@@ -99,7 +99,7 @@ Besides the admin token, an admin can create named tokens with a role under
 | Category | Policies |
 |---|---|
 | Traffic | Quota, SpikeArrest, ResponseCache, PopulateCache, LookupCache, InvalidateCache, ResetQuota |
-| Security | VerifyAPIKey, OAuthV2, BasicAuthentication, AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC, JSONThreatProtection, RegularExpressionProtection |
+| Security | VerifyAPIKey, OAuthV2, BasicAuthentication, AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC, JSONThreatProtection, XMLThreatProtection, RegularExpressionProtection |
 | Mediation | AssignMessage, ExtractVariables, RaiseFault, KeyValueMapOperations, AccessEntity, JSONToXML, XMLToJSON |
 | Extension | ServiceCallout, FlowCallout, MessageLogging, AssertCondition, JavaScript (feature `javascript`) |
 
@@ -109,8 +109,12 @@ Known gaps (details in [STATUS.md](docs/design/STATUS.md)):
   ResetQuota cannot reset product-based quotas.
 - OAuthV2 has no authorization code or implicit grant, `InvalidateToken`,
   `ValidateToken` or JWT access tokens. JWT policies handle signed tokens only (no JWE).
-- `XMLPayload` is not supported by RegularExpressionProtection or ExtractVariables.
-- AccessEntity loads developers, apps, API products and consumer keys only.
+- XPath (ExtractVariables, RegularExpressionProtection) has no `parent`, `ancestor`,
+  `following` or `preceding` axes (as on Apigee) and no `$variable` references.
+- AccessEntity has no AppGroup, authorization code, request token, verifier or
+  `consumerkey_scope` entities.
+- AssignMessage: `PropertySetRef` and `<Set><Authentication>` are refused; `<Version>` is
+  kept as a flow variable and does not change the HTTP version sent to the backend.
 - ServiceCallout does not support `LocalTargetConnection`, `SSLInfo` or `LoadBalancer`.
 - MessageLogging has no Syslog over TLS and no Cloud Logging.
 - JavaScript's `httpClient` and `crypto` objects are unfinished.

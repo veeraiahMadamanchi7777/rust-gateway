@@ -17,6 +17,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 jsonwebtoken = { version = "10", default-features = false, features = ["rust_crypto", "use_pem"] }
 base64 = "0.22"
 sha2 = "0.10"
+roxmltree = "0.21"
 
 [dev-dependencies]
 gw-testkit.workspace = true

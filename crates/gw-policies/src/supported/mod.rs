@@ -19,6 +19,7 @@ mod mediation;
 mod oauth;
 mod security;
 mod traffic;
+mod xml_security;
 
 use gw_core::Element;
 
@@ -55,6 +56,7 @@ pub fn of(kind: &str) -> Option<&'static PolicySupport> {
         oauth::POLICIES,
         mediation::POLICIES,
         extension::POLICIES,
+        xml_security::POLICIES,
     ];
     tables.into_iter().flatten().find(|p| p.kind == kind)
 }
