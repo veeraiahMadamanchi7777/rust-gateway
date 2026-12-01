@@ -45,10 +45,9 @@ pub async fn update(
     }
     let body = body_of(&body);
     let added = new_key::products(&s, &new_key::names(&body["apiProducts"])).await?;
-    let attributes: Option<Vec<Attribute>> = match body.get("attributes") {
-        Some(given) => Some(serde_json::from_value(given.clone()).unwrap_or_default()),
-        None => None,
-    };
+    let attributes: Option<Vec<Attribute>> = body
+        .get("attributes")
+        .map(|given| serde_json::from_value(given.clone()).unwrap_or_default());
     let edited = edit_key(&s, &p, |c| {
         add_products(c, added);
         if let Some(attributes) = attributes {
