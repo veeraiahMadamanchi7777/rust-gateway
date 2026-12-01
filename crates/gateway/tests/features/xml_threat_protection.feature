@@ -697,7 +697,7 @@ Feature: XMLThreatProtection rejects XML payloads that exceed configured limits
     Scenario: A document within <ProcessingInstructionData>10</ProcessingInstructionData> reaches the backend
       When I send POST /xtp with body:
         """
-        <?xml-stylesheet href="a.xsl"?>
+        <?xml-stylesheet a.xsl?>
         <book/>
         """
       Then the response status is 200
