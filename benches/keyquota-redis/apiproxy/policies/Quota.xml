@@ -1,0 +1,12 @@
+<Quota name="Quota">
+  <Identifier ref="verifyapikey.Verify-API-Key.client_id"/>
+  <UseQuotaConfigInAPIProduct stepName="Verify-API-Key">
+    <DefaultConfig>
+      <Allow>1000000000</Allow>
+      <Interval>1</Interval>
+      <TimeUnit>hour</TimeUnit>
+    </DefaultConfig>
+  </UseQuotaConfigInAPIProduct>
+  <Distributed>true</Distributed>
+  <Synchronous>true</Synchronous>
+</Quota>

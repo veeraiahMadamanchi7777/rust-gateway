@@ -22,3 +22,12 @@ regex = "1"
 [workspace.lints.clippy]
 too_many_lines = "deny"
 cognitive_complexity = "deny"
+
+# The release build: one codegen unit and fat LTO trade build time for a
+# faster, smaller binary. Panics unwind (the default): a panic inside one
+# request's task is caught by tokio and fails that request alone, where
+# `panic = "abort"` would take the whole gateway down with it.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

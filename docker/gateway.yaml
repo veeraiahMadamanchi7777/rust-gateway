@@ -1,0 +1,12 @@
+# The container's configuration: both listeners on all interfaces, file
+# records under /home/nonroot/data (mount a volume there to keep
+# them), the admin token from GW_ADMIN_TOKEN.
+organization: acme
+traffic: {listen: 0.0.0.0:8080}
+management: {listen: 0.0.0.0:9080, admin_token_env: GW_ADMIN_TOKEN}
+data_dir: /home/nonroot/data
+store: {records: file, hot: memory}
+environments: [test]
+env_groups:
+  - {name: default, hostnames: [localhost, 127.0.0.1], environments: [test]}
+access_log: false

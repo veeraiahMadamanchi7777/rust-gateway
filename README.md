@@ -25,6 +25,17 @@ cargo test --workspace                      # the end-to-end tests use redis-ser
 ./scripts/check-sizes.sh                    # the project's file and function size rules
 ```
 
+The release profile uses fat LTO and one codegen unit (a slower build, a faster
+binary); panics unwind, so a panic fails one request rather than the process.
+
+```sh
+docker build -t rust-gateway .              # multi-stage; distroless runtime, about 57 MB
+docker run -p 8080:8080 -p 9080:9080 -e GW_ADMIN_TOKEN=change-me rust-gateway
+```
+
+The image runs `docker/gateway.yaml`: both listeners on all interfaces, file records
+under `/home/nonroot/data`.
+
 ## Run
 
 ```sh
