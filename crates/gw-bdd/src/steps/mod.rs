@@ -10,6 +10,7 @@ pub mod consumers;
 pub mod eventually;
 pub mod inline;
 pub mod management;
+pub mod matching;
 pub mod migration;
 pub mod requests;
 pub mod responses;

@@ -1,87 +1,195 @@
-use super::bindings;
+//! The JavaScript engines. An engine (a QuickJS runtime with the object
+//! model installed and one policy's program compiled) is built the first
+//! time a worker thread runs that policy and kept for the following
+//! requests, so a request pays for a function call and not for an engine.
+
+use super::error::{in_script, thrown, Thrown};
+use super::host::Session;
+use super::http_calls::HttpCalls;
+use super::program::Program;
 use gw_core::{Message, MessageContext};
-use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Function, Runtime, Value};
+use rquickjs::{CatchResultExt, Context, Ctx, Function, Persistent, Runtime, Value};
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock, Weak};
+use std::time::Instant;
 
-const PRELUDE: &str = include_str!("prelude.js");
-
-/// What a policy runs: its include files and main script in order, the
-/// `properties` object as JSON, and the time limit.
-pub struct Script {
-    pub sources: Vec<String>,
-    pub properties: String,
-    pub time_limit: Duration,
-}
+const PRELUDE: [&str; 4] = [
+    include_str!("prelude/model.js"),
+    include_str!("prelude/messages.js"),
+    include_str!("prelude/http.js"),
+    include_str!("prelude/run.js"),
+];
+/// The most memory one engine may use.
+const MEMORY_LIMIT: usize = 256 * 1024 * 1024;
 
 pub enum ScriptError {
     /// The script ran past the time limit and was stopped.
     TimeLimit,
-    /// The script threw, with the error as text.
-    Failed(String),
+    Thrown(Thrown),
 }
 
-/// Run a script against the message context. Changes the script made
-/// before failing are kept.
-pub fn run(script: &Script, policy: &str, ctx: &mut MessageContext) -> Result<(), ScriptError> {
-    // The script's native functions need shared ownership of the context
-    // while it runs; it is moved back out afterwards.
-    let placeholder = MessageContext::new(Message::default());
-    let shared = Rc::new(RefCell::new(std::mem::replace(ctx, placeholder)));
-    let started = Instant::now();
-    let result = evaluate(script, policy, shared.clone(), started);
-    *ctx = match Rc::try_unwrap(shared) {
-        Ok(cell) => cell.into_inner(),
-        Err(still_shared) => still_shared.borrow().clone(),
-    };
-    result.map_err(|error| match started.elapsed() > script.time_limit {
-        true => ScriptError::TimeLimit,
-        false => ScriptError::Failed(error),
-    })
+type Shared = Rc<RefCell<Option<Session>>>;
+
+/// Field order matters: the functions go before the context, the context
+/// before the runtime.
+struct Engine {
+    run: Persistent<Function<'static>>,
+    main: Persistent<Function<'static>>,
+    context: Context,
+    _runtime: Runtime,
+    session: Shared,
+    /// Milliseconds since `clock_start` after which the script is stopped.
+    deadline: Arc<AtomicU64>,
+    /// Dead once the policy this engine belongs to is dropped.
+    policy: Weak<()>,
 }
 
-fn evaluate(
-    script: &Script,
-    policy: &str,
-    shared: Rc<RefCell<MessageContext>>,
-    started: Instant,
-) -> Result<(), String> {
-    let runtime = Runtime::new().map_err(|e| e.to_string())?;
-    let limit = script.time_limit;
-    runtime.set_interrupt_handler(Some(Box::new(move || started.elapsed() > limit)));
-    let context = Context::full(&runtime).map_err(|e| e.to_string())?;
-    let policy = policy.to_string();
-    context.with(|js| {
-        let native = move |op: String, a: String, b: String, c: String| {
-            let mut ctx = shared.borrow_mut();
-            bindings::dispatch(&mut ctx, &policy, &op, [&a, &b, &c])
-        };
-        install(&js, native, &script.properties).map_err(|e| e.to_string())?;
-        for source in std::iter::once(PRELUDE).chain(script.sources.iter().map(String::as_str)) {
-            js.eval::<Value, _>(source).catch(&js).map_err(describe)?;
+thread_local! {
+    static ENGINES: RefCell<HashMap<u64, Engine>> = RefCell::new(HashMap::new());
+}
+
+fn millis_since_start(at: Instant) -> u64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    let start = *START.get_or_init(Instant::now);
+    at.saturating_duration_since(start).as_millis() as u64
+}
+
+/// The bridge function scripts reach the gateway through. An error of
+/// the object model comes back as text behind a NUL character.
+fn bridge(session: Shared) -> impl Fn(String, String, String, String) -> Option<String> {
+    move |op, a, b, c| {
+        let mut session = session.borrow_mut();
+        let session = session.as_mut()?;
+        match session.dispatch(&op, [&a, &b, &c]) {
+            Ok(result) => result.map(|json| json.to_string()),
+            Err(problem) => Some(format!("\0{problem}")),
         }
-        Ok(())
-    })
+    }
 }
 
-fn install<'js>(
-    js: &Ctx<'js>,
-    native: impl Fn(String, String, String, String) -> Option<String> + 'js,
-    properties: &str,
-) -> rquickjs::Result<()> {
+/// Evaluate as a classic script: not in strict mode, as scripts written
+/// for Apigee expect (a variable assigned without `var` becomes global).
+pub fn sloppy<'js, V: rquickjs::FromJs<'js>>(js: &Ctx<'js>, source: &str) -> rquickjs::Result<V> {
+    let mut options = rquickjs::context::EvalOptions::default();
+    options.strict = false;
+    js.eval_with_options(source, options)
+}
+
+fn install<'js>(js: &Ctx<'js>, program: &Program, session: Shared) -> rquickjs::Result<()> {
     let globals = js.globals();
-    globals.set("__gw", Function::new(js.clone(), native)?)?;
-    globals.set("__properties", properties)
+    globals.set("__gw", Function::new(js.clone(), bridge(session))?)?;
+    globals.set("__properties", program.properties.as_str())?;
+    js.eval::<Value, _>(PRELUDE.concat())?;
+    Ok(())
 }
 
-/// A thrown error as `Name: message`, the way a script author sees it.
-fn describe(error: CaughtError<'_>) -> String {
-    let CaughtError::Exception(exception) = &error else {
-        return error.to_string();
-    };
-    let name: String = exception
-        .get("name")
-        .unwrap_or_else(|_| "Error".to_string());
-    format!("{name}: {}", exception.message().unwrap_or_default())
+impl Engine {
+    fn build(program: &Program, policy: &Arc<()>) -> Result<Engine, Thrown> {
+        let internal = |e: rquickjs::Error| Thrown {
+            message: e.to_string(),
+            ..Thrown::default()
+        };
+        let runtime = Runtime::new().map_err(internal)?;
+        runtime.set_memory_limit(MEMORY_LIMIT);
+        let deadline = Arc::new(AtomicU64::new(u64::MAX));
+        let limit = deadline.clone();
+        let past = move || millis_since_start(Instant::now()) > limit.load(Ordering::Relaxed);
+        runtime.set_interrupt_handler(Some(Box::new(past)));
+        let context = Context::full(&runtime).map_err(internal)?;
+        let session = Shared::default();
+        let (run, main) = context.with(|js| {
+            let installed = install(&js, program, session.clone()).catch(&js);
+            installed.map_err(|e| thrown(&js, e, 0))?;
+            let run: Function = js.globals().get("__gwRun").map_err(internal)?;
+            let main = sloppy::<Function>(&js, program.text.as_str()).catch(&js);
+            let main = main.map_err(|e| in_script(&js, e))?;
+            Ok::<_, Thrown>((Persistent::save(&js, run), Persistent::save(&js, main)))
+        })?;
+        Ok(Engine {
+            run,
+            main,
+            context,
+            _runtime: runtime,
+            session,
+            deadline,
+            policy: Arc::downgrade(policy),
+        })
+    }
+
+    fn call(&self) -> Result<(), Thrown> {
+        self.context.with(|js| {
+            let functions = (
+                self.run.clone().restore(&js),
+                self.main.clone().restore(&js),
+            );
+            let (Ok(run), Ok(main)) = functions else {
+                return Err(Thrown::default());
+            };
+            let outcome = run.call::<_, ()>((main,)).catch(&js);
+            outcome.map_err(|e| in_script(&js, e))
+        })
+    }
+}
+
+/// This thread's engine for a program, taken out of the cache while it
+/// runs. Engines of policies that no longer exist are dropped on the way.
+fn take(program: &Program, policy: &Arc<()>) -> Result<Engine, Thrown> {
+    let cached = ENGINES.with(|engines| {
+        let mut engines = engines.borrow_mut();
+        engines.retain(|_, engine| engine.policy.strong_count() > 0);
+        engines.remove(&program.id)
+    });
+    match cached {
+        Some(engine) => Ok(engine),
+        None => Engine::build(program, policy),
+    }
+}
+
+/// Run a policy's program against the message context. Changes the
+/// script made before failing are kept.
+pub fn run(
+    program: &Program,
+    policy: (&str, &Arc<()>),
+    ctx: &mut MessageContext,
+) -> Result<(), ScriptError> {
+    let engine = take(program, policy.1).map_err(ScriptError::Thrown)?;
+    let deadline = Instant::now() + program.time_limit;
+    let http = ctx.services().ok().map(|services| services.http.clone());
+    let placeholder = MessageContext::new(Message::default());
+    *engine.session.borrow_mut() = Some(Session {
+        ctx: std::mem::replace(ctx, placeholder),
+        policy: policy.0.to_string(),
+        http: HttpCalls::new(http, program.time_limit),
+        deadline,
+    });
+    let limit = millis_since_start(deadline);
+    engine.deadline.store(limit, Ordering::Relaxed);
+    let outcome = engine.call();
+    engine.deadline.store(u64::MAX, Ordering::Relaxed);
+    if let Some(session) = engine.session.borrow_mut().take() {
+        *ctx = session.ctx;
+    }
+    match outcome {
+        Ok(()) => {}
+        // An engine stopped in the middle of a script is not used again.
+        Err(_) if Instant::now() > deadline => return Err(ScriptError::TimeLimit),
+        Err(thrown) => {
+            keep(program.id, engine);
+            return Err(ScriptError::Thrown(thrown));
+        }
+    }
+    keep(program.id, engine);
+    Ok(())
+}
+
+fn keep(id: u64, engine: Engine) {
+    ENGINES.with(|engines| engines.borrow_mut().insert(id, engine));
+}
+
+/// How many engines this thread holds (for tests and the benchmark).
+pub fn engines_on_this_thread() -> usize {
+    ENGINES.with(|engines| engines.borrow().len())
 }

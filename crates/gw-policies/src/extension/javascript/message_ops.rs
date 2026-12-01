@@ -2,7 +2,7 @@
 //! parameters) or `form` (form parameters); each has `.get` (every value
 //! of a name, as an array), `.set`, `.del` and `.names`. `f.get` and
 //! `f.set` read and write one field: `content`, `method`, `path`, `url`,
-//! `status` or `reason`.
+//! `status` or `reason` (`url` is handled in `variables.rs`).
 
 use gw_core::Message;
 use gw_kit::form;
