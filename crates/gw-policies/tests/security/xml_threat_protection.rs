@@ -156,8 +156,7 @@ async fn a_very_deep_document_is_refused_instead_of_exhausting_the_stack() {
     let unlimited = policy("<XMLThreatProtection name='XML-Threat-Protection-1'/>");
     screen(&unlimited, nested(1000).as_bytes()).await.unwrap();
     for depth in [1001, 50_000] {
-        let body =
-            format!("<r>\n</r>\n{}", nested(depth)).replacen("<r>\n</r>\n", "<!-- c\n -->\n", 1);
+        let body = format!("<!-- c\n -->\n{}", nested(depth));
         let fault = screen(&unlimited, body.as_bytes()).await.unwrap_err();
         assert_eq!(fault.code, "steps.xmlthreatprotection.ExecutionFailed");
         assert!(fault.message.ends_with("Exceeded node depth at line 3"));
