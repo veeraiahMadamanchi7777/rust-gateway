@@ -23,6 +23,9 @@ pub struct Instance {
     pub progress: FeedProgress,
     /// The loader behind the snapshot.
     pub loader: Arc<StoreLoader>,
+    /// The record store, for tests that write records the management
+    /// API does not serve yet.
+    pub entities: Arc<dyn gw_core::ports::EntityStore>,
     server: ServerHandle,
     tasks: Vec<JoinHandle<()>>,
 }
@@ -122,9 +125,17 @@ impl Instance {
             management: management_addr,
             progress,
             loader,
+            entities: stores.entities.clone(),
             server,
             tasks,
         })
+    }
+
+    /// Stop accepting traffic, let the requests in flight finish for up
+    /// to `grace`, then close what is left and stop the background work.
+    pub async fn shutdown(&self, grace: std::time::Duration) {
+        self.server.shutdown_gracefully(grace).await;
+        self.tasks.iter().for_each(JoinHandle::abort);
     }
 
     pub fn stop(self) {

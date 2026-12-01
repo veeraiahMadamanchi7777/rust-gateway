@@ -1,9 +1,11 @@
 //! What happens between the proxy request flows and the proxy response
 //! flows: the target endpoint's flows and the backend call.
 
+use super::buffering;
 use super::exchange::{Flight, Stage, State};
 use super::skip::skipping;
 use crate::deployment::compiled::{CompiledRoute, Destination};
+use crate::target::Call;
 use gw_core::Fault;
 
 pub async fn forward(
@@ -14,8 +16,9 @@ pub async fn forward(
     match route.map(|r| &r.destination) {
         None | Some(Destination::Null) => Ok(()),
         Some(Destination::Url(target)) => {
-            let http = flight.env.services.http.clone();
-            target.send(http.as_ref(), &mut state.ctx).await
+            buffering::target_request(flight, state, None).await?;
+            let (env, ctx, bodies) = (flight.env, &mut state.ctx, &mut state.bodies);
+            target.send(Call { env, ctx, bodies }).await
         }
         Some(Destination::Endpoint(index)) => target_leg(flight, state, *index).await,
     }
@@ -25,6 +28,7 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
     let (env, target) = (flight.env, &flight.proxy.target_endpoints[index]);
     state.target = Some(index);
     state.enter(Stage::TargetRequest);
+    buffering::target_request(flight, state, target.connection.properties()).await?;
     state.ctx.set("target.name", target.name.as_str());
     state.ctx.set("route.target", target.name.as_str());
     env.run_hook(&env.hooks.pre_target, &mut state.ctx).await?;
@@ -34,7 +38,8 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
         .request(flight.runner, chosen, &mut state.ctx)
         .await?;
     if !skipping(&state.ctx) {
-        target.connection.send(env, &mut state.ctx).await?;
+        let (ctx, bodies) = (&mut state.ctx, &mut state.bodies);
+        target.connection.send(env, ctx, bodies).await?;
     }
     state.enter(Stage::TargetResponse);
     state.ctx.in_response = true;

@@ -79,6 +79,21 @@ const TARGET_ENDPOINT: &[&str] = &[
     "LocalTargetConnection",
     "APIProxy",
     "ProxyEndpoint",
+    "SSLInfo",
+    "Enabled",
+    "Enforce",
+    "TrustStore",
+    "ClientAuthEnabled",
+    "KeyStore",
+    "KeyAlias",
+    "IgnoreValidationErrors",
+    "Ciphers",
+    "Cipher",
+    "Protocols",
+    "Protocol",
+    "CommonName",
+    "CommonName@wildcardMatch",
+    "UseTargetServerSSLInfo",
 ];
 
 /// The `<HTTPTargetConnection>` properties the runtime applies.
@@ -88,17 +103,54 @@ const TARGET_PROPERTIES: &[&str] = &[
     "success.codes",
     "target.copy.pathsuffix",
     "target.copy.queryparams",
+    "keepalive.timeout.millis",
+    "request.retain.headers",
+    "request.retain.headers.enabled",
+    "response.retain.headers",
+    "response.retain.headers.enabled",
+    "retain.queryparams",
+    "retain.queryparams.enabled",
+    "request.streaming.enabled",
+    "response.streaming.enabled",
+    "response.payload.parse.limit",
+    "allow.tls.session.resumption",
+    "use.proxy.host.header.with.target.uri",
+    // Hybrid's forward proxy: there is none here.
+    "use.proxy",
+    "use.proxy.tunneling",
 ];
 
-fn unapplied_properties(endpoint: &Element) -> Vec<String> {
-    let connection = endpoint.child("HTTPTargetConnection");
+/// The documented `<HTTPProxyConnection>` properties the runtime does
+/// not apply. `api.timeout`, `X-Forwarded-For`, the streaming switches
+/// and `request.payload.parse.limit` are applied; names outside Apigee's
+/// endpoint properties reference are not judged.
+const PROXY_UNAPPLIED: &[&str] = &[
+    "compression.algorithm",
+    "HTTPHeader.allowDuplicates",
+    "HTTPHeader.multiValued",
+    "request.queryparams.ignore.content.type.charset",
+];
+
+fn property_names<'a>(endpoint: &'a Element, parent: &str) -> impl Iterator<Item = &'a str> {
+    let connection = endpoint.child(parent);
     let properties = connection.and_then(|c| c.child("Properties"));
     let all = properties
         .into_iter()
         .flat_map(|p| p.children_named("Property"));
-    let names = all.filter_map(|p| p.attr("name"));
-    let unknown = names.filter(|name| !TARGET_PROPERTIES.contains(name));
-    unknown.map(|name| format!("property `{name}`")).collect()
+    all.filter_map(|p| p.attr("name"))
+}
+
+fn unapplied_properties(endpoint: &Element, role: Role) -> Vec<String> {
+    let names: Vec<&str> = match role {
+        Role::ProxyEndpoint => property_names(endpoint, "HTTPProxyConnection")
+            .filter(|name| PROXY_UNAPPLIED.contains(name))
+            .collect(),
+        _ => property_names(endpoint, "HTTPTargetConnection")
+            .filter(|name| !TARGET_PROPERTIES.contains(name))
+            .collect(),
+    };
+    let named = names.iter().map(|name| format!("property `{name}`"));
+    named.collect()
 }
 
 fn ignored(doc: &Document) -> Vec<String> {
@@ -109,8 +161,8 @@ fn ignored(doc: &Document) -> Vec<String> {
     };
     let reads: Vec<&'static str> = FLOWS.iter().chain(own).copied().collect();
     let mut found = unread_in(&doc.element, &reads);
-    if doc.role == Role::TargetEndpoint {
-        found.extend(unapplied_properties(&doc.element));
+    if doc.role != Role::SharedFlow {
+        found.extend(unapplied_properties(&doc.element, doc.role));
     }
     found
 }

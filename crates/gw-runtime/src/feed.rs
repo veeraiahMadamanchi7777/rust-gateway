@@ -54,6 +54,7 @@ fn affects_snapshot(change: &Change) -> bool {
             | TargetServer
             | FlowHook
             | Reference
+            | Keystore
             | EnvGroup
             | EnvGroupAttachment
             | Environment

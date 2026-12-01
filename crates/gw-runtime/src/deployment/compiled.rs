@@ -1,5 +1,6 @@
 //! A bundle after compilation: every step holds its built policy.
 
+use super::proxy_properties::ProxyProperties;
 use crate::router::BasePath;
 use crate::target::{Connection, HttpTarget};
 use gw_core::Policy;
@@ -50,7 +51,7 @@ pub enum Destination {
     /// Index into the proxy's target endpoints.
     Endpoint(usize),
     /// A URL called directly, with no target endpoint flows.
-    Url(HttpTarget),
+    Url(Box<HttpTarget>),
     Null,
 }
 
@@ -68,6 +69,7 @@ pub struct CompiledProxyEndpoint {
     pub post_client: Vec<CompiledStep>,
     pub faults: FaultHandling,
     pub routes: Vec<CompiledRoute>,
+    pub properties: ProxyProperties,
 }
 
 pub struct CompiledTargetEndpoint {

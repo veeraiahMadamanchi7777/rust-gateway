@@ -1126,6 +1126,8 @@ dependencies = [
  "arc-swap",
  "async-trait",
  "bytes",
+ "futures-util",
+ "gw-bdd",
  "gw-bundle",
  "gw-core",
  "gw-expr",
@@ -1142,7 +1144,9 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -1170,8 +1174,10 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "rcgen",
  "serde_json",
  "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]
@@ -2979,6 +2985,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "futures-util",
  "libc",
  "pin-project-lite",
  "tokio",

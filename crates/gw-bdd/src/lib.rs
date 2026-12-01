@@ -17,6 +17,7 @@ mod reroute;
 mod runner;
 mod second;
 pub mod steps;
+mod tls_fixture;
 mod world;
 
 pub use conformance::{unsourced, unsourced_in};
@@ -28,4 +29,5 @@ pub use reply::Reply;
 pub use reroute::Reroute;
 pub use runner::{run, KNOWN_GAP};
 pub use second::Second;
+pub use tls_fixture::TlsFixture;
 pub use world::GatewayWorld;

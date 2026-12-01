@@ -45,6 +45,14 @@ pub struct GatewayWorld {
     /// the scenario wrote.
     pub applied: Option<Result<gateway::apply::Applied, String>>,
     pub config_dir: Option<tempfile::TempDir>,
+    /// Things a step started that must live as long as the scenario.
+    kept: Vec<Box<dyn std::any::Any + Send>>,
+    /// The test CA and TLS backend of a TLS scenario.
+    pub tls: crate::tls_fixture::TlsFixture,
+    /// How long the last shutdown took, and whether the request in
+    /// flight during it got no response.
+    pub shutdown_took: Option<std::time::Duration>,
+    pub in_flight_cut_off: bool,
 }
 
 impl std::fmt::Debug for GatewayWorld {
@@ -90,6 +98,11 @@ impl GatewayWorld {
         let rows = table.rows.iter().filter(|row| row[0] != "name");
         rows.map(|row| (self.expand(&row[0]), self.expand(&row[1])))
             .collect()
+    }
+
+    /// Keep `thing` alive until the scenario ends.
+    pub fn keep(&mut self, thing: Box<dyn std::any::Any + Send>) {
+        self.kept.push(thing);
     }
 
     pub fn last_response(&self) -> &Reply {

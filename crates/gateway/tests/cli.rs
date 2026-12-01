@@ -138,9 +138,9 @@ fn migrate_check_exits_0_for_a_bundle_that_works_unchanged() {
 
 #[test]
 fn migrate_check_names_what_is_not_supported_and_exits_1() {
-    let (code, out) = gateway(&["migrate-check", &compat("mtls-backend")]);
+    let (code, out) = gateway(&["migrate-check", &compat("orders-v1")]);
     assert_eq!(code, Some(1), "{out}");
-    assert!(out.contains("HTTPTargetConnection/SSLInfo"), "{out}");
+    assert!(out.contains("Quota/Distributed"), "{out}");
     assert!(out.contains("1 partially supported"), "{out}");
 }
 

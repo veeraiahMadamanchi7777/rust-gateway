@@ -31,9 +31,17 @@ pub struct GatewayConfig {
     /// so a lost announcement is caught. 0 turns the check off.
     #[serde(default = "default_version_check")]
     pub version_check_seconds: u64,
+    /// On SIGTERM or SIGINT, how long requests in flight may take to
+    /// finish before their connections are closed.
+    #[serde(default = "default_grace")]
+    pub shutdown_grace_seconds: u64,
 }
 
 fn default_version_check() -> u64 {
+    30
+}
+
+fn default_grace() -> u64 {
     30
 }
 
