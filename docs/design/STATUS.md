@@ -134,6 +134,12 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 - Behaviour scenarios (`BDD.md`) with the shared harness in `gw-bdd`; `@known-gap`
   scenarios are reported but not required to pass.
 
+## Not planned
+
+- **JavaCallout** (running Java classes from a bundle) will not be built: the gateway does
+  not embed a JVM. A bundle that uses one is refused by `validate` and `migrate-check` as an
+  unknown policy kind. Custom logic goes in the JavaScript policy, which stays.
+
 ## Known gaps
 
 Runtime
