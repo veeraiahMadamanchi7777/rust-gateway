@@ -152,10 +152,7 @@ fn deployment_errors_are_reported_when_the_policy_is_built() {
     let nothing = config_error("extract_variables/nothing.xml");
     assert!(nothing.contains("NothingToExtract"), "{nothing}");
     let bad_path = config_error("extract_variables/bad_json_path.xml");
-    assert!(
-        bad_path.contains("JSONPathCompilationFailed"),
-        "{bad_path}"
-    );
+    assert!(bad_path.contains("JSONPathCompilationFailed"), "{bad_path}");
 }
 
 const ORDER: &str = r#"<order xmlns="urn:orders" id="42"><name>desk</name>
