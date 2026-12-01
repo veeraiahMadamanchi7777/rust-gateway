@@ -199,7 +199,7 @@ Feature: OAuthV2 authorization code and implicit grants
     # Apigee: reference/policies/oauthv2-policy#stateelement
     # Apigee: security/oauth/access-tokens#requestinganauthorizationcode-optionalparameters
     @assumed
-    # Assumed: the state "is sent back with the response"; that it is the redirect's state parameter is RFC 6749.
+    # Assumed: the pages say the state "will be sent back with the response" but not where; the redirect's state query parameter (RFC 6749 4.1.2) is assumed.
     Scenario: The state named by <State> is sent back on the redirect
       Given this policy XML:
         """
@@ -263,7 +263,7 @@ Feature: OAuthV2 authorization code and implicit grants
       And the response JSON at "grant_type" is "authorization_code"
 
     @assumed
-    # Assumed: a code works once (RFC 6749 4.1.2); the Apigee pages do not say what a second use gets, so the invalid-code error is expected.
+    # Assumed: no page says a code is single-use (RFC 6749 4.1.2 does); a second use gets the documented invalid-code error.
     Scenario: A code cannot be used twice
       Given the request body is:
         """
@@ -305,7 +305,7 @@ Feature: OAuthV2 authorization code and implicit grants
 
     # Apigee: reference/policies/oauthv2-policy#expiresinelement
     @assumed
-    # Assumed: the pages do not give the default lifetime of a code (ten minutes here) or the error for an expired one (the invalid-code error here).
+    # Assumed: the default code lifetime is "configured at the system level" and not published (ten minutes here); the error for an expired code is not named.
     Scenario: A code stops working when it has expired
       Given the clock advances 11 minutes
       When I send POST /oauth/token with body:
@@ -316,7 +316,7 @@ Feature: OAuthV2 authorization code and implicit grants
       And the response JSON at "Error" is "Invalid Authorization Code"
 
     @assumed
-    # Assumed: a code belongs to the client it was issued to (RFC 6749 4.1.3); another client gets the invalid-code error.
+    # Assumed: no page says a code is bound to the app it was issued to (RFC 6749 4.1.3); another app gets the documented invalid-code error.
     Scenario: Another app cannot use the code
       Given the request header "Authorization" is "Basic ${no-callback.basic}"
       When I send POST /oauth/token with body:

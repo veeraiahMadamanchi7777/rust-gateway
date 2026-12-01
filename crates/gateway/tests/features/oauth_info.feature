@@ -291,8 +291,8 @@ Feature: GetOAuthV2Info, SetOAuthV2Info and DeleteOAuthV2Info
       And the response JSON at "token.client_id" is "${key}"
 
     # Apigee: reference/policies/get-oauth-v2-info-policy
-    @assumed
-    # Assumed: "an access token must be valid or the policy will throw an invalid_access_token error"; a revoked token is taken as not valid.
+    # Apigee: reference/policies/get-oauth-v2-info-policy#ignoreaccesstokenstatuselement
+    # Apigee: reference/policies/get-oauth-v2-info-policy#runtime-errors
     Scenario: A revoked access token raises invalid_access_token
       When I send POST /oauth/revoke?token=${token}
       And I send GET /oauth/info?access_token=${token}
@@ -499,8 +499,7 @@ Feature: GetOAuthV2Info, SetOAuthV2Info and DeleteOAuthV2Info
       And the fault name is "access_token_expired"
 
     # Apigee: reference/policies/set-oauth-v2-info-policy
-    @assumed
-    # Assumed: "the access token referenced must be valid and in an approved state"; a revoked one gets the invalid-token fault.
+    # Apigee: reference/policies/set-oauth-v2-info-policy#runtime-errors
     Scenario: A revoked token cannot be changed
       When I send POST /oauth/revoke?token=${token}
       And I send POST /oauth/set?access_token=${token}

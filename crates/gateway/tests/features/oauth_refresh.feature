@@ -266,7 +266,7 @@ Feature: OAuthV2 RefreshAccessToken, RFC-compliant responses and third-party tok
 
     # Apigee: reference/policies/oauth-http-status-code-reference#refreshtoken-invalidscope
     @assumed
-    # Assumed: the page gives the error but not its cause; here it is a requested scope the refresh token does not hold.
+    # Assumed: the reference gives the Invalid Scope body but not its cause; a requested scope outside the refresh token's scopes is assumed to be it (RFC 6749 6).
     Scenario: A refresh that asks for a scope the token does not hold gets Invalid Scope
       Given this policy XML:
         """

@@ -295,8 +295,7 @@ Feature: OAuthV2 VerifyAccessToken, InvalidateToken and ValidateToken
 
     # Apigee: reference/policies/oauthv2-policy#cache_expiry
     @assumed
-    # Assumed: the page asks for a positive, nonzero integer but names no
-    # error; 0 refuses the deployment.
+    # Assumed: the page allows only positive integers (1 to 180) but lists no deployment error for others; 0 is refused at deployment.
     Scenario: A CacheExpiryInSeconds of 0 refuses the deployment
       Given an OAuthV2 policy "OA-Verify" holding "<Operation>VerifyAccessToken</Operation><CacheExpiryInSeconds>0</CacheExpiryInSeconds>"
       When I deploy the inline bundle to "test"

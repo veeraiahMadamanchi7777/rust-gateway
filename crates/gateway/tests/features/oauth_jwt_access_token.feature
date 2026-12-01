@@ -319,7 +319,7 @@ Feature: OAuthV2 JWT access tokens
 
     # Apigee: security/oauth/using-jwt-oauth#payload
     @assumed
-    # Assumed: the page does not name the fault for a JWT past its exp claim; the expired-token fault of VerifyAccessToken is expected.
+    # Assumed: the exp claim makes the token "considered invalid" but the JWT verification errors name no expiry fault; access_token_expired (401) of VerifyAccessToken is assumed.
     Scenario: A JWT access token stops working after its expiry
       Given the clock advances 31 minutes
       When I send GET /oauth/resource
@@ -329,7 +329,7 @@ Feature: OAuthV2 JWT access tokens
     # Apigee: security/oauth/using-jwt-oauth#usage-notes
     # Apigee: security/oauth/validating-and-invalidating-access-tokens#revokingaccessandrefreshtokens-tokenstokenelement
     @assumed
-    # Assumed: InvalidateToken on a JWT access token is "a runtime error"; which one is not said (the invalid-token fault here).
+    # Assumed: "A runtime error will occur" for InvalidateToken on a JWT, but its fault and status are not named (401 here); that the JWT stays valid is documented.
     Scenario: A JWT access token cannot be revoked
       When I send POST /oauth/revoke?token=${jwt}
       Then the response status is 401
