@@ -163,8 +163,7 @@ Feature: Apigee-style bundles deploy and run unchanged
 
   Rule: soap-orders (ExtractVariables XMLPayload)
 
-    @known-gap @gap-extractvariables-xmlpayload
-    # Apigee: reference/policies/extract-variables-policy#xmlpayload
+    # Apigee: reference/policies/extract-variables-policy#xmlpayloadelement
     Scenario: A value is extracted from a SOAP body with XPath
       Given the Apigee bundle "compat/soap-orders" is deployed to "test"
       And the request header "Content-Type" is "text/xml"
@@ -178,8 +177,7 @@ Feature: Apigee-style bundles deploy and run unchanged
       And the backend received a request with header "X-Order-Id" equal to "42"
 
     @gateway-only
-    Scenario: The unsupported element is named
+    Scenario: The XMLPayload policy is listed as supported
       When I run migrate-check on "compat/soap-orders"
-      Then the migration report lists "EV-SoapAction" as "unsupported"
-      And the migration report mentions "XMLPayload"
-      And the migrate-check exit code is 1
+      Then the migration report lists "EV-SoapAction" as "supported"
+      And the migrate-check exit code is 0

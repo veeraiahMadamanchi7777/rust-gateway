@@ -99,6 +99,7 @@ async fn json_can_be_read_from_a_string_variable() {
 #[tokio::test]
 async fn clear_payload_empties_the_source_after_extraction() {
     let mut ctx = ctx();
+    ctx.request.headers.set("Content-Type", "application/json");
     ctx.request.body = br#"{"name": "x"}"#.to_vec();
     ev("clear_payload").execute(&mut ctx).await.unwrap();
     assert_eq!(var(&ctx, "name").as_deref(), Some("x"));
@@ -134,6 +135,7 @@ async fn runtime_faults_follow_the_error_reference() {
         "steps.extractvariables.JsonPathParsingFailure"
     );
     let mut cast = ctx();
+    cast.request.headers.set("Content-Type", "application/json");
     cast.request.body = br#"{"name": "abc"}"#.to_vec();
     assert_eq!(
         fault_code("json_bad_cast", &mut cast).await,
@@ -150,5 +152,39 @@ fn deployment_errors_are_reported_when_the_policy_is_built() {
     let nothing = config_error("extract_variables/nothing.xml");
     assert!(nothing.contains("NothingToExtract"), "{nothing}");
     let bad_path = config_error("extract_variables/bad_json_path.xml");
-    assert!(bad_path.contains("<JSONPath>"), "{bad_path}");
+    assert!(
+        bad_path.contains("JSONPathCompilationFailed"),
+        "{bad_path}"
+    );
+}
+
+const ORDER: &str = r#"<order xmlns="urn:orders" id="42"><name>desk</name>
+  <item>a</item><item>b</item><total>12.5</total></order>"#;
+
+fn xml_request(content_type: &str) -> MessageContext {
+    let mut ctx = ctx();
+    ctx.request.headers.set("Content-Type", content_type);
+    ctx.request.body = ORDER.as_bytes().to_vec();
+    ctx
+}
+
+#[tokio::test]
+async fn xpaths_extract_typed_values_from_an_xml_payload() {
+    let mut ctx = xml_request("application/soap+xml; charset=utf-8");
+    ev("xml").execute(&mut ctx).await.unwrap();
+    assert_eq!(ctx.get("id"), Some(Value::Int(42)));
+    assert_eq!(ctx.get("name"), Some(Value::from("desk")));
+    assert_eq!(ctx.get("many"), Some(Value::Bool(true)));
+    assert_eq!(ctx.get("present"), Some(Value::Bool(true)), "the default");
+    assert_eq!(ctx.get("total"), Some(Value::Float(12.5)));
+    let items = var(&ctx, "items").unwrap();
+    assert!(items.starts_with("<item") && items.ends_with("b</item>"));
+    assert_eq!(ctx.get("absent"), None);
+}
+
+#[tokio::test]
+async fn xml_is_not_read_without_an_xml_content_type() {
+    let mut ctx = xml_request("text/plain");
+    ev("xml").execute(&mut ctx).await.unwrap();
+    assert_eq!(ctx.get("name"), None);
 }
