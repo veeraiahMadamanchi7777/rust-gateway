@@ -270,12 +270,11 @@ files. Details of each:
   `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs`. The plugin's `-Dapigee.config.options`
   (create / update / delete / sync) are not modelled: `apply` always creates or updates.
 - **Lost work.** The session's management API work against the Apigee REST reference
-  (its item c) was written in two local worktrees and never pushed; the container has
-  since been reclaimed. Not built, so still open: developer apps and app keys checked
-  against the reference, debug sessions over the API, environment update and
-  properties, caches, references, keystores and aliases, resource files, AppGroups,
-  developer and API product attributes, `pageSize` / `pageToken` paging. Its held-back
-  `apply` scenarios were lost with it. The session never wrote its final report.
+  was never pushed and was lost. Rebuilt since by the management API session
+  (`claude/t1b-management-api`): keystores and aliases, references, their `apply`, paging,
+  developer apps and keys against the reference, developer, app and API product attributes.
+  Still open: debug sessions over the API, environment update and properties, caches,
+  resource files, AppGroups.
 - Contract additions: `gw_core::ports::EntityKind::{Keystore, KeystoreAlias, Cache,
   AppGroup, ResourceFile, MgmtToken}`; `gw_runtime::{Rebuild,
   SnapshotLoader::apply_scoped, DeploymentBuilder::rebuild}`; `gw_kit::kvm_cache`;

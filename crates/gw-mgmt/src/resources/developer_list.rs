@@ -66,7 +66,7 @@ pub async fn list(
     all.sort_by(|a, b| a.email.cmp(&b.email));
     let page = paging.page(all, |d| d.email.as_str(), MAX_DEVELOPERS, MAX_DEVELOPERS)?;
     let shown = |d: Developer| match expand {
-        true => json!(d),
+        true => super::view::developer(&d),
         false => json!({"email": d.email}),
     };
     let developers: Vec<Value> = page.into_iter().map(shown).collect();

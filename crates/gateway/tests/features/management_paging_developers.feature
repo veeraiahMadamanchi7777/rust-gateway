@@ -50,6 +50,7 @@ Feature: Paging and expanding developers and their apps
     When I call the management API GET /developers?expand=true
     Then the management API JSON at "developer[0].email" is "alice@example.com"
     And the management API JSON at "developer[0].status" is "active"
+    And the management API JSON at "developer[0].createdAt" is a string of digits
 
   # Apigee: reference/apis/apigee/rest/v1/organizations.developers/list#query-parameters
   Scenario: ids lists only the developers named by id

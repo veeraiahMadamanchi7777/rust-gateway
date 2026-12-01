@@ -1,30 +1,22 @@
 //! `developers/{developer}/apps`. Creating an app generates its first key,
 //! associated with the app's API products.
 
-use super::{consumers, new_key};
+use super::{consumers, new_key, view};
 use crate::error::{ApiError, ApiResult};
 use crate::ids;
 use crate::path::{check_org, org};
 use crate::records;
 use crate::state::MgmtState;
-use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::extract::{Path, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use gw_core::ports::EntityKind;
 use gw_kit::entities::{key, App, Attribute};
-use serde::Deserialize;
 use serde_json::Value;
 
 type OneApp = Path<(String, String, String)>;
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct Action {
-    action: String,
-}
-
-fn attributes(body: &Value) -> Vec<Attribute> {
+pub fn attributes(body: &Value) -> Vec<Attribute> {
     serde_json::from_value(body["attributes"].clone()).unwrap_or_default()
 }
 
@@ -32,7 +24,7 @@ async fn create(
     State(s): State<MgmtState>,
     Path((o, d)): Path<(String, String)>,
     Json(body): Json<Value>,
-) -> ApiResult<Json<App>> {
+) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let name = body["name"].as_str().filter(|n| !n.is_empty());
     let name = name.ok_or_else(|| ApiError::invalid("an app needs a name"))?;
@@ -66,51 +58,15 @@ async fn create(
         developer.version,
     )
     .await?;
-    Ok(Json(app))
+    Ok(Json(view::app(&app)))
 }
 
-async fn one(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResult<Json<App>> {
+async fn one(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
-    Ok(Json(consumers::app(&s, &d, &a).await?.1.body))
+    Ok(Json(view::app(&consumers::app(&s, &d, &a).await?.1.body)))
 }
 
-async fn update(
-    State(s): State<MgmtState>,
-    Path((o, d, a)): OneApp,
-    Json(body): Json<Value>,
-) -> ApiResult<Json<App>> {
-    check_org(&s, &o)?;
-    let (_, mut current) = consumers::app(&s, &d, &a).await?;
-    let app = &mut current.body;
-    if let Some(url) = body["callbackUrl"].as_str() {
-        app.callback_url = url.to_string();
-    }
-    if body.get("attributes").is_some() {
-        app.attributes = attributes(&body);
-    }
-    if body.get("scopes").is_some() {
-        app.scopes = new_key::names(&body["scopes"]);
-    }
-    app.last_modified_at = ids::now_millis();
-    consumers::save_app(&s, app, Some(current.version)).await?;
-    Ok(Json(current.body))
-}
-
-/// `POST .../apps/{app}?action=approve|revoke`.
-async fn set_status(
-    State(s): State<MgmtState>,
-    Path((o, d, a)): OneApp,
-    Query(q): Query<Action>,
-) -> ApiResult<StatusCode> {
-    check_org(&s, &o)?;
-    let status = consumers::status_for(&q.action)?;
-    let (_, mut current) = consumers::app(&s, &d, &a).await?;
-    current.body.status = status.to_string();
-    consumers::save_app(&s, &current.body, Some(current.version)).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn delete(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResult<Json<App>> {
+async fn delete(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let (developer, current) = consumers::app(&s, &d, &a).await?;
     gw_kit::entities::delete_app(s.entities.as_ref(), &o, &current.body).await?;
@@ -124,7 +80,7 @@ async fn delete(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResul
         developer.version,
     )
     .await?;
-    Ok(Json(current.body))
+    Ok(Json(view::app(&current.body)))
 }
 
 pub fn routes() -> Router<MgmtState> {
@@ -135,6 +91,9 @@ pub fn routes() -> Router<MgmtState> {
         )
         .route(
             &org("/developers/{developer}/apps/{app}"),
-            get(one).put(update).post(set_status).delete(delete),
+            get(one)
+                .put(super::app_update::update)
+                .post(super::app_update::post)
+                .delete(delete),
         )
 }

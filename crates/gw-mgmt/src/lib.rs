@@ -42,6 +42,7 @@ pub fn router(state: MgmtState) -> Router {
         .merge(developers::routes())
         .merge(apps::routes())
         .merge(app_keys::routes())
+        .merge(attributes::routes())
         .merge(keystores::routes())
         .merge(keystore_aliases::routes())
         .merge(references::routes())

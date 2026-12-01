@@ -25,6 +25,7 @@ pub mod management_lists;
 pub mod matching;
 pub mod metrics;
 pub mod mgmt_forms;
+pub mod mgmt_json_checks;
 pub mod mgmt_tokens;
 pub mod migration;
 pub mod oauth_consumers;

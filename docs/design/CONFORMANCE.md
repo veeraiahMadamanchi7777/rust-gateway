@@ -1121,6 +1121,30 @@ the `EntityKind::Reference` record (`gw_kit::entities::Reference`) the runtime r
 | `envgroups`: `pageSize` (default 25), `pageToken`, `nextPageToken` | covered: `management_page_tokens.feature` |
 | A page token this API did not give out | covered, `@assumed` (400) |
 
+## Management API: developer apps, keys and attributes (`reference/apis/apigee/rest/v1/organizations.developers.apps`, `...apps.keys`, `...keys.apiproducts`, `...attributes`)
+
+Scenarios are in `management_developer_apps.feature`, `management_app_keys.feature` and
+`management_attributes.feature`.
+
+| Behaviour | Status |
+|---|---|
+| `apps.create`: a key for the `apiProducts`, `keyExpiresIn` (ms), `callbackUrl`, `attributes`; the app and key `approved` | covered |
+| `int64` fields (`createdAt`, `lastModifiedAt`, `issuedAt`, `expiresAt`) as strings, for apps, keys and developers | covered |
+| `apps.update`: attributes replaced; a new API product gets a new key; the name and scopes cannot change | covered (refusing a change is `@assumed`, 400) |
+| `generateKeyPairOrUpdateDeveloperAppStatus`: `action=approve/revoke` answers 204; a revoked app's keys stop working | covered |
+| Without `action`: a new key pair, attributes and callback URL replaced | covered |
+| `apps.get`, `apps.delete` | covered |
+| `apps.list` | see the paging table |
+| `keys.create`: starts `approved` whatever `status` says, no API products; letters, numbers, `_`, `-` only | covered (status of a refusal `@assumed`) |
+| `keys.updateDeveloperAppKey`: adds API products, replaces attributes, sets scopes; `action` approves or revokes and returns the key | covered |
+| `keys.replaceDeveloperAppKey`: replaces the scopes | covered |
+| Scopes "must already be defined for the API product" | not-supported: not checked |
+| `keys.get`, `keys.delete` | covered |
+| `keys.apiproducts.updateDeveloperAppKeyApiProduct` (`approve` / `revoke`, empty object); `keys.apiproducts.delete` (returns the key) | covered |
+| Attributes of developers, apps and API products: list, replace all (POST), get, update, delete one | covered |
+| Developers hold at most 18 custom attributes | covered (status `@assumed`, 400) |
+| "Attributes are cached for 180 seconds" | not-covered: attribute writes are seen at once |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,

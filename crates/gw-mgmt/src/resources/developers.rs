@@ -1,6 +1,6 @@
 //! `developers`: addressed by email or developer id.
 
-use super::consumers;
+use super::{consumers, view};
 use crate::error::{ApiError, ApiResult};
 use crate::ids;
 use crate::path::{check_org, org};
@@ -13,6 +13,7 @@ use axum::{Json, Router};
 use gw_core::ports::EntityKind;
 use gw_kit::entities::{key, Developer};
 use serde::Deserialize;
+use serde_json::Value;
 
 type OneDeveloper = Path<(String, String)>;
 
@@ -26,7 +27,7 @@ async fn create(
     State(s): State<MgmtState>,
     Path(o): Path<String>,
     Json(mut body): Json<Developer>,
-) -> ApiResult<Json<Developer>> {
+) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     if body.email.is_empty() {
         return Err(ApiError::invalid("a developer needs an email"));
@@ -46,19 +47,21 @@ async fn create(
         &body,
     )
     .await?;
-    Ok(Json(body))
+    Ok(Json(view::developer(&body)))
 }
 
-async fn one(State(s): State<MgmtState>, Path((o, d)): OneDeveloper) -> ApiResult<Json<Developer>> {
+async fn one(State(s): State<MgmtState>, Path((o, d)): OneDeveloper) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
-    Ok(Json(consumers::developer(&s, &d).await?.body))
+    Ok(Json(view::developer(
+        &consumers::developer(&s, &d).await?.body,
+    )))
 }
 
 async fn update(
     State(s): State<MgmtState>,
     Path((o, d)): OneDeveloper,
     Json(body): Json<Developer>,
-) -> ApiResult<Json<Developer>> {
+) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let mut current = consumers::developer(&s, &d).await?;
     let developer = &mut current.body;
@@ -75,7 +78,7 @@ async fn update(
         current.version,
     )
     .await?;
-    Ok(Json(current.body))
+    Ok(Json(view::developer(&current.body)))
 }
 
 /// `POST developers/{d}?action=active|inactive` (setDeveloperStatus).
@@ -101,10 +104,7 @@ async fn set_status(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn delete(
-    State(s): State<MgmtState>,
-    Path((o, d)): OneDeveloper,
-) -> ApiResult<Json<Developer>> {
+async fn delete(State(s): State<MgmtState>, Path((o, d)): OneDeveloper) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let current = consumers::developer(&s, &d).await?.body;
     for app in consumers::apps_of(&s, &current.developer_id).await? {
@@ -115,7 +115,7 @@ async fn delete(
         &key(&o, EntityKind::Developer, &current.developer_id),
     )
     .await?;
-    Ok(Json(current))
+    Ok(Json(view::developer(&current)))
 }
 
 pub fn routes() -> Router<MgmtState> {

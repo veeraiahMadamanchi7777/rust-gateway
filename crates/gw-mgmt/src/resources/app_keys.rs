@@ -2,30 +2,34 @@
 //! delete it, approve or revoke it, add API products to it, and approve,
 //! revoke or remove one product of it.
 
-use super::{consumers, new_key};
+use super::{consumers, new_key, view};
 use crate::error::{ApiError, ApiResult};
 use crate::path::{check_org, org};
 use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use gw_kit::entities::{App, Credential};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-type OneKey = Path<(String, String, String, String)>;
+pub type OneKey = Path<(String, String, String, String)>;
 type OneProduct = Path<(String, String, String, String, String)>;
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct Action {
-    action: String,
+pub struct Action {
+    pub action: String,
+}
+
+/// "Letters, numbers, underscores, and hyphens."
+fn valid_key(text: &str) -> bool {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    !text.is_empty() && text.chars().all(allowed)
 }
 
 /// Change one key of an app and write the app back.
-async fn edit_key(
+pub async fn edit_key(
     s: &MgmtState,
     (o, d, a, k): &(String, String, String, String),
     change: impl FnOnce(&mut Credential) -> ApiResult<()>,
@@ -48,7 +52,7 @@ async fn create(
     State(s): State<MgmtState>,
     Path((o, d, a)): Path<(String, String, String)>,
     Json(body): Json<Value>,
-) -> ApiResult<Json<Credential>> {
+) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let (_, mut current) = consumers::app(&s, &d, &a).await?;
     let seconds = new_key::number(&body["expiresInSeconds"]);
@@ -58,6 +62,11 @@ async fn create(
         body["consumerSecret"].as_str(),
         millis,
     );
+    let pair = [&credential.consumer_key, &credential.consumer_secret];
+    if !pair.iter().all(|t| valid_key(t)) {
+        let message = "a consumer key and secret hold letters, numbers, `_` and `-` only";
+        return Err(ApiError::invalid(message));
+    }
     if gw_kit::entities::find_key(s.entities.as_ref(), &o, &credential.consumer_key)
         .await?
         .is_some()
@@ -66,51 +75,14 @@ async fn create(
     }
     current.body.credentials.push(credential.clone());
     consumers::save_app(&s, &current.body, Some(current.version)).await?;
-    Ok(Json(credential))
+    Ok(Json(view::credential(&credential)))
 }
 
-async fn one(State(s): State<MgmtState>, Path(p): OneKey) -> ApiResult<Json<Credential>> {
-    Ok(Json(edit_key(&s, &p, |_| Ok(())).await?))
+async fn one(State(s): State<MgmtState>, Path(p): OneKey) -> ApiResult<Json<Value>> {
+    Ok(Json(view::credential(&edit_key(&s, &p, |_| Ok(())).await?)))
 }
 
-/// With `action`: approve or revoke the key. Otherwise the body's
-/// `apiProducts` are added to the key (updateDeveloperAppKey).
-async fn update(
-    State(s): State<MgmtState>,
-    Path(p): OneKey,
-    Query(q): Query<Action>,
-    body: Option<Json<Value>>,
-) -> ApiResult<Response> {
-    if !q.action.is_empty() {
-        let status = consumers::status_for(&q.action)?;
-        edit_key(&s, &p, |c| {
-            c.status = status.to_string();
-            Ok(())
-        })
-        .await?;
-        return Ok(StatusCode::NO_CONTENT.into_response());
-    }
-    let body = body.map(|b| b.0).unwrap_or_default();
-    let added = new_key::products(&s, &new_key::names(&body["apiProducts"])).await?;
-    let edited = edit_key(&s, &p, |c| {
-        for product in added {
-            if !c
-                .api_products
-                .iter()
-                .any(|e| e.apiproduct == product.apiproduct)
-            {
-                c.api_products.push(product);
-            }
-        }
-        Ok(())
-    });
-    Ok(Json(edited.await?).into_response())
-}
-
-async fn delete(
-    State(s): State<MgmtState>,
-    Path((o, d, a, k)): OneKey,
-) -> ApiResult<Json<Credential>> {
+async fn delete(State(s): State<MgmtState>, Path((o, d, a, k)): OneKey) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let (_, mut current) = consumers::app(&s, &d, &a).await?;
     let app: &mut App = &mut current.body;
@@ -119,7 +91,7 @@ async fn delete(
         .credentials
         .remove(index.ok_or_else(|| ApiError::not_found(format!("key {k}")))?);
     consumers::save_app(&s, app, Some(current.version)).await?;
-    Ok(Json(removed))
+    Ok(Json(view::credential(&removed)))
 }
 
 async fn product_status(
@@ -142,7 +114,7 @@ async fn product_status(
 async fn remove_product(
     State(s): State<MgmtState>,
     Path((o, d, a, k, p)): OneProduct,
-) -> ApiResult<Json<Credential>> {
+) -> ApiResult<Json<Value>> {
     let target = (o, d, a, k);
     let edited = edit_key(&s, &target, |c| {
         let before = c.api_products.len();
@@ -152,7 +124,7 @@ async fn remove_product(
             false => Ok(()),
         }
     });
-    Ok(Json(edited.await?))
+    Ok(Json(view::credential(&edited.await?)))
 }
 
 pub fn routes() -> Router<MgmtState> {
@@ -162,7 +134,10 @@ pub fn routes() -> Router<MgmtState> {
         .route(&org(&format!("{keys}/create")), post(create))
         .route(
             &org(&format!("{keys}/{{key}}")),
-            get(one).post(update).delete(delete),
+            get(one)
+                .post(super::app_key_update::update)
+                .put(super::app_key_update::replace)
+                .delete(delete),
         )
         .route(
             &org(&format!("{keys}/{{key}}/apiproducts/{{product}}")),

@@ -116,7 +116,7 @@ async fn keys_are_revoked_approved_imported_and_deleted() {
         api.call(Method::POST, &format!("{key}?action=revoke"), None)
             .await
             .0,
-        204
+        200
     );
     assert_eq!(
         api.call(Method::GET, &key, None).await.1["status"],

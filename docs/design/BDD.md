@@ -258,6 +258,11 @@ the management API)
 - `When I call the management API <POST|PUT> <path> with the text:` + docstring
 - `Then the management API reply text is "<text>"` / `contains "<text>"` (a reply that is not JSON)
 
+**Management API value shapes** (`steps/mgmt_json_checks.rs`)
+
+- `Then the management API JSON at "<path>" is a string of digits` (an `int64` as Google APIs write it)
+- `Then the management API JSON at "<path>" is "<other path>" plus <n>`
+
 **Management tokens** (`steps/mgmt_tokens.rs`; calls with a token other than the admin token)
 
 - `When I call the management API <VERB> <path> with the token "<token>"` (`... and body:` + JSON docstring)

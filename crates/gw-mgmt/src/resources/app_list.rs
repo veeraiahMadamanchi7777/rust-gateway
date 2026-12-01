@@ -2,7 +2,7 @@
 //! name), `expand` and `shallowExpand`. Unexpanded, an app is its
 //! `appId`; shallow, an app without its credentials.
 
-use super::consumers;
+use super::{consumers, view};
 use crate::error::ApiResult;
 use crate::paging::{flag, StartCount};
 use crate::path::check_org;
@@ -29,9 +29,9 @@ pub struct AppQuery {
 
 fn shown(app: App, expand: bool, shallow: bool) -> Value {
     match (expand, shallow) {
-        (true, _) => json!(app),
+        (true, _) => view::app(&app),
         (false, true) => {
-            let mut body = json!(app);
+            let mut body = view::app(&app);
             body.as_object_mut().map(|o| o.remove("credentials"));
             body
         }
