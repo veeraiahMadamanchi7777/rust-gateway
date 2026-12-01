@@ -23,3 +23,4 @@ mod seed;
 mod verify_api_key;
 mod verify_api_key_products;
 mod xml_threat_protection;
+mod xml_threat_protection_config;

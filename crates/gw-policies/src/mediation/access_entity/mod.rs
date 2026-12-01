@@ -4,6 +4,7 @@
 mod config;
 mod lookup;
 mod profile;
+mod xml_out;
 
 use async_trait::async_trait;
 use gw_core::ports::StoreResult;
@@ -47,7 +48,11 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     let mut identifiers = vec![config::identifier(&reader, "EntityIdentifier", primary)?];
     let mut secondaries = reader.children("SecondaryIdentifier");
     if let Some(secondary) = secondaries.next() {
-        identifiers.push(config::identifier(&reader, "SecondaryIdentifier", secondary)?);
+        identifiers.push(config::identifier(
+            &reader,
+            "SecondaryIdentifier",
+            secondary,
+        )?);
     }
     if secondaries.next().is_some() {
         return Err(reader.error("SecondaryIdentifier", "may be given only once"));

@@ -2,15 +2,15 @@
 //! of the reference page's element reference; fault codes and statuses
 //! come from its error table, the reasons' wording is this gateway's.
 
-use crate::common::{fixture, fixture_policy, policy, try_policy, var, World};
+use crate::common::{fixture_policy, policy, var, World};
 use gw_core::{Fault, Message, MessageContext, Policy, Value};
 use std::sync::Arc;
 
-const FIXTURE: &str = "xml_threat_protection/limits.xml";
+pub(crate) const FIXTURE: &str = "xml_threat_protection/limits.xml";
 const PREFIX: &str = "XMLThreatProtection[XML-Threat-Protection-1]: Execution failed. reason: \
     XMLThreatProtection[XML-Threat-Protection-1]: ";
 
-fn xml(world: &World, body: &[u8]) -> MessageContext {
+pub(crate) fn xml(world: &World, body: &[u8]) -> MessageContext {
     let mut request = Message::request("POST", "/");
     request.headers.set("Content-Type", "application/xml");
     request.body = body.to_vec();
@@ -45,60 +45,62 @@ async fn a_document_within_every_limit_passes() {
         .unwrap();
 }
 
+/// A document over each limit of the fixture, and the reason it gets.
+const OVER_LIMIT: [(&str, &str); 13] = [
+    (
+        "<publication_year/>",
+        "Exceeded element name length at line 1",
+    ),
+    (
+        "<a>\n<b classification='1'/></a>",
+        "Exceeded attribute name length at line 2",
+    ),
+    (
+        "<a xmlns:namespace01='urn:a'/>",
+        "Exceeded namespace prefix length at line 1",
+    ),
+    (
+        "<?xml-stylesheet a?><a/>",
+        "Exceeded processing instruction target length at line 1",
+    ),
+    (
+        "<a><b><c><d><e>\n\n<f/></e></d></c></b></a>",
+        "Exceeded node depth at line 3",
+    ),
+    (
+        "<a b='1' c='2' d='3'/>",
+        "Exceeded attribute count per element at line 1",
+    ),
+    (
+        "<a xmlns='urn:a' xmlns:b='urn:b' xmlns:c='urn:c' xmlns:d='urn:d'/>",
+        "Exceeded namespace count per element at line 1",
+    ),
+    ("<a><b/><b/><b/><b/></a>", "Exceeded child count at line 1"),
+    (
+        "<a>\n<b>0123456789abcdef</b></a>",
+        "Exceeded text length at line 2",
+    ),
+    (
+        "<a b='0123456789a'/>",
+        "Exceeded attribute value length at line 1",
+    ),
+    (
+        "<a xmlns:b='http://ns1.com'/>",
+        "Exceeded namespace URI length at line 1",
+    ),
+    (
+        "<a>\n<!-- This is a comment --></a>",
+        "Exceeded comment length at line 2",
+    ),
+    (
+        "<a/>\n<?pi 0123456789a?>",
+        "Exceeded processing instruction data length at line 2",
+    ),
+];
+
 #[tokio::test]
 async fn each_limit_is_enforced_and_named_with_its_line() {
-    let cases = [
-        (
-            "<publication_year/>",
-            "Exceeded element name length at line 1",
-        ),
-        (
-            "<a>\n<b classification='1'/></a>",
-            "Exceeded attribute name length at line 2",
-        ),
-        (
-            "<a xmlns:namespace01='urn:a'/>",
-            "Exceeded namespace prefix length at line 1",
-        ),
-        (
-            "<?xml-stylesheet a?><a/>",
-            "Exceeded processing instruction target length at line 1",
-        ),
-        (
-            "<a><b><c><d><e>\n\n<f/></e></d></c></b></a>",
-            "Exceeded node depth at line 3",
-        ),
-        (
-            "<a b='1' c='2' d='3'/>",
-            "Exceeded attribute count per element at line 1",
-        ),
-        (
-            "<a xmlns='urn:a' xmlns:b='urn:b' xmlns:c='urn:c' xmlns:d='urn:d'/>",
-            "Exceeded namespace count per element at line 1",
-        ),
-        ("<a><b/><b/><b/><b/></a>", "Exceeded child count at line 1"),
-        (
-            "<a>\n<b>0123456789abcdef</b></a>",
-            "Exceeded text length at line 2",
-        ),
-        (
-            "<a b='0123456789a'/>",
-            "Exceeded attribute value length at line 1",
-        ),
-        (
-            "<a xmlns:b='http://ns1.com'/>",
-            "Exceeded namespace URI length at line 1",
-        ),
-        (
-            "<a>\n<!-- This is a comment --></a>",
-            "Exceeded comment length at line 2",
-        ),
-        (
-            "<a/>\n<?pi 0123456789a?>",
-            "Exceeded processing instruction data length at line 2",
-        ),
-    ];
-    for (body, expected) in cases {
+    for (body, expected) in OVER_LIMIT {
         let (code, reason) = rejected(body).await;
         assert_eq!(code, "steps.xmlthreatprotection.ExecutionFailed", "{body}");
         assert_eq!(reason, expected, "{body}");
@@ -185,46 +187,4 @@ async fn only_application_xml_with_a_payload_is_screened() {
         .set("Content-Type", " Application/XML ;charset=utf-8");
     policy.execute(&mut ctx).await.unwrap_err();
     policy.execute(&mut xml(&world, b"")).await.unwrap();
-}
-
-#[tokio::test]
-async fn the_source_must_be_request_response_or_message() {
-    let world = World::new();
-    let with_source = |source: &str| {
-        let config = fixture(FIXTURE);
-        policy(&config.replace("<Source>request<", &format!("<Source>{source}<")))
-    };
-    let mut ctx = xml(&world, b"<publication_year/>");
-    ctx.set("just.text", "<a/>");
-    ctx.messages.insert("custom".into(), ctx.request.clone());
-    let cases = [
-        ("message", "ExecutionFailed"),
-        ("response", "SourceUnavailable"),
-        ("nothing.here", "SourceUnavailable"),
-        ("custom", "SourceUnavailable"),
-        ("just.text", "NonMessageVariable"),
-    ];
-    for (source, expected) in cases {
-        let fault = with_source(source).execute(&mut ctx).await.unwrap_err();
-        assert_eq!(fault.name, expected, "{source}");
-        assert_eq!(fault.code, format!("steps.xmlthreatprotection.{expected}"));
-        assert_eq!(fault.status, 500);
-    }
-    ctx.in_response = true;
-    ctx.response.headers.set("Content-Type", "application/xml");
-    ctx.response.body = b"<ok/>".to_vec();
-    with_source("response").execute(&mut ctx).await.unwrap();
-    with_source("message").execute(&mut ctx).await.unwrap();
-}
-
-#[test]
-fn a_limit_or_an_include_attribute_that_cannot_be_read_is_a_config_error() {
-    let bad_limit = "<XMLThreatProtection name='X'><ValueLimits><Text>many</Text></ValueLimits>\
-        </XMLThreatProtection>";
-    let bad_include = "<XMLThreatProtection name='X'><StructureLimits>\
-        <ChildCount includeElement='maybe'>3</ChildCount></StructureLimits></XMLThreatProtection>";
-    for (config, named) in [(bad_limit, "Text"), (bad_include, "includeElement")] {
-        let error = try_policy(config).err().expect(config).to_string();
-        assert!(error.contains(named), "{error}");
-    }
 }

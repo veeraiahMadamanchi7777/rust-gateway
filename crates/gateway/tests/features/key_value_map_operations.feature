@@ -16,6 +16,7 @@ Feature: KeyValueMapOperations reads, writes and deletes key value map entries
     And this policy XML:
       """
       <AssignMessage name="AM-Vars">
+        <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
         <AssignVariable>
           <Name>urlencoding.requesturl.hashed</Name>
           <Value>ed24e12820f2f900ae383b7cc4f2b31c402db1be</Value>
@@ -929,7 +930,9 @@ Feature: KeyValueMapOperations reads, writes and deletes key value map entries
           </Get>
         </KeyValueMapOperations>
         """
-      And this policy XML:
+      And a proxy "kvm" with base path "/kvm" that runs "KVM-Get" on the request and "AM-Show" on the response
+      And the inline bundle is deployed to "test"
+      Given this policy XML:
         """
         <KeyValueMapOperations name="KVM-Put" mapIdentifier="MyKVM">
           <ExpiryTimeInSecs>20</ExpiryTimeInSecs>
@@ -941,8 +944,6 @@ Feature: KeyValueMapOperations reads, writes and deletes key value map entries
           </Put>
         </KeyValueMapOperations>
         """
-      And a proxy "kvm" with base path "/kvm" that runs "KVM-Get" on the request and "AM-Show" on the response
-      And the inline bundle is deployed to "test"
       And a proxy "kvm-put" with base path "/kvm-put" that runs "KVM-Put" on the request
       And the inline bundle is deployed to "test"
       When I send GET /kvm
@@ -996,7 +997,9 @@ Feature: KeyValueMapOperations reads, writes and deletes key value map entries
           </Get>
         </KeyValueMapOperations>
         """
-      And this policy XML:
+      And a proxy "kvm" with base path "/kvm" that runs "KVM-Get" on the request and "AM-Show" on the response
+      And the inline bundle is deployed to "test"
+      Given this policy XML:
         """
         <KeyValueMapOperations name="KVM-Put" mapIdentifier="MyKVM">
           <ExpiryTimeInSecs>20</ExpiryTimeInSecs>
@@ -1008,8 +1011,6 @@ Feature: KeyValueMapOperations reads, writes and deletes key value map entries
           </Put>
         </KeyValueMapOperations>
         """
-      And a proxy "kvm" with base path "/kvm" that runs "KVM-Get" on the request and "AM-Show" on the response
-      And the inline bundle is deployed to "test"
       And a proxy "kvm-put" with base path "/kvm-put" that runs "KVM-Put" on the request
       And the inline bundle is deployed to "test"
       When I send GET /kvm

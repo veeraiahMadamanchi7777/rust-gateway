@@ -69,7 +69,9 @@ pub fn check_identifiers(
     primary: &str,
     secondary: Option<&str>,
 ) -> Result<(), ConfigError> {
-    let row = TABLE.iter().find(|(e, id, _)| *e == entity && *id == primary);
+    let row = TABLE
+        .iter()
+        .find(|(e, id, _)| *e == entity && *id == primary);
     let Some((_, _, secondaries)) = row else {
         let problem = format!("type `{primary}` cannot identify an entity of type `{entity}`");
         return Err(reader.error("EntityIdentifier", &problem));

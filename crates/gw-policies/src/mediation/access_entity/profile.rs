@@ -8,6 +8,7 @@
 //! shown on the page) wraps the record in an object keyed by the XML
 //! root name.
 
+use super::xml_out::{escape, group, leaf, wrap};
 use serde_json::{json, Value as Json};
 
 /// One child of a profile element, in document order.
@@ -26,7 +27,10 @@ enum Field {
 
 use Field::{Attributes, Credentials, KeyProducts, List, Text};
 
-const AUDIT_START: [Field; 2] = [Text("CreatedAt", "createdAt"), Text("CreatedBy", "createdBy")];
+const AUDIT_START: [Field; 2] = [
+    Text("CreatedAt", "createdAt"),
+    Text("CreatedBy", "createdBy"),
+];
 const AUDIT_END: [Field; 2] = [
     Text("LastModifiedAt", "lastModifiedAt"),
     Text("LastModifiedBy", "lastModifiedBy"),
@@ -137,7 +141,11 @@ fn element(out: &mut String, tag: &str, attr: Option<&str>, fields: &[&[Field]],
                 }
                 out.push_str("</Credentials>");
             }
-            KeyProducts => group(out, "ApiProducts", pairs(&record["apiProducts"], "ApiProduct")),
+            KeyProducts => group(
+                out,
+                "ApiProducts",
+                pairs(&record["apiProducts"], "ApiProduct"),
+            ),
         }
     }
     out.push_str(&format!("</{tag}>"));
@@ -168,31 +176,4 @@ fn text(value: &Json) -> String {
         Json::Null | Json::Array(_) | Json::Object(_) => String::new(),
         other => other.to_string(),
     }
-}
-
-fn wrap(tag: &str, text: &str) -> String {
-    let mut out = String::new();
-    leaf(&mut out, tag, text);
-    out
-}
-
-fn leaf(out: &mut String, tag: &str, text: &str) {
-    match text {
-        "" => out.push_str(&format!("<{tag}/>")),
-        text => out.push_str(&format!("<{tag}>{}</{tag}>", escape(text))),
-    }
-}
-
-/// `<Tag>` around already rendered children, or `<Tag/>` without any.
-fn group(out: &mut String, tag: &str, children: Vec<String>) {
-    match children.is_empty() {
-        true => out.push_str(&format!("<{tag}/>")),
-        false => out.push_str(&format!("<{tag}>{}</{tag}>", children.concat())),
-    }
-}
-
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
 }

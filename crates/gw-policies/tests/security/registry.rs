@@ -24,6 +24,7 @@ fn every_traffic_and_security_policy_is_registered() {
         "SpikeArrest",
         "VerifyAPIKey",
         "VerifyJWT",
+        "XMLThreatProtection",
     ];
     let registered: Vec<&str> = registry.kinds().collect();
     assert_eq!(registered, expected);

@@ -47,6 +47,11 @@ impl MapStore<'_> {
         }
     }
 
+    /// Whether the map's record exists.
+    pub async fn exists(&self) -> StoreResult<bool> {
+        Ok(self.services.entities.get(&self.key).await?.is_some())
+    }
+
     /// Read the map, let `change` edit its entries, and write it back.
     /// `change` returns false when there is nothing to write.
     async fn update(&self, change: impl Fn(&mut Vec<Entry>) -> bool) -> StoreResult<()> {
