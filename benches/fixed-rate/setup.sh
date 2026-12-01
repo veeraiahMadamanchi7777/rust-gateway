@@ -3,6 +3,11 @@
 declare -A pids
 
 start_backends() {
+  for port in 8080 8081 9000 9080 9081 6390; do
+    if (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; then
+      echo "port $port is in use; stop what listens there first" >&2; exit 1
+    fi
+  done
   cat > "$work/nginx.conf" <<CONF
 worker_processes 1; pid $work/nginx.pid; error_log /dev/null;
 events { worker_connections 8192; }
@@ -29,15 +34,18 @@ env_groups:
   - {name: default, hostnames: [localhost, 127.0.0.1], environments: [test]}
 CONF
   pin 0-1 "$gw" run --config "$work/$1.yaml" > "$work/$1.log" 2>&1 &
-  pids[$1]=$!
+  sleep 0.5
+  # $! is the subshell running pin(); the gateway is found by its config.
+  pids[$1]=$(pgrep -n -f -- "--config $work/$1.yaml")
   for _ in $(seq 50); do api "$3" GET /environments > /dev/null && return; sleep 0.2; done
   echo "gateway $1 did not start" >&2; cat "$work/$1.log" >&2; exit 1
 }
 
-stop_all() {
-  for pid in "${pids[@]}"; do kill "$pid" 2> /dev/null || true; done
-  nginx -c "$work/nginx.conf" -s stop 2> /dev/null || true
-  [ -f "$work/redis.pid" ] && kill "$(cat "$work/redis.pid")" 2> /dev/null || true
+stop_all() { # whatever was started, even when a start failed half-way
+  pkill -f -- "--config $work/" 2> /dev/null || true
+  [ -f "$work/nginx.pid" ] && nginx -c "$work/nginx.conf" -s stop 2> /dev/null
+  [ -f "$work/redis.pid" ] && kill "$(cat "$work/redis.pid")" 2> /dev/null
+  sleep 1
 }
 
 api() { # port method path [json]
@@ -65,6 +73,8 @@ load() { # name url pid key rate|max
   local name=$1 url=$2 pid=$3 key=$4 rate=$5 args=(-c 100)
   [ "$rate" != max ] && args=(-c 64 -q "$rate" --latency-correction)
   [ "$key" != - ] && args+=(-H "x-api-key: $key")
+  # An unmeasured warm-up before a setup's first run: connections, caches.
+  [ "$rate" = "${rates%% *}" ] && pin 2 oha -z 2s --no-tui "${args[@]}" "$url" > /dev/null
   local before; before=$(cpu_ticks "$pid")
   pin 2 oha -z "${secs}s" --no-tui --output-format json "${args[@]}" "$url" > "$out/raw/$name-$rate.json"
   local used=$(( $(cpu_ticks "$pid") - before ))

@@ -1,0 +1,95 @@
+# Benchmarks
+
+| Directory | What |
+|---|---|
+| `simple/` | The first load test (wrk, as fast as it can): pass-through and a policy chain. |
+| `fixed-rate/` | Fixed request rates (oha with latency correction): the latency the gateway adds over the backend called directly, maximum throughput, gateway CPU and memory. |
+| `keyquota/`, `keyquota-redis/` | Proxies for the fixed-rate runs: VerifyAPIKey then Quota from the API product, counting in memory, or in Redis with `Distributed` and `Synchronous`. |
+
+```sh
+cargo install oha                       # plus nginx and redis-server
+benches/fixed-rate/run.sh               # 15 s per run at 1000 5000 10000 20000 req/s, then max
+benches/fixed-rate/run.sh 30 "500 2000" # other durations and rates
+GW=/path/to/rust-gateway OUT=/tmp/x benches/fixed-rate/run.sh   # another build
+```
+
+`run.sh` builds the release profile, starts nginx (a fixed 38-byte JSON answer), Redis,
+one gateway on file records and memory counters and one entirely on Redis, deploys the
+proxies, creates an API product, a developer and an app, and runs oha at each rate and
+then unthrottled. `table.py` writes `RESULTS.md` from oha's JSON and the gateway's
+`/proc` readings. Added latency is the gateway's percentile minus the backend's at the
+same rate.
+
+## Results committed here
+
+`fixed-rate/results/after/` is this branch; `fixed-rate/results/before/` is the
+branch's starting point (`8900fbb`) built with the same release profile, run straight
+afterwards on the same machine.
+
+**Hardware, and how to read the numbers.** One 4-vCPU cloud container (Intel Xeon
+2.30 GHz, no SMT, 16 GB, Linux 6.18), shared with nothing else that we know of but
+with no guarantee about its neighbours. The gateway is pinned to cores 0-1 (so its
+tokio runtime has two workers), oha to core 2, nginx and Redis together to core 3.
+Everything talks over loopback. oha 1.17, nginx 1.24, Redis 7.0. One run per cell.
+**Run-to-run variation on this machine is large**: the same binary gave 23.8k and 27.0k
+pass-through req/s in two consecutive runs, and the backend alone 117k to 137k. Treat
+differences under about 20% between single cells as noise. Nothing here was run
+against Apigee or any other gateway.
+
+At the rates the gateway sustains, from `after/RESULTS.md` (ms, added over the backend):
+
+| Setup | Rate | Added p50 | Added p90 | Added p99 | Gateway CPU |
+|---|---|---|---|---|---|
+| Pass-through | 1000/s | 0.12 | 0.17 | 0.24 | 0.11 cores |
+| Pass-through | 10000/s | 0.28 | 0.47 | 0.61 | 0.62 cores |
+| Policy chain | 10000/s | 0.43 | 0.72 | 1.92 | 0.85 cores |
+| VerifyAPIKey + Quota (memory) | 1000/s | 0.39 | 0.50 | 3.48 | 0.41 cores |
+| VerifyAPIKey + Quota (memory) | 5000/s | 1.02 | 1.96 | 3.39 | 1.57 cores |
+| VerifyAPIKey + Quota (Redis) | 1000/s | 0.44 | 0.59 | 1.14 | 0.30 cores |
+
+Maximum throughput on two cores: pass-through about 25k req/s, the policy chain 23k,
+VerifyAPIKey + Quota 6-7k (memory and Redis alike). Gateway memory stays at 15-24 MB.
+Above those rates the queue grows and latency is in seconds (see the full tables).
+
+The API-key setups are limited by VerifyAPIKey reading the key, app, developer and
+product from the entity store on every request (four reads; with Redis records, four
+round trips), not by Quota.
+
+## The SpikeArrest 429s (before and after)
+
+The policy chain's SpikeArrest is `<Rate>1000000ps</Rate>` with no
+`UseEffectiveCount`. Responses other than 200:
+
+| Rate | 1000/s | 5000/s | 10000/s | 20000/s | max |
+|---|---|---|---|---|---|
+| Before | 12 | 1107 | 4314 | 4856 | 4125 |
+| After | 0 | 0 | 0 | 0 | 0 |
+
+Before, the rate was smoothed into one request per microsecond, so requests arriving in
+the same microsecond were rejected. The Apigee page says per-second rates are smoothed
+"into intervals of milliseconds" with a whole number of requests per interval; the
+gateway now uses intervals of at least one millisecond (`spike_arrest.feature`).
+
+## Did this branch make the gateway slower?
+
+Three alternating unthrottled runs of each build (10 s each, req/s):
+
+| Setup | Before | After |
+|---|---|---|
+| Pass-through | 32251, 28152, 27115 | 27586, 27780, 23292 |
+| VerifyAPIKey + Quota (memory) | 7170, 7386, 8751 | 6458, 6172, 6734 |
+| VerifyAPIKey + Quota (Redis) | 8691, 6200, 7026 | 5514, 5657, 5294 |
+
+(The policy chain is left out: "before" answered thousands of requests with a cheap
+429.) The first measurement after adding metrics showed pass-through CPU at 10k req/s
+up from 0.64 to 0.91 cores; the histograms then did 16 contended atomic adds per
+observation and every series lookup allocated each label. After making a histogram one
+atomic add and a lookup one allocation, pass-through CPU at 10k req/s measured 0.62
+cores (before: 0.84 in the same session) and the throughput difference is inside the
+noise. A build with switches to turn off the metrics observer and the store-error
+wrappers showed no measurable change either way, so they are not what separates the
+API-key rows. Redis round trips per request are the same in both builds (six; one more
+command runs inside the counter's Lua script). The remaining gap in the Quota rows,
+largest with Redis, is not explained; Redis shares a core with nginx in this setup,
+which may make it sensitive to the slightly longer script. Worth a profile on a quieter
+machine.

@@ -21,10 +21,10 @@ mkdir -p "$out/raw"
 pin() { if [ "$(nproc)" -ge 4 ] && command -v taskset > /dev/null; then taskset -c "$1" "${@:2}"; else "${@:2}"; fi; }
 
 source "$here/setup.sh"
+trap stop_all EXIT
 start_backends
 start_gateway memory 8080 9080
 start_gateway redis 8081 9081
-trap stop_all EXIT
 key_memory="$(provision 9080 pass chain keyquota)"
 key_redis="$(provision 9081 keyquota-redis)"
 

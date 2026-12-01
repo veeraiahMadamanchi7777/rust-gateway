@@ -20,19 +20,23 @@ impl MetricsObserver {
 
     /// Note the event; count the request when it is new and the backend
     /// call when this event follows its answer.
-    fn tick(&self, ctx: &MessageContext) -> (Tick, String, String) {
+    fn tick(&self, ctx: &MessageContext) -> Tick {
         let tick = self.flights.tick(ctx);
-        let (env, proxy) = (text(ctx, "environment.name"), text(ctx, "apiproxy.name"));
         if tick.first {
             self.metrics.in_flight.add(1);
         }
         if let Some(took) = tick.target {
+            let (env, proxy) = names(ctx);
             let target = text(ctx, "target.name");
             let series = self.metrics.target_seconds.with(&[&env, &proxy, &target]);
             series.observe(took);
         }
-        (tick, env, proxy)
+        tick
     }
+}
+
+fn names(ctx: &MessageContext) -> (String, String) {
+    (text(ctx, "environment.name"), text(ctx, "apiproxy.name"))
 }
 
 impl FlowObserver for MetricsObserver {
@@ -45,7 +49,8 @@ impl FlowObserver for MetricsObserver {
     }
 
     fn step_finished(&self, ctx: &MessageContext, policy: &str, result: Result<(), &Fault>) {
-        let (tick, env, proxy) = self.tick(ctx);
+        let tick = self.tick(ctx);
+        let (env, proxy) = names(ctx);
         let result = if result.is_ok() { "ok" } else { "fault" };
         let runs = &self.metrics.policy_runs;
         runs.with(&[&env, &proxy, policy, result]).inc();
@@ -59,7 +64,7 @@ impl FlowObserver for MetricsObserver {
         };
         let metrics = &self.metrics;
         metrics.in_flight.add(-1);
-        let (env, proxy) = (text(ctx, "environment.name"), text(ctx, "apiproxy.name"));
+        let (env, proxy) = names(ctx);
         let status = ctx.response.status.to_string();
         metrics.requests.with(&[&env, &proxy, &status]).inc();
         let seconds = metrics.request_seconds.with(&[&env, &proxy]);

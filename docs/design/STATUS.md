@@ -133,3 +133,50 @@ Found in this session:
   `BufferMessage` and file rotation; ServiceCallout properties other than
   `success.codes` are accepted without a report.
 - The table matches by element name, not full path (see `MIGRATION.md`).
+
+## Operations session (`claude/t1-operations`)
+
+Traffic policies, metrics, the analytics log, the release build, the container
+image and the benchmarks.
+
+- **Quota** acts on `Distributed` (no: the count is the instance's own, in memory,
+  whatever store is configured), `Synchronous` (yes: the central counter store on every
+  request) and `AsynchronousConfiguration` (the node counts locally and exchanges counts
+  with the central store every `SyncIntervalInSeconds`, default 10, or after
+  `SyncMessageCount` requests). A rejected request is no longer counted (atomic
+  `CounterStore::increment_within`). The rolling window is exact on stores that keep a
+  window log (`CounterStore::window_add`: memory and Redis); a store without one falls
+  back to the old approximation. `ratelimit.<policy>.failed` is set on a violation.
+- **ResetQuota** finds the counter of a quota with `SharedName`,
+  `UseQuotaConfigInAPIProduct` or `Distributed`, and gives back what is still waiting
+  to be reported by an asynchronous one. `InvalidRLPolicy` is raised for a name that no
+  Quota policy built in the process has (not checked per proxy).
+- **SpikeArrest**: smoothing never uses an interval shorter than one millisecond; a rate
+  above 1000ps is whole requests per millisecond. This was the cause of the 2.5% 429s
+  in the simple benchmark (see `benches/README.md`). `ratelimit.<policy>.failed` is
+  set when the policy throws.
+- **Cache policies**: `CacheLookupTimeoutInSeconds` is applied (defaults 30 for
+  ResponseCache, 12 for LookupCache); `UseResponseCacheHeaders` reads `Expires`;
+  `cachekey` shows the documented key form.
+- **Metrics**: `/metrics` on the management listener, no token (gateway-only).
+  **Analytics log**: `analytics_log: true`. Both are observers or wrappers; the engine
+  is unchanged.
+- **Release profile** (fat LTO, one codegen unit, unwinding panics) and a `Dockerfile`
+  (distroless, 57 MB), built and run in this session.
+
+Contract additions: `gw_core::ports::{WindowAdd, WindowTotal}`; `CounterStore::
+{increment_within, window_add, window_take}` (defaults provided);
+`gw_kit::{PerInstance, parse_http_date}`, `RateWindow::add_within`,
+`CacheKeyBuilder::shown`; `gw_runtime::observe::{Metrics, MetricsObserver,
+AnalyticsLog, metrics::{stores, CountedLoader}}`; `gateway::Observability`,
+`Instance::start_observed`, `GatewayConfig::analytics_log`; BDD steps in
+`time_millis.rs`, `cluster.rs`, `metrics.rs`, `analytics.rs` (the `@needs-redis` tag).
+
+Known gaps left: Quota `class.total.exceed.count` across intervals, the product's
+`quotaCounterScope` per-operation counters, the `second` unit and the 10-second floor
+for sync intervals are not enforced; SpikeArrest's per-node division of the rate;
+ResponseCache attachment and size limits, `InvalidCacheResourceReference`,
+`CacheNotFound`; analytics `total_response_time` is measured from the first flow, not
+the client's first byte, and target host/IP/response-code dimensions are not written.
+VerifyAPIKey reads the entity store on every request, which dominates the API-key
+benchmark (security session's area).

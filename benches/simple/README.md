@@ -34,8 +34,12 @@ How to read it:
 - The numbers are relative. Everything shared four cores; a dedicated machine with the
   load tool elsewhere will differ.
 - About 2.5% of the policy-chain responses were 429 from SpikeArrest. Its rate is set
-  to one million per second; the rejections under burst are thought to be its
-  smoothing into small time slices, which was not confirmed from the code.
+  to one million per second. Confirmed from the code and fixed: without
+  `UseEffectiveCount` the policy smoothed `1000000ps` into one request per
+  microsecond, so two requests arriving in the same microsecond collided. The Apigee
+  page says per-second rates are smoothed "into intervals of milliseconds" in whole
+  requests; the gateway now smooths into intervals of at least one millisecond (1000
+  requests per millisecond here) and the 429s are gone. See `../README.md`.
 - Nothing here was run against Apigee, Kong or MuleSoft.
   `docs/design/gateway-vs-apigee-example.html` shows these figures beside example
   Apigee values that are placeholders, not measurements.
