@@ -10,7 +10,7 @@ mod crypto;
 mod faults;
 /// Messages, flow variables and message mutation.
 mod message;
-/// TLS settings and CORS headers.
+/// CORS response headers.
 mod net;
 /// Dates, times and time zones.
 mod time;

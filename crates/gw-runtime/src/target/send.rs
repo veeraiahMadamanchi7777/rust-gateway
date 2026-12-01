@@ -12,8 +12,8 @@ use gw_core::ports::{
     read_all, Answer, ConnectOptions, Exchange, HttpError, OutboundRequest, TlsOptions,
 };
 use gw_core::{Fault, MessageContext, Variables};
+use gw_domain::SslInfo;
 use gw_expr::Template;
-use gw_kit::SslInfo;
 
 type Outcome = Result<Answer, HttpError>;
 

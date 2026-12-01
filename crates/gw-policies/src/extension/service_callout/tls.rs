@@ -1,13 +1,13 @@
 //! TLS for a callout: the connection's `<SSLInfo>`, or the `sSLInfo` of
 //! the target server a load balancer picked, resolved against the
 //! environment's keystores, truststores and references (the same
-//! `gw_kit::SslInfo` the runtime uses for targets).
+//! `gw_domain::SslInfo` the runtime uses for targets).
 
 use gw_core::ports::TlsOptions;
 use gw_core::{MessageContext, Services};
 use gw_domain::entities::TlsStores;
+use gw_domain::SslInfo;
 use gw_domain::TargetServerRecord;
-use gw_kit::SslInfo;
 
 /// What decides TLS for one attempt.
 pub enum TlsSource<'a> {

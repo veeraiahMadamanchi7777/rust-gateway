@@ -4,9 +4,9 @@
 //! are message templates; stores are named directly or as `ref://name`.
 //! Shared by the runtime's targets and ServiceCallout.
 
+use crate::entities::TlsStores;
 use gw_core::ports::TlsOptions;
 use gw_core::{Element, MessageContext};
-use gw_domain::entities::TlsStores;
 use gw_expr::Template;
 use serde_json::Value;
 

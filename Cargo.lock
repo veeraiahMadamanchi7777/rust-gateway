@@ -1114,6 +1114,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "gw-core",
+ "gw-expr",
  "gw-testkit",
  "serde",
  "serde_json",
@@ -1144,15 +1145,12 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "gw-core",
- "gw-domain",
  "gw-expr",
  "gw-testkit",
  "jsonwebtoken",
  "regex",
  "roxmltree 0.21.2",
- "serde",
  "serde_json",
- "sha2",
  "tokio",
 ]
 

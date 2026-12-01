@@ -8,16 +8,13 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gw-domain.workspace = true
 gw-core.workspace = true
 gw-expr.workspace = true
 regex.workspace = true
 async-trait = "0.1"
-serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 jsonwebtoken = { version = "10", default-features = false, features = ["rust_crypto", "use_pem"] }
 base64 = "0.22"
-sha2 = "0.10"
 roxmltree = "0.21"
 
 [dev-dependencies]

@@ -16,7 +16,7 @@ mod url;
 
 pub use codes::CodeSet;
 pub use config::{HttpTarget, Upstream};
-pub use gw_kit::SslInfo;
+pub use gw_domain::SslInfo;
 pub use local::LocalTarget;
 pub use pool::{Member, Pool};
 pub use properties::{Retain, TargetProperties};

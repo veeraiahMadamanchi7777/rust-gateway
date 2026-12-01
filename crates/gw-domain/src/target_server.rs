@@ -14,7 +14,7 @@ pub struct TargetServerRecord {
     pub port: u16,
     pub enabled: bool,
     pub tls: bool,
-    /// The record's `sSLInfo` as written, for `gw_kit::SslInfo::from_json`.
+    /// The record's `sSLInfo` as written, for `crate::SslInfo::from_json`.
     pub ssl: Option<Value>,
 }
 

@@ -5,8 +5,8 @@ use super::pool::Pool;
 use super::properties::TargetProperties;
 use super::{health, pool_config, TargetContext};
 use gw_core::Element;
+use gw_domain::SslInfo;
 use gw_expr::Template;
-use gw_kit::SslInfo;
 use std::sync::Arc;
 
 pub enum Upstream {

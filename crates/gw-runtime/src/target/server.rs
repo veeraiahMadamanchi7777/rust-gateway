@@ -1,6 +1,6 @@
 use crate::error::DeployError;
 use gw_core::ports::{EntityKind, EntityStore, Scope};
-use gw_kit::SslInfo;
+use gw_domain::SslInfo;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::Arc;

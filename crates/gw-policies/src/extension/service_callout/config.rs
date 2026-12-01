@@ -1,8 +1,9 @@
 use super::balancer::Balancer;
 use gw_core::ports::LocalProxy;
 use gw_core::ConfigError;
+use gw_domain::SslInfo;
 use gw_expr::Template;
-use gw_kit::{ElementReader, SslInfo};
+use gw_kit::ElementReader;
 use std::sync::Arc;
 use std::time::Duration;
 
