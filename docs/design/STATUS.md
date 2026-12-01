@@ -133,9 +133,10 @@ Found in this session:
   (control-plane session, below).
 - ~~KVM writes bypass the policy's read cache~~ fixed: writes invalidate it
   (control-plane session, below).
-- Management API paging: only `GET apiproducts` honours `startKey` and `count`
-  (`management_paging.feature`). Every other list returns everything, `expand` is
-  ignored, and the `pageSize` / `pageToken` form is not implemented.
+- Management API paging: `startKey` / `count` and `expand` on API products, developers and
+  developer apps; `pageSize` / `pageToken` on key value map entries and environment groups
+  (`CONFORMANCE.md`). Unexpanded lists hold only the name, email or `appId` (assumed, as
+  Apigee answers). Other lists return everything.
 
 ## BDD foundation session
 

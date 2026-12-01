@@ -14,7 +14,7 @@ use axum::{Json, Router};
 use gw_core::ports::EntityKind;
 use gw_kit::entities::{key, App, Attribute};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 type OneApp = Path<(String, String, String)>;
 
@@ -67,17 +67,6 @@ async fn create(
     )
     .await?;
     Ok(Json(app))
-}
-
-async fn list(
-    State(s): State<MgmtState>,
-    Path((o, d)): Path<(String, String)>,
-) -> ApiResult<Json<Value>> {
-    check_org(&s, &o)?;
-    let developer = consumers::developer(&s, &d).await?.body;
-    Ok(Json(
-        json!({ "app": consumers::apps_of(&s, &developer.developer_id).await? }),
-    ))
 }
 
 async fn one(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResult<Json<App>> {
@@ -140,7 +129,10 @@ async fn delete(State(s): State<MgmtState>, Path((o, d, a)): OneApp) -> ApiResul
 
 pub fn routes() -> Router<MgmtState> {
     Router::new()
-        .route(&org("/developers/{developer}/apps"), get(list).post(create))
+        .route(
+            &org("/developers/{developer}/apps"),
+            get(super::app_list::list).post(create),
+        )
         .route(
             &org("/developers/{developer}/apps/{app}"),
             get(one).put(update).post(set_status).delete(delete),

@@ -1105,11 +1105,27 @@ the `EntityKind::Reference` record (`gw_kit::entities::Reference`) the runtime r
 | Unknown reference 404, taken name 409 | covered, `@assumed` |
 | A changed reference is used by the next call without a redeployment | covered: `management_references_tls.feature` |
 
+## Management API: paging and expand (`reference/apis/apigee/rest/v1/...`/list)
+
+| Behaviour | Status |
+|---|---|
+| `apiproducts`: `startKey` (included), `count` (limit 1000) | covered: `management_paging.feature` |
+| `apiproducts`: `expand=true` gives whole products; without it the names | covered: `management_expand_products.feature` (the unexpanded shape `{"name"}` is `@assumed`) |
+| `apiproducts`: `attributename`, `attributevalue`, `space` | not-covered: not read |
+| `developers`: `startKey` (an email, included) with `count` (limit 1000); `startKey` needs `count`; `expand` not with either | covered: `management_paging_developers.feature` (statuses `@assumed`) |
+| `developers`: `expand`; unexpanded as `{"email"}` | covered (the unexpanded shape `@assumed`) |
+| `developers`: `ids`, `app` (not with `startKey` / `count`) | covered |
+| `developers`: `includeCompany` | accepted: there are no company developers here, so it changes nothing |
+| `developers/{d}/apps`: `startKey` (an app name) with `count`, at most 100 per call unless `count` (limit 1000); `expand`; `shallowExpand` | covered: `management_paging_developers.feature` (unexpanded `{"appId"}` and shallow = without credentials `@assumed`) |
+| `keyvaluemaps/{map}/entries`: `pageSize` (default 100), `pageToken`, `nextPageToken` left out on the last page | covered: `management_page_tokens.feature` |
+| `envgroups`: `pageSize` (default 25), `pageToken`, `nextPageToken` | covered: `management_page_tokens.feature` |
+| A page token this API did not give out | covered, `@assumed` (400) |
+
 ## Not yet tabled
 
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,
 AccessControl, CORS, DecodeJWT, VerifyJWT, GenerateJWT, HMAC,
-JSONThreatProtection, AssertCondition, the management API (except `GET apiproducts` paging).
+JSONThreatProtection, AssertCondition, the management API resources without a section above.
 
 ## Apigee Maven plugins (their READMEs and samples on GitHub, not `docs.cloud.google.com`)
 

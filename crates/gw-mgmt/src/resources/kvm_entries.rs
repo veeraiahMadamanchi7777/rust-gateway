@@ -3,9 +3,10 @@
 
 use super::kvm_scope::{self, map_key, param, Entry, Map, Params};
 use crate::error::{ApiError, ApiResult};
+use crate::page_token::PageToken;
 use crate::records;
 use crate::state::MgmtState;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{json, Value};
@@ -92,14 +93,19 @@ async fn one(State(s): State<MgmtState>, Path(p): Path<Params>) -> ApiResult<Jso
     ))
 }
 
-async fn list(State(s): State<MgmtState>, Path(p): Path<Params>) -> ApiResult<Json<Value>> {
+/// At most 100 entries a page unless `pageSize` says otherwise.
+const ENTRIES_PER_PAGE: usize = 100;
+
+async fn list(
+    State(s): State<MgmtState>,
+    Path(p): Path<Params>,
+    Query(paging): Query<PageToken>,
+) -> ApiResult<Json<Value>> {
     let map = records::get::<Map>(s.entities.as_ref(), &map_key(&s, &p)?)
         .await?
         .body;
-    let shown: Vec<Value> = map.entry.iter().map(Entry::shown).collect();
-    Ok(Json(
-        json!({ "keyValueEntries": shown, "nextPageToken": "" }),
-    ))
+    let page = paging.page(map.entry, |e| e.name.as_str(), ENTRIES_PER_PAGE)?;
+    Ok(Json(page.shown("keyValueEntries", |e| e.shown())))
 }
 
 pub fn routes() -> Router<MgmtState> {

@@ -4,7 +4,7 @@
 
 use crate::error::{ApiError, ApiResult};
 use crate::ids::now_millis;
-use crate::paging::StartCount;
+use crate::paging::{flag, StartCount};
 use crate::path::{check_org, org};
 use crate::records;
 use crate::state::MgmtState;
@@ -13,6 +13,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use gw_core::ports::{EntityKind, Scope};
 use gw_kit::entities::key;
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 type OneProduct = Path<(String, String)>;
@@ -44,13 +45,21 @@ fn product_name(product: &Value) -> &str {
     product["name"].as_str().unwrap_or_default()
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct ProductQuery {
+    start_key: Option<String>,
+    count: Option<String>,
+    expand: Option<String>,
+}
+
 /// Apigee returns at most 1000 products per call.
 const MAX_PRODUCTS: usize = 1000;
 
 async fn list(
     State(s): State<MgmtState>,
     Path(o): Path<String>,
-    Query(page): Query<StartCount>,
+    Query(page): Query<ProductQuery>,
 ) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let all: Vec<Value> = records::list(
@@ -60,8 +69,18 @@ async fn list(
         EntityKind::ApiProduct,
     )
     .await?;
-    let page = page.apply(all, product_name, MAX_PRODUCTS);
-    Ok(Json(json!({ "apiProduct": page })))
+    let expand = flag(&page.expand, "expand")?;
+    let paging = StartCount {
+        start_key: page.start_key,
+        count: page.count,
+    };
+    let products = paging.apply(all, product_name, MAX_PRODUCTS);
+    let shown = |p: Value| match expand {
+        true => p,
+        false => json!({"name": product_name(&p)}),
+    };
+    let products: Vec<Value> = products.into_iter().map(shown).collect();
+    Ok(Json(json!({ "apiProduct": products })))
 }
 
 async fn one(State(s): State<MgmtState>, Path((o, n)): OneProduct) -> ApiResult<Json<Value>> {

@@ -2,11 +2,11 @@
 //! PKCS #10 request for the alias's private key, PEM) and `update`
 //! (a new certificate, PEM or DER, for the same key).
 
-use super::alias_form::flag;
 use super::alias_pem::{self, Checks};
 use super::keystore_aliases::{find, OneAlias};
 use super::keystores::record_key;
 use crate::error::{ApiError, ApiResult};
+use crate::paging::flag;
 use crate::path::check_org;
 use crate::records;
 use crate::state::MgmtState;

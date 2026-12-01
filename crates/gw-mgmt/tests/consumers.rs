@@ -79,7 +79,7 @@ async fn a_new_app_gets_a_key_the_policies_can_find() {
         .call(
             Method::GET,
             &format!(
-                "/developers/{}/apps",
+                "/developers/{}/apps?expand=true",
                 developer["developerId"].as_str().unwrap()
             ),
             None,

@@ -10,10 +10,9 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
-use gw_core::ports::{EntityKind, Scope};
+use gw_core::ports::EntityKind;
 use gw_kit::entities::{key, Developer};
 use serde::Deserialize;
-use serde_json::{json, Value};
 
 type OneDeveloper = Path<(String, String)>;
 
@@ -48,18 +47,6 @@ async fn create(
     )
     .await?;
     Ok(Json(body))
-}
-
-async fn list(State(s): State<MgmtState>, Path(o): Path<String>) -> ApiResult<Json<Value>> {
-    check_org(&s, &o)?;
-    let all: Vec<Developer> = records::list(
-        s.entities.as_ref(),
-        &o,
-        &Scope::Organization,
-        EntityKind::Developer,
-    )
-    .await?;
-    Ok(Json(json!({ "developer": all })))
 }
 
 async fn one(State(s): State<MgmtState>, Path((o, d)): OneDeveloper) -> ApiResult<Json<Developer>> {
@@ -133,7 +120,10 @@ async fn delete(
 
 pub fn routes() -> Router<MgmtState> {
     Router::new()
-        .route(&org("/developers"), get(list).post(create))
+        .route(
+            &org("/developers"),
+            get(super::developer_list::list).post(create),
+        )
         .route(
             &org("/developers/{developer}"),
             get(one).put(update).post(set_status).delete(delete),

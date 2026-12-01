@@ -5,6 +5,7 @@
 
 use super::alias_pem::{self, Checks};
 use crate::error::{ApiError, ApiResult};
+use crate::paging::flag;
 use axum::extract::{FromRequest, Multipart, Request};
 use gw_kit::entities::KeystoreAlias;
 use serde::Deserialize;
@@ -16,17 +17,6 @@ pub struct AliasQuery {
     pub format: Option<String>,
     pub ignore_expiry_validation: Option<String>,
     pub ignore_newline_validation: Option<String>,
-}
-
-/// A query flag: `true` or `false`, absent is false.
-pub fn flag(value: &Option<String>, name: &str) -> ApiResult<bool> {
-    match value.as_deref().map(str::trim) {
-        None | Some("false") => Ok(false),
-        Some("true") => Ok(true),
-        Some(other) => Err(ApiError::invalid(format!(
-            "{name} must be true or false, not `{other}`"
-        ))),
-    }
 }
 
 impl AliasQuery {

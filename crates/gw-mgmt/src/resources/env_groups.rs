@@ -2,6 +2,7 @@
 
 use crate::error::{ApiError, ApiResult};
 use crate::operation;
+use crate::page_token::PageToken;
 use crate::path::{check_org, org};
 use crate::records;
 use crate::state::MgmtState;
@@ -62,7 +63,14 @@ async fn create(
     Ok(done(&s, "INSERT", &body))
 }
 
-async fn list(State(s): State<MgmtState>, Path(o): Path<String>) -> ApiResult<Json<Value>> {
+/// "The page size defaults to 25."
+const GROUPS_PER_PAGE: usize = 25;
+
+async fn list(
+    State(s): State<MgmtState>,
+    Path(o): Path<String>,
+    Query(paging): Query<PageToken>,
+) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let all: Vec<EnvGroup> = records::list(
         s.entities.as_ref(),
@@ -71,9 +79,8 @@ async fn list(State(s): State<MgmtState>, Path(o): Path<String>) -> ApiResult<Js
         EntityKind::EnvGroup,
     )
     .await?;
-    Ok(Json(
-        json!({ "environmentGroups": all, "nextPageToken": "" }),
-    ))
+    let page = paging.page(all, |g| g.name.as_str(), GROUPS_PER_PAGE)?;
+    Ok(Json(page.shown("environmentGroups", |g| json!(g))))
 }
 
 async fn one(State(s): State<MgmtState>, Path((o, g)): OneGroup) -> ApiResult<Json<EnvGroup>> {
