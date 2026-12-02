@@ -1542,6 +1542,7 @@ name = "gw-control"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "gw-bundle",
  "gw-core",
  "gw-domain",
