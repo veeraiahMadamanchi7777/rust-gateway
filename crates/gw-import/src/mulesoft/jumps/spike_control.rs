@@ -1,5 +1,5 @@
 //! MuleSoft `spike-control` to SpikeArrest: the same number of requests
-//! per window, counted over a sliding window (`UseEffectiveCount`) so a
+//! per window (by default 1 per 1000 ms, as documented), counted over a sliding window (`UseEffectiveCount`) so a
 //! burst up to the rate passes, as in MuleSoft. MuleSoft holds a request
 //! over the rate and retries it; SpikeArrest refuses it at once.
 
@@ -21,8 +21,7 @@ fn rate(count: i64, millis: i64) -> Result<String, Skip> {
 
 pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     cfg.defaults(&[("exposeHeaders", "false")]);
-    let count = cfg.int("maximumRequests");
-    let count = count.ok_or(Skip::because("it has no `maximumRequests`"))?;
+    let count = cfg.int("maximumRequests").unwrap_or(1);
     let millis = cfg.int("timePeriodInMilliseconds").unwrap_or(1000);
     let rate = rate(count, millis)?;
     cfg.covered(&["delayTimeInMillis", "delayAttempts", "queuingLimit"]);
