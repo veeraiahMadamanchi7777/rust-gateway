@@ -112,6 +112,18 @@ impl<'a> Out<'a> {
         PolicyRef(self.policies.last_mut().expect("just pushed"))
     }
 
+    /// As [`Out::policy`], with a condition on the step; gives the name.
+    pub fn policy_if(
+        &mut self,
+        stage: Stage,
+        kind: &str,
+        condition: impl Into<String>,
+        build: impl FnOnce(&mut Node),
+    ) -> String {
+        let added = self.policy(stage, kind, build).when(condition);
+        added.name().to_string()
+    }
+
     /// The translation differs from the source in this way; the plugin is
     /// then listed as approximated, with this sentence.
     pub fn approximated(&mut self, text: impl Into<String>) {

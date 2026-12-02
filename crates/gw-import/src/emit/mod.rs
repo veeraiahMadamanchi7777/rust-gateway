@@ -6,6 +6,7 @@ pub mod config;
 mod flow;
 pub mod identity;
 pub mod proxy;
+pub mod route_extra;
 pub mod routes;
 mod shared_flow;
 pub mod target;
@@ -47,6 +48,7 @@ fn api_bundle(api: &Api, placement: &Placement, source: &str, files: &mut Files)
         .into_iter()
         .cloned()
         .collect();
+    policies.extend(target::own_policies(&endpoints));
     if endpoints.iter().any(|e| !e.has_catch_all()) {
         policies.push(proxy::no_route_policy(&no_route));
     }

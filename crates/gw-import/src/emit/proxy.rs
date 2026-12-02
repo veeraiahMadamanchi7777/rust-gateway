@@ -66,7 +66,9 @@ fn route_rules(endpoint: &Endpoint, into: &mut Node) {
         if let Some(condition) = &condition {
             rule.push(leaf("Condition", condition));
         }
-        rule.push(leaf("TargetEndpoint", endpoint.target_of(reached)));
+        if let Some(target) = endpoint.target_of(reached) {
+            rule.push(leaf("TargetEndpoint", target));
+        }
         if condition.is_none() {
             return;
         }
@@ -81,6 +83,15 @@ pub fn proxy_endpoint(endpoint: &Endpoint, steps: &ApiSteps, no_route: &str) -> 
     node.push(pre);
     node.push(flows(endpoint, steps, no_route));
     node.push(post);
+    if !steps.fault.is_empty() {
+        let rule = node.child("DefaultFaultRule");
+        rule.attr("name", "default");
+        steps
+            .fault
+            .iter()
+            .for_each(|s| _ = rule.push(super::flow::step(s)));
+        rule.push(leaf("AlwaysEnforce", "false"));
+    }
     let connection = node.child("HTTPProxyConnection");
     connection.push(leaf("BasePath", &endpoint.base_path));
     route_rules(endpoint, &mut node);

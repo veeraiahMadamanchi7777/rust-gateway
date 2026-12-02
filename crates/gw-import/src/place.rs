@@ -4,6 +4,7 @@
 
 use crate::model::{Api, Plugin, Scope};
 use crate::node::Node;
+use crate::place_fault::{self, At};
 use crate::translate::Translated;
 use std::collections::BTreeMap;
 
@@ -27,6 +28,8 @@ pub struct Sides {
 pub struct ApiSteps {
     pub flow: Sides,
     pub routes: BTreeMap<String, Sides>,
+    /// The steps of the proxy endpoints' DefaultFaultRule.
+    pub fault: Vec<Step>,
 }
 
 /// Which bundle a policy file goes to.
@@ -160,6 +163,14 @@ pub fn place(translated: &[Translated], apis: &[Api]) -> Placement {
                     name: name.to_string(),
                     condition: both(condition.as_deref(), planned.condition.as_deref()),
                 };
+                if planned.stage == crate::jump::Stage::Fault {
+                    let at = match &target {
+                        Target::Hooks => At::Everywhere,
+                        Target::Flow(api) | Target::Route(api, _) => At::Api(api),
+                    };
+                    place_fault::add(at, apis, step, &mut placement);
+                    continue;
+                }
                 let key = (planned.stage, item.plugin.order, index, seq);
                 let bucket = bucket_key(&target, planned.stage.on_request());
                 buckets
@@ -172,7 +183,7 @@ pub fn place(translated: &[Translated], apis: &[Api]) -> Placement {
         let policies = item
             .policies
             .iter()
-            .map(|p| (owner.clone(), p.policy.clone()));
+            .map(|p| (place_fault::owner(&owner, p.stage), p.policy.clone()));
         placement.policies.extend(policies);
     }
     fill(buckets, &mut placement);

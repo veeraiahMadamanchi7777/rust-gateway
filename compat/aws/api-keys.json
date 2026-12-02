@@ -1,0 +1,32 @@
+{
+    "items": [
+        {
+            "id": "k1mob1le",
+            "value": "aws-compat-mobile-key-0123456789abcdef",
+            "name": "petstore-mobile",
+            "enabled": true,
+            "createdDate": "2024-05-01T10:00:00+00:00",
+            "lastUpdatedDate": "2024-05-01T10:00:00+00:00",
+            "stageKeys": []
+        },
+        {
+            "id": "k2partn3r",
+            "value": "aws-compat-partner-key-0123456789abcdef",
+            "name": "partner-acme",
+            "description": "ACME integration",
+            "enabled": true,
+            "createdDate": "2024-05-01T10:00:00+00:00",
+            "lastUpdatedDate": "2024-05-01T10:00:00+00:00",
+            "stageKeys": []
+        },
+        {
+            "id": "k3retir3d",
+            "value": "aws-compat-retired-key-0123456789abcdef",
+            "name": "retired-web",
+            "enabled": false,
+            "createdDate": "2023-01-01T10:00:00+00:00",
+            "lastUpdatedDate": "2024-02-01T10:00:00+00:00",
+            "stageKeys": []
+        }
+    ]
+}

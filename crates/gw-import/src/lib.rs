@@ -7,6 +7,7 @@
 //! places their policies ([`place`]) and writes everything ([`emit`],
 //! [`report`]).
 
+pub mod aws;
 pub mod emit;
 pub mod fields;
 pub mod generic;
@@ -17,6 +18,7 @@ pub mod mulesoft;
 pub mod node;
 pub mod out;
 pub mod place;
+mod place_fault;
 pub mod prelude;
 pub mod report;
 pub mod translate;
@@ -34,6 +36,7 @@ pub enum Kind {
     Generic,
     Kong,
     Mulesoft,
+    Aws,
 }
 
 impl Kind {
@@ -43,6 +46,7 @@ impl Kind {
             Kind::Generic => Registry::new("generic"),
             Kind::Kong => kong::jumps::registry(),
             Kind::Mulesoft => mulesoft::jumps::registry(),
+            Kind::Aws => aws::jumps::registry(),
         }
     }
 
@@ -51,6 +55,7 @@ impl Kind {
             Kind::Generic => "generic",
             Kind::Kong => "Kong",
             Kind::Mulesoft => "MuleSoft",
+            Kind::Aws => "AWS API Gateway",
         }
     }
 }
@@ -124,6 +129,12 @@ fn documents(files: &[(String, String)]) -> Result<Vec<(String, Value)>, String>
 fn read(kind: Kind, files: &[(String, String)]) -> Result<(Export, Report), String> {
     if kind == Kind::Mulesoft {
         return mulesoft::read(&documents(files)?);
+    }
+    if kind == Kind::Aws {
+        let docs = files
+            .iter()
+            .map(|(name, text)| Ok((name.clone(), parse(text)?)));
+        return aws::read(&docs.collect::<Result<Vec<_>, String>>()?);
     }
     let [(_, text)] = files else {
         return Err(format!("a {} export is one file", kind.title()));

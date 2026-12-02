@@ -1,0 +1,110 @@
+//! The AWS API Gateway kit: exported files only, it never calls AWS.
+//! An OpenAPI 3.0 export with the `x-amazon-apigateway-*` extensions per
+//! API (`aws apigateway get-export --export-type oas30 --parameters
+//! extensions=integrations,authorizers`, or `aws apigatewayv2
+//! export-api`), YAML or JSON, to the neutral model; the integrations and
+//! authorizers are translated by the jumps in `jumps/`.
+
+mod cors;
+mod domains;
+mod extensions;
+mod files;
+mod gateway_responses;
+mod integration;
+pub mod jumps;
+mod keys;
+mod methods;
+mod openapi;
+mod pattern;
+mod plans;
+mod security;
+mod server;
+mod stage_vars;
+mod stages;
+mod uri;
+
+use crate::model::Export;
+use crate::report::{Entry, Report};
+use serde_json::Value;
+
+/// What the reader has found so far.
+#[derive(Default)]
+pub(crate) struct Reading {
+    pub export: Export,
+    pub report: Report,
+    /// The APIs of the exports, in file order.
+    pub apis: Vec<server::ApiSeen>,
+    /// The custom domain names.
+    pub domains: Vec<String>,
+    /// The usage plans.
+    pub plans: Vec<plans::PlanSeen>,
+}
+
+/// An AWS name as a proxy, flow or policy name: letters, digits, `-`
+/// and `_`, the rest replaced by `-`.
+pub(crate) fn clean(text: &str) -> String {
+    let keep = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    let mapped: String = text
+        .chars()
+        .map(|c| if keep(c) { c } else { '-' })
+        .collect();
+    let parts: Vec<&str> = mapped.split('-').filter(|p| !p.is_empty()).collect();
+    parts.join("-")
+}
+
+/// The AWS CLI output that is not read: unknown, or empty.
+fn others(sorted: &files::Sorted, cx: &mut Reading) {
+    for file in &sorted.unknown {
+        let reason = "not a file this kit reads (an OpenAPI export, or AWS CLI output)";
+        let label = format!("file `{file}`");
+        cx.report.add(Entry::not_translated(label, reason));
+    }
+    for file in &sorted.empty {
+        let label = format!("file `{file}`");
+        cx.report
+            .add(Entry::translated_with(label, "it lists nothing"));
+    }
+}
+
+/// Usage plans, then which keys they hold, then the keys.
+fn keys_and_plans(sorted: &files::Sorted, cx: &mut Reading) {
+    for (_, doc) in &sorted.plans {
+        plans::read(doc, cx);
+    }
+    for (file, doc) in &sorted.plan_keys {
+        plans::read_keys(file, doc, cx);
+    }
+    for (_, doc) in &sorted.keys {
+        keys::read(doc, cx);
+    }
+}
+
+/// The files of one import, read: each recognised by its content. The
+/// AWS CLI output comes first, as it changes how the APIs are read.
+pub fn read(files: &[(String, Value)]) -> Result<(Export, Report), String> {
+    let mut cx = Reading::default();
+    let sorted = files::sort(files)?;
+    if sorted.apis.is_empty() {
+        return Err("no OpenAPI export among the files".into());
+    }
+    let seen = sorted
+        .apis
+        .iter()
+        .map(|(file, doc)| server::seen(file, doc));
+    cx.apis = seen.collect();
+    for (_, doc) in &sorted.domains {
+        domains::read_domains(doc, &mut cx);
+    }
+    for (file, doc) in &sorted.mappings {
+        domains::read_mappings(file, doc, &mut cx);
+    }
+    for (file, doc) in &sorted.stages {
+        stages::read(file, doc, &mut cx);
+    }
+    keys_and_plans(&sorted, &mut cx);
+    for (index, (_, doc)) in sorted.apis.iter().enumerate() {
+        openapi::read(index, doc, &mut cx);
+    }
+    others(&sorted, &mut cx);
+    Ok((cx.export, cx.report))
+}

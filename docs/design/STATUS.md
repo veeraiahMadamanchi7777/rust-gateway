@@ -168,13 +168,20 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   upstreams, consumers and their keys; the `cors`, `key-auth`, `rate-limiting` plugins;
   `pre-function` and `post-function` copied into the report) or the generic form into
   bundles, config files and `REPORT.md`, and exits 1 when something was not translated.
-  Not yet: regular-expression route paths, Kong's other plugins, AWS
+  Not yet: regular-expression route paths, Kong's other plugins
   (`MIGRATION-KITS.md`).
 - `import mulesoft` (`gw-import/src/mulesoft/`) translates Flex Gateway local-mode YAML
   and API Manager JSON (an API with its policies, SLA tiers, contracts and applications)
   into bundles, config files and `REPORT.md`; 13 policy jumps, the rest named with the
   reason (MIGRATION-KITS.md, "K3a and K3b: done"). The MuleSoft key names are assumed
   from memory of MuleSoft's documentation, which the build environment could not reach.
+- `import aws` (MIGRATION-KITS.md phase K2a) reads an AWS API Gateway OpenAPI export and
+  the AWS CLI's output: resources and methods to conditional flows, HTTP and mock
+  integrations, stages and stage variables, custom domains and base path mappings, API
+  keys and usage plans, JWT and Cognito authorizers, CORS, gateway responses. Lambda and
+  AWS service integrations (SigV4, G3), Lambda authorizers, `AWS_IAM`, request validators
+  (G1), resource policies, VTL beyond pass-through and stage caching are reported as not
+  translated.
 - Release profile (fat LTO, one codegen unit, unwinding panics) and a distroless
   `Dockerfile` (about 57 MB). Benchmarks and their results: `benches/README.md`.
 - Behaviour scenarios (`BDD.md`) with the shared harness in `gw-bdd`; `@known-gap`

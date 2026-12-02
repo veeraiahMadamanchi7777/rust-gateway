@@ -13,6 +13,8 @@ use std::path::PathBuf;
 #[derive(Default)]
 pub struct ImportRun {
     pub source: Option<(Source, String)>,
+    /// More files of the export, by file name (`steps/import_aws.rs`).
+    pub more: Vec<(String, String)>,
     pub dir: Option<tempfile::TempDir>,
     pub outcome: Option<Result<Import, String>>,
 }
@@ -59,9 +61,15 @@ fn import(world: &mut GatewayWorld) {
     let dir = tempfile::tempdir().expect("a temporary directory");
     let path = dir.path().join("export.yaml");
     std::fs::write(&path, text).expect("the export is written");
+    let more = world.import.more.iter().map(|(name, text)| {
+        let file = dir.path().join(name);
+        std::fs::write(&file, text).expect("the file is written");
+        file
+    });
     let args = Args {
         kind,
         path,
+        more: more.collect(),
         out: dir.path().join("out"),
         env: "test".into(),
     };

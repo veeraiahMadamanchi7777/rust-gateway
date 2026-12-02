@@ -25,5 +25,10 @@ the gap means removing the tag, not changing the bundle.
 mulesoft`: `flex-local/` (Flex Gateway local mode) and `api-manager/` (one API as the
 Anypoint Platform API returns it); `import_mulesoft_compat.feature` imports them unchanged.
 
+`aws/` is not a bundle: it is an AWS API Gateway export set (a REST API and an HTTP API
+exported as OpenAPI 3.0, and the AWS CLI's output for stages, domains, mappings, keys and
+usage plans), the input of `rust-gateway import aws`; `import_aws_compat.feature` pins
+what it becomes.
+
 Add a bundle when a session meets Apigee configuration that is not
 covered here; see `docs/design/MIGRATION.md`.

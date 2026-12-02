@@ -22,6 +22,7 @@ fn import_path(world: &mut GatewayWorld, path: String) {
     let args = Args {
         kind: Source::Mulesoft,
         path: repo_path(&path),
+        more: Vec::new(),
         out: dir.path().join("out"),
         env: "test".into(),
     };

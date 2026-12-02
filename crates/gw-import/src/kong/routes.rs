@@ -74,6 +74,7 @@ pub fn read(value: &Value, service: &str, index: usize) -> Result<RouteRead, Ent
         methods,
         hosts,
         strip_path: fields.bool("strip_path").unwrap_or(true),
+        ..Route::default()
     };
     if !fields.problems().is_empty() {
         return Err(Entry::not_translated(label, fields.problems().join("; ")));

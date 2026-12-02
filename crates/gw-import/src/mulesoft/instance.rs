@@ -110,6 +110,7 @@ impl Instance {
             methods: way.methods,
             hosts: way.hosts,
             strip_path: true,
+            ..Route::default()
         });
         Ok(())
     }
@@ -176,6 +177,7 @@ impl Instance {
             methods: methods.to_vec(),
             hosts: hosts.to_vec(),
             strip_path: true,
+            ..Route::default()
         };
         let name = route.name.clone();
         api.routes.push(route);

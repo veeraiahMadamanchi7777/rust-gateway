@@ -18,6 +18,9 @@ pub enum Source {
     /// Flex Gateway declarative YAML and API Manager JSON: a file, or a
     /// directory of `.yaml`, `.yml` and `.json` files.
     Mulesoft,
+    /// An AWS API Gateway OpenAPI 3.0 export with its extensions, plus
+    /// optional AWS CLI output (stages, domain names, keys, usage plans).
+    Aws,
 }
 
 impl From<Source> for Kind {
@@ -26,6 +29,7 @@ impl From<Source> for Kind {
             Source::Generic => Kind::Generic,
             Source::Kong => Kind::Kong,
             Source::Mulesoft => Kind::Mulesoft,
+            Source::Aws => Kind::Aws,
         }
     }
 }
@@ -37,6 +41,8 @@ pub struct Args {
     pub kind: Source,
     /// The export file (YAML or JSON); for `mulesoft`, also a directory.
     pub path: PathBuf,
+    /// More files of the same export (AWS: the AWS CLI's JSON output).
+    pub more: Vec<PathBuf>,
     /// The output directory; created, and refused when it is not empty.
     #[arg(long)]
     pub out: PathBuf,
@@ -77,7 +83,10 @@ fn files(path: &Path) -> Result<Vec<(String, String)>, String> {
 
 /// Read, translate and write; the import, or why it failed.
 pub fn import(args: &Args) -> Result<gw_import::Import, String> {
-    let files = files(&args.path)?;
+    let mut files = files(&args.path)?;
+    for path in &args.more {
+        files.push(read(path)?);
+    }
     if !empty_or_missing(&args.out) {
         return Err(format!("{} is not empty", args.out.display()));
     }

@@ -1,0 +1,16 @@
+{
+    "items": [
+        {
+            "id": "k1mob1le",
+            "type": "API_KEY",
+            "value": "aws-compat-mobile-key-0123456789abcdef",
+            "name": "petstore-mobile"
+        },
+        {
+            "id": "k2partn3r",
+            "type": "API_KEY",
+            "value": "aws-compat-partner-key-0123456789abcdef",
+            "name": "partner-acme"
+        }
+    ]
+}
