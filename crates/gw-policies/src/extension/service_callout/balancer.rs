@@ -3,17 +3,11 @@
 
 use gw_core::ConfigError;
 use gw_core::Services;
+use gw_domain::balancer::{self as algorithms, Candidate};
 use gw_domain::TargetServer;
 use gw_kit::ElementReader;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use tokio::sync::OnceCell;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Algorithm {
-    RoundRobin,
-    Weighted,
-    LeastConnections,
-}
 
 struct Member {
     name: String,
@@ -26,26 +20,26 @@ struct Member {
 
 pub struct Balancer {
     members: Vec<Member>,
-    algorithm: Algorithm,
+    /// The algorithm target endpoints use too; it makes the first choice.
+    algorithm: Box<dyn algorithms::Balancer>,
+    /// LeastConnections: retries go to the idlest of the others first.
+    least: bool,
     /// Failures after which a server leaves the rotation; 0 means never.
     max_failures: u32,
     retry: bool,
-    turn: AtomicUsize,
     /// The servers' records, read from the store on the first call. A
     /// change to a target server rebuilds the deployment and this policy.
     records: OnceCell<Vec<TargetServer>>,
 }
 
-fn algorithm(load_balancer: ElementReader<'_>) -> Result<Algorithm, ConfigError> {
-    match load_balancer.text("Algorithm").unwrap_or("RoundRobin") {
-        "RoundRobin" => Ok(Algorithm::RoundRobin),
-        "Weighted" => Ok(Algorithm::Weighted),
-        "LeastConnections" => Ok(Algorithm::LeastConnections),
-        other => {
-            let problem = format!("`{other}` is not RoundRobin, Weighted or LeastConnections");
-            Err(load_balancer.error("Algorithm", &problem))
-        }
-    }
+fn algorithm(
+    load_balancer: ElementReader<'_>,
+) -> Result<Box<dyn algorithms::Balancer>, ConfigError> {
+    let name = load_balancer.text("Algorithm").unwrap_or("RoundRobin");
+    algorithms::for_algorithm(Some(name)).map_err(|_| {
+        let problem = format!("`{name}` is not RoundRobin, Weighted or LeastConnections");
+        load_balancer.error("Algorithm", &problem)
+    })
 }
 
 fn member(server: ElementReader<'_>) -> Result<Member, ConfigError> {
@@ -73,9 +67,9 @@ impl Balancer {
         Ok(Balancer {
             members,
             algorithm: algorithm(load_balancer)?,
+            least: load_balancer.text("Algorithm") == Some("LeastConnections"),
             max_failures: max_failures.max(0) as u32,
             retry: load_balancer.bool("RetryEnabled", true)?,
-            turn: AtomicUsize::new(0),
             records: OnceCell::new(),
         })
     }
@@ -98,27 +92,25 @@ impl Balancer {
         member.enabled && records[index].enabled && !failed_out
     }
 
-    /// The first choice by the algorithm, then the others for retries.
+    /// The first choice by the algorithm, then the others for retries:
+    /// in list order from the one after it (the idlest first under
+    /// LeastConnections).
     fn order(&self, usable: Vec<usize>) -> Vec<usize> {
-        let turn = self.turn.fetch_add(1, Ordering::Relaxed);
-        let mut order = usable.clone();
-        match self.algorithm {
-            Algorithm::RoundRobin => order.rotate_left(turn % usable.len()),
-            Algorithm::LeastConnections => {
-                order.rotate_left(turn % usable.len());
-                order.sort_by_key(|i| self.members[*i].active.load(Ordering::Relaxed));
-            }
-            Algorithm::Weighted => {
-                let weights = usable.iter().map(|i| self.members[*i].weight);
-                let slots: Vec<usize> = usable
-                    .iter()
-                    .zip(weights)
-                    .flat_map(|(i, weight)| std::iter::repeat_n(*i, weight))
-                    .collect();
-                let first = slots[turn % slots.len()];
-                order.retain(|i| *i != first);
-                order.insert(0, first);
-            }
+        let active = |i: usize| self.members[i].active.load(Ordering::Relaxed);
+        let candidates: Vec<Candidate> = usable
+            .iter()
+            .map(|&index| Candidate {
+                index,
+                weight: self.members[index].weight as u32,
+                active: active(index),
+            })
+            .collect();
+        let first = self.algorithm.pick(&candidates).unwrap_or(usable[0]);
+        let mut order = usable;
+        let at = order.iter().position(|i| *i == first).unwrap_or(0);
+        order.rotate_left(at);
+        if self.least {
+            order[1..].sort_by_key(|i| active(*i));
         }
         order
     }

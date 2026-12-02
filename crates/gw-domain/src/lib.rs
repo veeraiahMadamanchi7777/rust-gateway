@@ -4,12 +4,14 @@
 //! them in the entity store, and the read caches of consumer records and
 //! key value maps.
 //! Also `SslInfo`, the TLS settings of a target endpoint, a target server
-//! or a ServiceCallout, resolved against those stores.
+//! or a ServiceCallout, resolved against those stores, and [`balancer`], the
+//! load-balancing algorithms both share.
 //! The control plane's records (environments, groups, bundles, revisions,
 //! deployments, flow hooks) are in [`records`].
 //! The policies, the runtime, the management API and the control plane
 //! all read and write these shapes.
 
+pub mod balancer;
 pub mod entities;
 pub mod entity_cache;
 pub mod kvm_cache;

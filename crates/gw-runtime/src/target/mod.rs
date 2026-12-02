@@ -1,6 +1,7 @@
 //! The backend side: how a target endpoint reaches its servers.
 
-pub mod balancer;
+/// The load-balancing algorithms, shared with ServiceCallout.
+pub use gw_domain::balancer;
 pub mod client;
 mod codes;
 mod compression;

@@ -568,6 +568,55 @@ Feature: ServiceCallout calls another service from the flow
       And the gateway called the URL "http://httpbin.example.org:80/get"
       And the gateway called the URL "http://yahoo.example.com:8080/get"
 
+    # Apigee: api-platform/deploy/load-balancing-across-backend-servers#least-connections
+    # The page sends a request to the server with the fewest open connections and
+    # does not say which one wins a tie; the target endpoint takes the first listed.
+    @assumed
+    Scenario: LeastConnections in a ServiceCallout sends calls to the first listed server on a tie
+      Given this policy XML:
+        """
+        <ServiceCallout name="service-callout">
+            <Request variable="myRequest"/>
+            <Response>myResponse</Response>
+            <HTTPTargetConnection>
+                <LoadBalancer>
+                    <Algorithm>LeastConnections</Algorithm>
+                    <Server name="httpbin"/>
+                    <Server name="yahoo"/>
+                </LoadBalancer>
+                <Path>/get</Path>
+            </HTTPTargetConnection>
+        </ServiceCallout>
+        """
+      And this proxy endpoint XML:
+        """
+        <ProxyEndpoint name="default">
+          <PreFlow name="PreFlow">
+            <Request>
+              <Step>
+                <Name>service-callout</Name>
+              </Step>
+            </Request>
+          </PreFlow>
+          <HTTPProxyConnection>
+            <BasePath>/balanced</BasePath>
+          </HTTPProxyConnection>
+          <RouteRule name="noroute"/>
+        </ProxyEndpoint>
+        """
+      And the inline bundle is deployed to "test"
+      When I call the management API POST /environments/test/targetservers with body:
+        """
+        {"name": "yahoo", "host": "yahoo.example.com", "port": 8080, "isEnabled": true}
+        """
+      And I call the management API POST /environments/test/targetservers with body:
+        """
+        {"name": "httpbin", "host": "httpbin.example.org", "port": 80, "isEnabled": true}
+        """
+      And I send GET /balanced 3 times
+      Then the response statuses were "200, 200, 200"
+      And the gateway called the URL "http://httpbin.example.org:80/get" 3 times
+
     # Apigee: reference/policies/service-callout-policy#samples
     # "Local call to an internal proxy".
     Scenario: The documented local connection calls a proxy of the same environment by name

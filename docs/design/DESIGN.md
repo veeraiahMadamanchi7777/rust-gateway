@@ -66,7 +66,8 @@ gw-core      values, Element, Message, MessageContext, RequestInfo, Fault,
              Policy, PolicyRegistry, DeployContext, LocalState, ports
 gw-expr      conditions, templates, path and glob patterns       -> core
 gw-bundle    bundle model, XML/YAML loaders, validation, zip      -> core, expr
-gw-domain    shared records, repository, consumer cache, SslInfo  -> core, expr
+gw-domain    shared records, repository, consumer cache, SslInfo,  -> core, expr
+             load-balancing algorithms
 gw-store     memory, file and Redis adapters for the ports        -> core
 gw-kit       building blocks, by group                            -> core, expr
 gw-policies  the policies                                         -> core, expr, domain, kit

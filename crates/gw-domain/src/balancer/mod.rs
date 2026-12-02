@@ -1,4 +1,5 @@
-//! Load-balancing algorithms: one strategy per file behind one trait.
+//! Load-balancing algorithms: one strategy per file behind one trait, used by
+//! target endpoints and by ServiceCallout's `<LoadBalancer>`.
 
 mod least_connections;
 mod round_robin;

@@ -228,6 +228,7 @@ Files: `service_callout.feature`, `service_callout_tls.feature`.
 | `<Timeout>` (default 55000): a slower service fails the policy with 500 | covered |
 | `<URL>` with variables; `servicecallout.requesturi`, `servicecallout.{policy}.target.url` | covered |
 | `<LoadBalancer>` with target servers and `<Path>` (the documented sample) | covered; `Weighted`, `MaxFailures`, `IsFallback`, `RetryEnabled` by unit tests only |
+| `LeastConnections` on a tie picks the first listed server, as target endpoints do (the algorithms are shared: `gw_domain::balancer`) | covered: `service_callout.feature` (`@assumed`: the page does not say who wins a tie) |
 | `<LocalTargetConnection>` by `<APIProxy>`/`<ProxyEndpoint>` and by `<Path>` | covered (`compat/data-manager`) |
 | `<SSLInfo>`: one-way, two-way with `ref://` key store, trust store; a target server's `sSLInfo` | covered: `service_callout_tls.feature` |
 | `servicecallout.{policy}.expectedcn` | covered (`@assumed`: the CommonName or the URL host) |

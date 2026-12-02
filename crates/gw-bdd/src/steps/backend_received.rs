@@ -81,3 +81,11 @@ async fn called(world: &mut GatewayWorld, url: String) {
     let called = world.gw().await.route.called();
     assert!(called.contains(&url), "`{url}` is not among {called:?}");
 }
+
+/// How many times the gateway called one URL, as the bundle named it.
+#[then(expr = "the gateway called the URL {string} {int} times")]
+async fn called_times(world: &mut GatewayWorld, url: String, times: usize) {
+    let called = world.gw().await.route.called();
+    let count = called.iter().filter(|c| **c == url).count();
+    assert_eq!(count, times, "calls: {called:?}");
+}
