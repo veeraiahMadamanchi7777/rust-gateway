@@ -161,3 +161,24 @@ async fn a_load_balancer_naming_an_unknown_server_fails_the_deployment() {
         "{error}"
     );
 }
+
+/// Apigee: reference/endpoint-properties-reference (`connect.timeout.millis`:
+/// with a LoadBalancer and RetryEnabled, the connection is retried up to
+/// three times).
+#[tokio::test]
+async fn a_request_is_retried_at_most_three_times() {
+    let mut backends = vec![];
+    for name in ["s1", "s2", "s3", "s4", "s5"] {
+        backends.push((name, Backend::start(name).await));
+    }
+    let unhealthy = parent("ServerUnhealthyResponse", vec![node("ResponseCode", "503")]);
+    let mut children: Vec<_> = backends.iter().map(|(n, _)| server(n)).collect();
+    children.push(unhealthy);
+    let ports: Vec<_> = backends.iter().map(|(n, b)| (*n, b.port)).collect();
+    let gw = start_balanced(balanced(children, vec![]), &ports).await;
+
+    gw.get("/lb/status/503").await;
+
+    let attempts: usize = backends.iter().map(|(_, b)| b.hits()).sum();
+    assert_eq!(attempts, 4, "one attempt and three retries");
+}

@@ -7,8 +7,9 @@
 use super::exchange::{Flight, State};
 use crate::limits::DEFAULT_LIMIT;
 use crate::target::{faults, TargetProperties};
-use gw_core::ports::{read_all, BodyStream, HttpError};
+use gw_core::ports::{read_all, BodyReader, BodyStream, HttpError};
 use gw_core::Fault;
+use std::time::Duration;
 
 /// `status` is what a body over the limit gives.
 async fn read(body: BodyStream, limit: usize, status: u16) -> Result<Vec<u8>, Fault> {
@@ -22,9 +23,31 @@ async fn read(body: BodyStream, limit: usize, status: u16) -> Result<Vec<u8>, Fa
     })
 }
 
-async fn buffer_request(state: &mut State, limit: usize) -> Result<(), Fault> {
+/// The client's body, cut off with 408 when no data arrives for `idle`.
+struct Paced {
+    body: BodyStream,
+    idle: Duration,
+}
+
+#[async_trait::async_trait]
+impl BodyReader for Paced {
+    async fn chunk(&mut self) -> Option<Result<Vec<u8>, String>> {
+        match tokio::time::timeout(self.idle, self.body.chunk()).await {
+            Ok(chunk) => chunk,
+            Err(_) => Some(Err(TIMED_OUT.to_string())),
+        }
+    }
+}
+
+const TIMED_OUT: &str = "the client stopped sending its request";
+
+async fn buffer_request(state: &mut State, limit: usize, idle: Duration) -> Result<(), Fault> {
     if let Some(body) = state.bodies.request.take() {
-        state.ctx.request.body = read(body, limit, 413).await?;
+        let paced = Box::new(Paced { body, idle });
+        state.ctx.request.body = match read(paced, limit, 413).await {
+            Err(fault) if fault.message.ends_with(TIMED_OUT) => Err(faults::request_timeout()),
+            other => other,
+        }?;
     }
     Ok(())
 }
@@ -38,7 +61,7 @@ pub async fn proxy_request(flight: Flight<'_>, state: &mut State) -> Result<(), 
     }
     match properties.request_streaming {
         true => Ok(()),
-        false => buffer_request(state, properties.request_limit).await,
+        false => buffer_request(state, properties.request_limit, properties.io_timeout).await,
     }
 }
 
@@ -51,7 +74,10 @@ pub async fn target_request(
 ) -> Result<(), Fault> {
     match target.is_some_and(|t| t.request_streaming) {
         true => Ok(()),
-        false => buffer_request(state, flight.endpoint.properties.request_limit).await,
+        false => {
+            let properties = &flight.endpoint.properties;
+            buffer_request(state, properties.request_limit, properties.io_timeout).await
+        }
     }
 }
 

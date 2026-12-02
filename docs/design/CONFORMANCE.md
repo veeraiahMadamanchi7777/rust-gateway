@@ -294,8 +294,9 @@ Scenarios are in `crates/gw-runtime/tests/features/`.
 | Fault code `messaging.adaptors.http.flow.ServiceUnavailable` for a connect timeout | covered (`@assumed`): `target_timeouts.feature` |
 | Defaults `io.timeout.millis` 55000, `connect.timeout.millis` 3000, `keepalive.timeout.millis` 60000 | not-covered (applied; too slow to pin in a scenario) |
 | `keepalive.timeout.millis`: idle pooled connections are closed after it | not-covered (applied as the pool's idle timeout) |
-| 504 instead of 503 for a connect timeout behind a LoadBalancer; up to three retries with `RetryEnabled` | not-covered (the gateway retries once per remaining server and answers 503) |
-| 408 Request Timeout when reading the client's request times out | not-supported |
+| Up to three retries with a LoadBalancer and `RetryEnabled` | covered: `gw-runtime/tests/targets.rs` (`a_request_is_retried_at_most_three_times`) |
+| 504 instead of 503 for a connect timeout behind a LoadBalancer ("in some cases") | not-supported (503) |
+| 408 Request Timeout when reading the client's request times out | covered: `gw-runtime/tests/slow_client.rs`; the proxy endpoint's `io.timeout.millis` (default 55000) bounds each pause, @assumed |
 | `api.timeout` (proxy endpoint): 504 when the whole proxy takes longer; none by default | covered: `target_timeouts.feature` |
 | `io.timeout.millis` reduced to what is left of `api.timeout`; the 300 s ingress timeout | not-covered (`api.timeout` bounds the whole pipeline instead) |
 | `success.codes`: default 1xx-3xx success, 4xx/5xx error; `1xx,2xx,3xx,400`; `400` alone; `2XX, 1XX, 505` | covered: `success_codes.feature` |

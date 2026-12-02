@@ -88,6 +88,9 @@ impl HttpTarget {
         call.env.services.http.exchange(exchange).await
     }
 
+    /// Apigee retries a load-balanced request up to three times.
+    const RETRIES: usize = 3;
+
     /// `scheme://host:port` of a server: TLS when its own `sSLInfo` says
     /// so, or else when the endpoint's `<SSLInfo>` is enabled.
     fn base(&self, call: &Call<'_>, server: &TargetServer) -> String {
@@ -97,8 +100,9 @@ impl HttpTarget {
         format!("{scheme}://{}:{}", server.host, server.port)
     }
 
-    /// Try servers until one answers healthily, each at most once. A
-    /// streamed request body can be sent only once, so it is not retried.
+    /// Try servers until one answers healthily, each at most once and at
+    /// most `RETRIES` times after the first. A streamed request body can
+    /// be sent only once, so it is not retried.
     async fn balanced(
         &self,
         call: &mut Call<'_>,
@@ -127,7 +131,7 @@ impl HttpTarget {
             tried.push(index);
             note_failed(call.ctx, pool, &tried);
             last = Some(outcome);
-            if once {
+            if once || tried.len() > Self::RETRIES {
                 break;
             }
         }

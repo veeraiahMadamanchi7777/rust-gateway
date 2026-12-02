@@ -173,8 +173,8 @@ Runtime
 - Transport properties not applied (listed in `CONFORMANCE.md`): `supports.http11`,
   `compression.algorithm`, `allow.*.without.content.length`,
   `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset property.
-- No 408 for a slow client request; no 504 and Apigee's three retries for a connect
-  timeout behind a load balancer.
+- A connect timeout behind a load balancer answers 503, never the 504 Apigee's page says
+  it "may" return.
 - The client IP of a chained call is the original client's.
 - Query parameter values reach policies percent-encoded (`request.queryparam.*`, in
   `gw-runtime/src/listener/convert.rs`); RegularExpressionProtection decodes them itself.
