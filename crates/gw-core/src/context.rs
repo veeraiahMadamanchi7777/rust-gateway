@@ -1,8 +1,8 @@
 use crate::fault::Fault;
 use crate::message::Message;
+use crate::request_info::{FlowStage, RequestInfo};
 use crate::services::Services;
-use crate::value::{Value, Variables};
-use crate::variables::message_variable;
+use crate::value::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -18,9 +18,14 @@ pub struct MessageContext {
     pub fault: Option<Fault>,
     /// True once the response flow has started; `message.*` then means the response.
     pub in_response: bool,
-    variables: HashMap<String, Value>,
+    pub(crate) variables: HashMap<String, Value>,
     services: Option<Arc<Services>>,
     id: u64,
+    pub(crate) info: RequestInfo,
+    /// Once sealed, `set` and `remove` leave read-only variables alone.
+    pub(crate) sealed: bool,
+    /// A policy has put a complete response in place.
+    pub(crate) responding: bool,
 }
 
 /// Hands every context a different id.
@@ -38,6 +43,9 @@ impl MessageContext {
             in_response: false,
             variables: HashMap::new(),
             services: None,
+            info: RequestInfo::default(),
+            sealed: false,
+            responding: false,
             id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         }
     }
@@ -68,12 +76,35 @@ impl MessageContext {
         })
     }
 
-    pub fn set(&mut self, name: &str, value: impl Into<Value>) {
-        self.variables.insert(name.to_string(), value.into());
+    /// What the runtime knows about this request.
+    pub fn info(&self) -> &RequestInfo {
+        &self.info
     }
 
-    pub fn remove(&mut self, name: &str) {
-        self.variables.remove(name);
+    /// Set by the runtime as the request moves through the flow order.
+    pub fn enter_stage(&mut self, stage: FlowStage) {
+        self.info.stage = Some(stage);
+    }
+
+    /// A policy has put a complete response in `response` (a
+    /// ResponseCache hit, a CORS preflight answer): the runtime skips the
+    /// rest of the request flow and the target and goes on with the
+    /// response flows.
+    pub fn respond_now(&mut self) {
+        self.responding = true;
+    }
+
+    /// True once a policy has called `respond_now`.
+    pub fn responding_now(&self) -> bool {
+        self.responding
+    }
+
+    /// From now on the read-only variables (`gw_core::is_read_only`) keep
+    /// their values: `set` and `remove` ignore them, and only
+    /// `set_built_in` changes them. The runtime seals a context once it
+    /// has set them up, before the first policy runs.
+    pub fn seal(&mut self) {
+        self.sealed = true;
     }
 
     /// The message `message.*` variables refer to at this point in the flow.
@@ -83,26 +114,5 @@ impl MessageContext {
         } else {
             &self.request
         }
-    }
-
-    fn built_in(&self, name: &str) -> Option<Value> {
-        let (prefix, rest) = name.split_once('.')?;
-        let message = match prefix {
-            "request" => &self.request,
-            "response" => &self.response,
-            "message" => self.current_message(),
-            _ => self.messages.get(prefix)?,
-        };
-        message_variable(message, rest)
-    }
-}
-
-/// A variable set explicitly wins over a built-in one of the same name.
-impl Variables for MessageContext {
-    fn get(&self, name: &str) -> Option<Value> {
-        self.variables
-            .get(name)
-            .cloned()
-            .or_else(|| self.built_in(name))
     }
 }

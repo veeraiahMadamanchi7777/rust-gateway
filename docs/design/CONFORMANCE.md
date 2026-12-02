@@ -267,6 +267,16 @@ File: `message_logging.feature`.
 | Timeouts, `success.codes`, retained headers | see "Endpoint transport properties" below |
 | Target `SSLInfo` | see "Backend TLS" below; `compat.feature` (mtls-backend, two-way TLS with references) |
 
+## Read-only variables (`reference/variables-reference`)
+
+| Behaviour | Status |
+|---|---|
+| `apiproxy.name`, `environment.name`, `proxy.name` keep their values after a policy tries to write them (the "Read only" column) | covered: `read_only_variables.feature` |
+| AssignMessage `<AssignVariable>` on a read-only variable raises `SetVariableFailed` | covered, @assumed: `read_only_variables.feature` |
+| JavaScript `context.setVariable` / `removeVariable` on a read-only variable throw | covered, @assumed: `read_only_variables.feature` |
+| A proxy that writes `apiproxy.name` keeps its quota counters | covered, @assumed: `read_only_variables.feature` |
+| ExtractVariables on any read-only variable raises `ImmutableVariable` | covered (for `apiproxy.name` and the others it listed before): `extract_variables_errors.feature` |
+
 ## Endpoint transport properties (`reference/endpoint-properties-reference`)
 
 Scenarios are in `crates/gw-runtime/tests/features/`.

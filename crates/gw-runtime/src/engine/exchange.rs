@@ -13,28 +13,7 @@ use std::sync::Arc;
 
 /// Where in the documented flow order the request is. A fault is handled
 /// by the endpoint that was running when it happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Stage {
-    ProxyRequest,
-    TargetRequest,
-    TargetResponse,
-    ProxyResponse,
-}
-
-impl Stage {
-    pub fn name(self) -> &'static str {
-        match self {
-            Stage::ProxyRequest => "PROXY_REQ_FLOW",
-            Stage::TargetRequest => "TARGET_REQ_FLOW",
-            Stage::TargetResponse => "TARGET_RESP_FLOW",
-            Stage::ProxyResponse => "PROXY_RESP_FLOW",
-        }
-    }
-
-    pub fn in_target(self) -> bool {
-        matches!(self, Stage::TargetRequest | Stage::TargetResponse)
-    }
-}
+pub use gw_core::FlowStage as Stage;
 
 /// The fixed parts of a request in flight.
 #[derive(Clone, Copy)]
@@ -58,7 +37,7 @@ pub struct State {
 impl State {
     pub fn enter(&mut self, stage: Stage) {
         self.stage = stage;
-        self.ctx.set("gateway.flow.stage", stage.name());
+        self.ctx.enter_stage(stage);
     }
 }
 

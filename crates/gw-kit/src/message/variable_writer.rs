@@ -1,5 +1,5 @@
 use crate::{form, MessageRef};
-use gw_core::{Message, MessageContext, Value};
+use gw_core::{is_read_only, Message, MessageContext, ReadOnlyVariable, Value};
 
 /// Which variable names reach into a message, and which parts they set.
 /// The policies that write variables grew two sets of rules; each keeps
@@ -24,17 +24,44 @@ pub enum MessageReach {
 /// (`request.header.X`, `response.status.code`, `myMsg.content`, ...)
 /// change the message itself, as `reach` allows; every other name is a
 /// plain variable, where a plain `ctx.set` would only shadow the message.
+/// A read-only variable (`gw_core::is_read_only`) is left as it is.
 pub fn set_variable(ctx: &mut MessageContext, name: &str, value: Value, reach: MessageReach) {
+    let _ = try_set_variable(ctx, name, value, reach);
+}
+
+/// `set_variable` that says when it refused a read-only variable.
+pub fn try_set_variable(
+    ctx: &mut MessageContext,
+    name: &str,
+    value: Value,
+    reach: MessageReach,
+) -> Result<(), ReadOnlyVariable> {
+    refuse_read_only(name)?;
     if let Some((prefix, rest)) = name.split_once('.') {
         if is_message_part(rest, reach) {
             if let Some(message) = target(ctx, prefix, reach) {
                 if write_part(message, rest, &value, reach) {
-                    return;
+                    return Ok(());
                 }
             }
         }
     }
     ctx.set(name, value);
+    Ok(())
+}
+
+/// Remove a flow variable a bundle names; a read-only one is refused.
+pub fn remove_variable(ctx: &mut MessageContext, name: &str) -> Result<(), ReadOnlyVariable> {
+    refuse_read_only(name)?;
+    ctx.remove(name);
+    Ok(())
+}
+
+fn refuse_read_only(name: &str) -> Result<(), ReadOnlyVariable> {
+    match is_read_only(name) {
+        true => Err(ReadOnlyVariable(name.to_string())),
+        false => Ok(()),
+    }
 }
 
 fn target<'a>(

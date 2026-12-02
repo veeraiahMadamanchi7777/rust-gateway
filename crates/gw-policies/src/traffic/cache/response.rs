@@ -3,7 +3,7 @@
 //! the backend's answer.
 //!
 //! On a hit it fills `ctx.response` and sets `responsecache.<name>.cachehit`
-//! and `gw_core::SKIP_TO_RESPONSE`; the runtime then skips the rest of the
+//! and calls `ctx.respond_now()`; the runtime then skips the rest of the
 //! request flow and the target, and continues with the response flow.
 
 use super::expiry::ExpirySettings;
@@ -11,7 +11,6 @@ use super::header_ttl::header_ttl;
 use super::lookup_timeout::LookupTimeout;
 use super::{entry, CacheTarget};
 use async_trait::async_trait;
-use gw_core::SKIP_TO_RESPONSE;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Services, Value, Variables};
 use gw_expr::Condition;
 use gw_kit::ElementReader;
@@ -93,7 +92,7 @@ impl ResponseCache {
             Some(response) => {
                 ctx.response = response;
                 ctx.set(&self.var("cachehit"), true);
-                ctx.set(SKIP_TO_RESPONSE, true);
+                ctx.respond_now();
             }
             None => ctx.set(&self.var("invalidentry"), true),
         }

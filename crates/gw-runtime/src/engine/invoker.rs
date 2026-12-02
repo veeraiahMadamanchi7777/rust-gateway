@@ -23,7 +23,7 @@ impl Environment {
         let outer = ctx.get_flow_name();
         runner.enter(ctx, name);
         let result = runner.run(steps, ctx).await;
-        ctx.set("current.flow.name", outer);
+        ctx.set_built_in("current.flow.name", outer);
         result
     }
 

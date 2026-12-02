@@ -29,7 +29,7 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
     state.target = Some(index);
     state.enter(Stage::TargetRequest);
     buffering::target_request(flight, state, target.connection.properties()).await?;
-    state.ctx.set("target.name", target.name.as_str());
+    state.ctx.set_built_in("target.name", target.name.as_str());
     state.ctx.set("route.target", target.name.as_str());
     env.run_hook(&env.hooks.pre_target, &mut state.ctx).await?;
     let chosen = target.flows.select(&state.ctx);

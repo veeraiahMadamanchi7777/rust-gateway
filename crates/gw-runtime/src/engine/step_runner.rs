@@ -17,13 +17,13 @@ impl<'a> StepRunner<'a> {
 
     /// Tell the observer a flow starts, and name it in `current.flow.name`.
     pub fn enter(&self, ctx: &mut MessageContext, flow: &str) {
-        ctx.set("current.flow.name", flow);
+        ctx.set_built_in("current.flow.name", flow);
         self.observer.flow_entered(ctx, flow);
     }
 
     /// Run the steps in order. A disabled step or one whose condition is
     /// false is skipped; a fault stops the list unless the policy has
-    /// `continueOnError`. A step that signals `SKIP_TO_RESPONSE` ends it.
+    /// `continueOnError`. A step that responds at once (`respond_now`) ends it.
     pub async fn run(&self, steps: &[CompiledStep], ctx: &mut MessageContext) -> Result<(), Fault> {
         for step in steps {
             if !applies(step, ctx) {

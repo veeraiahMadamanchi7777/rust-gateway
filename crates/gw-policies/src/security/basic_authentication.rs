@@ -95,6 +95,8 @@ impl BasicAuthentication {
         if create_new || ctx.get(assign_to).is_none() {
             let encoded = STANDARD.encode(format!("{user}:{password}"));
             let value = Value::from(format!("Basic {encoded}"));
+            // A read-only variable is left as it is: the page names no
+            // fault for it.
             set_variable(ctx, assign_to, value, MessageReach::FlowMessages);
         }
         Ok(())
@@ -111,13 +113,10 @@ impl BasicAuthentication {
         let Some((user, password)) = pair else {
             return Err(INVALID_SOURCE.fail(ctx, FAMILY, &self.name, &[source]));
         };
-        set_variable(ctx, &self.user, user.into(), MessageReach::FlowMessages);
-        set_variable(
-            ctx,
-            &self.password,
-            password.into(),
-            MessageReach::FlowMessages,
-        );
+        // A read-only variable is left as it is: the page names no fault.
+        let flow = MessageReach::FlowMessages;
+        set_variable(ctx, &self.user, user.into(), flow);
+        set_variable(ctx, &self.password, password.into(), flow);
         Ok(())
     }
 }

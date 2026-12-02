@@ -2,7 +2,7 @@
 //! friends, `context.flow` and the `url` of a request.
 
 use gw_core::{MessageContext, Value, Variables};
-use gw_kit::{form, set_variable, MessageReach};
+use gw_kit::{form, remove_variable, try_set_variable, MessageReach};
 use serde_json::Value as Json;
 
 fn to_json(value: &Value) -> Json {
@@ -54,34 +54,39 @@ fn message_part(ctx: &MessageContext, name: &str) -> Option<Json> {
     }
 }
 
-/// `var.get`, `var.set` (the value as JSON) and `var.remove`.
-pub fn dispatch(ctx: &mut MessageContext, action: &str, name: &str, value: &str) -> Option<Json> {
-    match action {
+/// `var.get`, `var.set` (the value as JSON) and `var.remove`. Setting or
+/// removing a read-only variable is an error the script sees thrown.
+pub fn dispatch(
+    ctx: &mut MessageContext,
+    action: &str,
+    name: &str,
+    value: &str,
+) -> Result<Option<Json>, String> {
+    let written = match action {
         "get" => {
             let found = ctx.get(name).map(|value| to_json(&value));
-            found.or_else(|| message_part(ctx, name))
+            return Ok(found.or_else(|| message_part(ctx, name)));
         }
-        "set" => {
-            let value = from_json(serde_json::from_str(value).ok()?);
-            set_variable(ctx, name, value, MessageReach::AllMessages);
-            None
-        }
-        _ => {
-            ctx.remove(name);
-            None
-        }
-    }
+        "set" => match serde_json::from_str(value) {
+            Ok(json) => try_set_variable(ctx, name, from_json(json), MessageReach::AllMessages),
+            Err(_) => return Ok(None),
+        },
+        _ => remove_variable(ctx, name),
+    };
+    written
+        .map(|()| None)
+        .map_err(|refused| refused.to_string())
 }
 
-/// The value of `context.flow`. The runtime names the stage in
-/// `gateway.flow.stage`; without it the proxy flows are assumed.
+/// The value of `context.flow`: the stage the runtime has entered;
+/// without one the proxy flows are assumed.
 pub fn flow(ctx: &MessageContext) -> String {
     let default = match ctx.in_response {
         true => "PROXY_RESP_FLOW",
         false => "PROXY_REQ_FLOW",
     };
-    let stage = ctx.get("gateway.flow.stage");
-    stage.map_or(default.to_string(), |v| v.to_string())
+    let stage = ctx.info().stage.map(|stage| stage.name());
+    stage.unwrap_or(default).to_string()
 }
 
 /// `request.url`: `protocol://host:port/path?queryParams`. In the target

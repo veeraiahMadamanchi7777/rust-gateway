@@ -97,7 +97,7 @@ impl Session {
     pub fn dispatch(&mut self, op: &str, [a, b, c]: [&str; 3]) -> Reply {
         let (family, action) = op.split_once('.').unwrap_or((op, ""));
         match family {
-            "var" => Ok(variables::dispatch(&mut self.ctx, action, a, b)),
+            "var" => variables::dispatch(&mut self.ctx, action, a, b),
             "flow" => Ok(Some(Json::from(variables::flow(&self.ctx)))),
             "print" => {
                 self.print(a);

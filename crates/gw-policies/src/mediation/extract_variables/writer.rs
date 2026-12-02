@@ -2,26 +2,8 @@ use super::faults::{Failure, IMMUTABLE_VARIABLE, SET_VARIABLE_FAILED};
 use gw_core::{MessageContext, Value};
 
 /// Variables Apigee sets itself and no policy may overwrite.
-const IMMUTABLE: [&str; 15] = [
-    "apiproxy.name",
-    "apiproxy.revision",
-    "apiproxy.basepath",
-    "client.ip",
-    "client.host",
-    "client.port",
-    "client.scheme",
-    "environment.name",
-    "organization.name",
-    "messageid",
-    "proxy.name",
-    "proxy.basepath",
-    "proxy.pathsuffix",
-    "proxy.url",
-    "proxy.client.ip",
-];
-
 fn immutable(name: &str) -> bool {
-    IMMUTABLE.contains(&name) || name.starts_with("system.")
+    gw_core::is_read_only(name)
 }
 
 /// Sets the extracted variables, with the policy's `<VariablePrefix>`.

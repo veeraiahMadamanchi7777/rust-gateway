@@ -1,9 +1,11 @@
 //! The flow variables the runtime sets before the first flow runs.
 //! `request.*`, `response.*` and `message.*` come from the context itself.
+//! The context is sealed afterwards: a bundle cannot change the read-only
+//! ones (`gw_core::is_read_only`).
 
 use super::ClientInfo;
 use crate::router::Matched;
-use gw_core::{Message, MessageContext};
+use gw_core::{FlowStage, Message, MessageContext};
 use std::time::UNIX_EPOCH;
 
 pub fn new_context(matched: &Matched, request: Message, client: &ClientInfo) -> MessageContext {
@@ -28,5 +30,7 @@ pub fn new_context(matched: &Matched, request: Message, client: &ClientInfo) -> 
     let millis = now.duration_since(UNIX_EPOCH).map(|d| d.as_millis());
     ctx.set("system.timestamp", millis.unwrap_or_default() as i64);
     ctx.set("system.time", httpdate::fmt_http_date(now));
+    ctx.enter_stage(FlowStage::ProxyRequest);
+    ctx.seal();
     ctx
 }
