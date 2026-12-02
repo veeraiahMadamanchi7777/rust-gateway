@@ -4,10 +4,11 @@
 use super::environments;
 use crate::error::{ApiError, ApiResult};
 use crate::operation;
+use crate::page_token::PageToken;
 use crate::path::{check_org, org};
 use crate::records;
 use crate::state::MgmtState;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use gw_control::records::{now_millis, org_key, Attachment, EnvGroup};
@@ -71,19 +72,15 @@ async fn create(
 async fn list(
     State(s): State<MgmtState>,
     Path((o, g)): Path<(String, String)>,
+    Query(paging): Query<PageToken>,
 ) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let all = of_group(&s, &g).await?;
-    let shown: Vec<Value> = all
-        .iter()
-        .map(|a| {
-            json!({"name": a.name, "environment": a.environment,
-        "createdAt": a.created_at, "environmentGroupId": a.envgroup})
-        })
-        .collect();
-    Ok(Json(
-        json!({ "environmentGroupAttachments": shown, "nextPageToken": "" }),
-    ))
+    let page = paging.page(all, |a| a.name.as_str(), 25)?;
+    Ok(Json(page.shown("environmentGroupAttachments", |a| {
+        json!({"name": a.name, "environment": a.environment,
+               "createdAt": a.created_at, "environmentGroupId": a.envgroup})
+    })))
 }
 
 async fn delete(
