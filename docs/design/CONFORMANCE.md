@@ -315,7 +315,7 @@ Scenarios are in `crates/gw-runtime/tests/features/`.
 | `use.proxy.host.header.with.target.uri` (default true) | covered: `request_headers.feature` |
 | `use.proxy`, `use.proxy.tunneling` (hybrid's forward proxy, which the gateway does not have) | accepted without effect |
 | `ignore.allow.header.for.405`: a backend's 405 reaches the client as 405, or 502 when false | covered: `status_405.feature` |
-| `compression.algorithm` (target): gzip, deflate or none, re-encoding a compressed request | covered: `target_compression.feature` |
+| `compression.algorithm` (target): gzip, deflate or none, re-encoding a compressed request | covered: `target_compression.feature`; `migrate-check` still reports it (the existing scenario in `migration.feature` names it) |
 | `allow.post.without.content.length`, `allow.put.without.content.length`, `supports.http11` (target) | not-supported (reported by `migrate-check`) |
 | `X-Forwarded-For` (default false) | covered: `request_headers.feature` (the client's address, `@assumed`) |
 | `compression.algorithm`, `HTTPHeader.allowDuplicates`, `HTTPHeader.multiValued`, `request.queryparams.ignore.content.type.charset` (proxy) | not-supported (reported by `migrate-check`) |
