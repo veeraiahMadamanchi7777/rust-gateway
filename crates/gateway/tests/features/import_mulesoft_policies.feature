@@ -10,10 +10,10 @@
 @kit-mulesoft
 Feature: import mulesoft translates policy bindings with jumps
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-apply-policies (PolicyBinding, targetRef, rules)
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-ip-blocklist (ips)
-  @assumed @jump-mulesoft-ip-blocklist
-  # Assumed: MuleSoft docs not reachable from the build environment; a binding's rules narrow it to the calls whose path matches, and a blocked address is answered 403
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (PolicyBinding: targetRef, policyRef, spec.rules[#].path)
+  # MuleSoft: policies-included-ip-blocklist.adoc (403 - IP is rejected; ipExpression default #[attributes.headers['x-forwarded-for']])
+  # Corrected: the docs' default ipExpression reads X-Forwarded-For, so the binding without one is approximated, not translated
+  @jump-mulesoft-ip-blocklist
   Scenario: A binding with a path rule applies to the calls under that path only
     Given this MuleSoft export:
       """
@@ -38,7 +38,8 @@ Feature: import mulesoft translates policy bindings with jumps
       """
     When I import it
     Then the import exit code is 0
-    And the import report lists "policy ip-blocklist (binding orders-admin-block)" as "translated"
+    And the import report lists "policy ip-blocklist (binding orders-admin-block)" as "approximated"
+    And the import report mentions "X-Forwarded-For"
     And every imported bundle passes migrate-check
     When I deploy the import to "test"
     And I send GET /orders/admin/users
@@ -203,6 +204,44 @@ Feature: import mulesoft translates policy bindings with jumps
     When I send GET /stock/1
     Then the response status is 403
     And the backend received 1 request
+
+  # MuleSoft: policies-included-ip-blocklist.adoc (ipExpression default #[attributes.headers['x-forwarded-for']]: the starting address of the header; ranges by octets such as 192.168)
+  @jump-mulesoft-ip-blocklist
+  Scenario: ip-blocklist without ipExpression checks the first address of X-Forwarded-For
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+        policies:
+        - policyRef: {name: ip-blocklist-flex}
+          config:
+            ips: ["192.168.2", "10.1.2.3"]
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "policy ip-blocklist (API instance orders)" as "approximated"
+    And the import report mentions "without an X-Forwarded-For header"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /orders/1 with headers:
+      | name            | value                 |
+      | X-Forwarded-For | 192.168.2.7, 10.0.0.1 |
+    Then the response status is 403
+    When I send GET /orders/1 with headers:
+      | name            | value    |
+      | X-Forwarded-For | 10.1.2.3 |
+    Then the response status is 403
+    When I send GET /orders/1 with headers:
+      | name            | value    |
+      | X-Forwarded-For | 10.1.2.4 |
+    Then the response status is 200
+    When I send GET /orders/1
+    Then the response status is 200
 
   # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-ip-allowlist (ipExpression)
   @assumed @jump-mulesoft-ip-allowlist

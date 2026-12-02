@@ -1,14 +1,30 @@
 //! What `ip-allowlist` and `ip-blocklist` share: the addresses and CIDR
-//! ranges of `ips`, checked against the address `ipExpression` reads
-//! (by default the caller's), with an AccessControl policy.
+//! ranges of `ips` (whole octets such as `192.168` are a range too),
+//! checked against the address `ipExpression` reads (by default the
+//! first of `X-Forwarded-For`, as MuleSoft documents), with an
+//! AccessControl policy.
 
 use super::super::expr;
 use crate::prelude::*;
 
-const REMOTE: &str = "#[attributes.remoteAddress]";
+/// MuleSoft's documented default of `ipExpression`.
+const FORWARDED: &str = "#[attributes.headers['x-forwarded-for']]";
 
-/// `10.0.0.0/8` or `192.168.1.10`: the address and the mask.
+/// `192.168` (MuleSoft's range by leading octets) as `192.168.0.0/16`.
+fn octets(text: &str) -> Option<String> {
+    let parts: Vec<&str> = text.split('.').collect();
+    let number = |p: &&str| !p.is_empty() && p.len() <= 3 && p.chars().all(|c| c.is_ascii_digit());
+    if parts.len() >= 4 || !parts.iter().all(number) {
+        return None;
+    }
+    let mut full = parts.clone();
+    full.resize(4, "0");
+    Some(format!("{}/{}", full.join("."), parts.len() * 8))
+}
+
+/// `10.0.0.0/8`, `192.168.1.10` or `192.168`: the address and the mask.
 fn range(text: &str) -> Result<(String, String), Skip> {
+    let text = &octets(text.trim()).unwrap_or(text.to_string());
     let (address, mask) = text.split_once('/').unwrap_or((text, ""));
     let ip: std::net::IpAddr = address
         .trim()
@@ -46,7 +62,7 @@ pub fn access_control(cfg: &mut Fields, out: &mut Out, allow: bool) -> Result<()
         .iter()
         .map(|ip| range(ip))
         .collect::<Result<Vec<_>, _>>()?;
-    let expression = cfg.string("ipExpression").unwrap_or(REMOTE.into());
+    let expression = cfg.string("ipExpression").unwrap_or(FORWARDED.into());
     let variable = source(&expression, out)?;
     let (listed, other) = if allow {
         ("ALLOW", "DENY")
