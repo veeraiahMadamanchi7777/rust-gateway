@@ -57,7 +57,9 @@ Each crate may only use the ones above it in this list.
    observers the request is finished.
 
 `MessageContext` (`gw-core/src/context.rs`) is the one object every step sees: the request,
-the response, named messages, flow variables, and `services()` for the ports.
+the response (`response()`, `response_mut()`, `has_response()`: there is none until the
+target answers or a policy writes one), named messages, flow variables, and `services()`
+for the ports.
 
 ## Follow a deployment
 
@@ -131,8 +133,6 @@ two a test may replace, the clock and the HTTP client.
 
 ## Known rough edges
 
-The review found the foundation sound and listed where the design is uneven. The ones to
-know about before you read further, each with its phase in [PLAN.md](PLAN.md):
-
-- `MessageContext.response` is a `Message`, not an `Option`, so "the response exists" is
-  guessed from a default message (R5.9, the rest).
+The review's findings (phases R1 to R5 in the plan) are fixed. What is still open, and the
+questions for the owner, are in [PLAN.md](PLAN.md); the gaps against Apigee are in
+[STATUS.md](STATUS.md) ("Known gaps").

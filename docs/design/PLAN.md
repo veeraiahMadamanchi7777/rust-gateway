@@ -1,31 +1,26 @@
 # Development plan
 
-What is left to do, in the order to do it, written so that each phase can be handed to
-one Claude Code session on a local machine. There are two kinds of phase:
+What is left to do, written so that each item can be handed to one Claude Code session on
+a local machine. Phases R1 to R5 (the fixes from the design review, [REVIEW.md](REVIEW.md))
+and A to D (the features from [STATUS.md](STATUS.md)) are done; what remains below is
+either a question for the owner, an item Apigee's documentation does not settle, or work
+that needs a quiet machine.
 
-- **R5** finishes what the independent design review found ([REVIEW.md](REVIEW.md)).
-  (R1, the confirmed defects, R2, the internal signals, R3, the token store, and R4, the
-  deployment context for policies, are done.)
-- **A to E** build the missing features listed in [STATUS.md](STATUS.md) ("Known gaps").
-
-New to the code? Read [TOUR.md](TOUR.md) first. When a phase is finished, delete it from
+New to the code? Read [TOUR.md](TOUR.md) first. When an item is finished, delete it from
 this file and update STATUS.md.
-
-**Start here: phase R5.**
 
 ## Before you start
 
-- **Base.** Everything up to and including phases 1 and 2 (encrypted JWT, the OAuth review
-  and scope check) is on `claude/maintainability-cleanup`. Merge that branch into `main`
-  first and branch every phase from `main`.
+- **Base.** Branch from `main` once `claude/bold-maxwell-fx6rta` (phases R1 to R5 and A
+  to D) is merged into it.
 - **Tools.** Rust 1.97 or later, a C compiler (QuickJS, for the JavaScript policy),
   `redis-server` on the `PATH` (the cluster scenarios use it when present), Python 3 for
   `tools/` and `corpus/`.
 - **Disk.** A full build of the workspace with tests takes about 20 GB in `target/`.
-- **Baseline.** `./scripts/check-all.sh` after R5.6 to R5.10 prints: tests exit 0,
-  645 unit and integration tests, `1523 scenarios (1523 passed)` (one run since R5.6),
-  `fmt: ok`, `file sizes ok`, `function sizes and complexity ok`. It takes about five
-  minutes after the first build. Counts only ever go up.
+- **Baseline.** `./scripts/check-all.sh` prints: tests exit 0, 648 unit and integration
+  tests, `1530 scenarios (1530 passed)`, `fmt: ok`, `file sizes ok`, `function sizes and
+  complexity ok`. It takes about five minutes after the first build. Counts only ever go
+  up.
 
 ## Rules for every phase
 
@@ -76,72 +71,43 @@ every question for the owner.
 
 ---
 
-## Phase R5: tidy what the review called uneven (3 to 4 hours, in any order)
+## Questions for the owner
 
-None of these changes behaviour unless the row says so. One commit each.
+Each needs a decision before anyone builds it.
 
-| # | Item | REVIEW.md | Behaviour |
-|---|---|---|---|
-| R5.9 | The rest (`MessageReach`, `ResponseFrom` and `parse_exact` are collapsed to one rule each): make `MessageContext.response` an `Option`, so "the response exists" is no longer guessed from a default message. It touches about 140 uses, many in files `claude/phase-a` edits: do it after that merge | 8 | only an all-default response written early |
+| # | Question | Recommendation |
+|---|---|---|
+| Q1 | MessageLogging `BufferMessage` and file rotation are Apigee Edge elements; the current Apigee page does not document them. Build them from the Edge documentation, or drop them? | Drop: `migrate-check` reports them. |
+| Q2 | MessageLogging Syslog `<SSLInfo>`: `Ciphers`, `Protocols`, `CommonName`, `IgnoreValidationErrors` are read but not applied (reported by `migrate-check`). Build them? | Build if a real bundle in `corpus/` uses them. |
+| Q3 | B7: consumer records are not covered by the version check (options below). | Option 3, with option 1 as a stopgap. |
+| Q4 | D8: merge `ci/docker-k8s-scaling`, keeping `main`'s Dockerfile and moving the branch's compose, Kubernetes and workflow files to the config path `/etc/rust-gateway/`? | Owner's call. |
 
-Prompt: `Phase R5 of docs/design/PLAN.md, items <numbers>. Read the REVIEW.md finding
-named in each row and confirm it in the code first. R5.9: list every behaviour difference
-and its Apigee page and stop for my answer before changing code.`
-
-Left for a later decision, not planned: deriving the `supported/` tables from what the
-parsers actually read (finding 11), and renaming or splitting `gw-control` (finding 13),
-which matters only if the management API should run without the data plane.
-
----
-
-## Phase B: runtime (2 to 3 hours)
-
-| # | Item | Where | Notes |
-|---|---|---|---|
-| B5 | Transport properties left: proxy-endpoint `compression.algorithm`, `allow.*.without.content.length`, `HTTPHeader.*`, the query charset. `ignore.allow.header.for.405`, target `compression.algorithm` and `supports.http11` are done | `gw-runtime/src/target/properties.rs` and the listener | `reference/endpoint-properties-reference`; the page gives no observable behaviour for the last three |
-| B7 | Version check covers consumer records and KVMs (or the caches have a shorter safety TTL). R5.4 did only the single list (`EntityKind::feeds`); the four feed followers in `gateway/src/instance.rs` are still separate | `gw-control/src/version_check.rs`, `gw-domain/src/entity_cache` | gateway-only; decide the cost first: listing every key record every 30 s is expensive |
-
-B7, options and their cost (not built). Today `VersionCheck` lists 3 organization kinds
-and 6 environment kinds every 30 s; the consumer records (key index, apps, developers,
-API products) are not checked, so a change the feed lost is served from the consumer
-cache for up to its TTL (180 s by default).
+B7, options and their cost. Today `VersionCheck` lists 3 organization kinds and 6
+environment kinds every 30 s; the consumer records (key index, apps, developers, API
+products) are not checked, so a change the feed lost is served from the consumer cache
+for up to its TTL (180 s by default). The four feed followers in
+`gateway/src/instance.rs` are also still separate (R5.4 made only the single list,
+`EntityKind::feeds`).
 
 | Option | Staleness bound | Cost per instance | Change |
 |---|---|---|---|
-| 1. Shorter consumer-cache TTL (`entity_cache_seconds`, e.g. 30) | the TTL | one store read per key/app/developer/product on every miss: with 30 s about six times today's reads for hot keys; nothing for cold ones | configuration only |
-| 2. List the consumer kinds in `VersionCheck` | 30 s | every key, app, developer and product record read every 30 s: 100 000 keys is 100 000 reads (Redis: `SCAN` plus `MGET`) per instance per interval | `gw-control` only |
+| 1. Shorter consumer-cache TTL (`entity_cache_seconds`, e.g. 30) | the TTL | one store read per key/app/developer/product on every miss: with 30 s about six times today's reads for hot keys | configuration only |
+| 2. List the consumer kinds in `VersionCheck` | 30 s | every key, app, developer and product record read every 30 s: 100 000 keys is 100 000 reads per instance per interval | `gw-control` only |
 | 3. A change counter per organization and kind, bumped on every write; `VersionCheck` reads four counters and on a difference empties the consumer cache | 30 s | one `INCR` per write; four reads per interval | a new `EntityStore` method in `gw-core` and its three adapters in `gw-store` |
 
-Recommended: 3, with 1 as a stopgap until then. R5.4 (one list of what each kind feeds)
-does not change this.
-
-Prompt: `Phase B of docs/design/PLAN.md, items B1 to B6 in order. B2: first list every
-existing scenario and test that would change and stop for my answer before changing code.
-B7: report the options and their cost only; build nothing.`
-
-## Phase C: policies (4 to 6 hours)
-
-C-traffic is done (C4's two faults are documented as not applicable).
-
-**C-rest**: done (C6 AppGroup keys and AccessEntity, C7, C8 `PropertySetRef`, C9, C10
-time zones, C11 supported tables as element paths).
-
-Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and
-(C-rest is done.)
-
-## Phase D: analytics and the deployment branch (about 1 hour)
-
-D1 to D7 are done (deployment change reports, attachment paging, debug session filters,
-`selfsignedcert` / encrypted / `pkcs12` aliases and their `apply`, `apply --options`,
-analytics target host and response code). `target_ip` is still missing: the HTTP client port
-(`gw_core::ports::Answer`) does not report the backend's address, a `gw-core` change.
+## Left open: Apigee's pages do not settle them
 
 | # | Item | Where | Notes |
 |---|---|---|---|
-| D6 | Analytics: response time from the client's first byte (target host, IP and response code are done) | `gw-runtime/src/observe/` | `api-platform/analytics/analytics-reference` |
-| D8 | `ci/docker-k8s-scaling`: merge it, keeping `main`'s Dockerfile and moving the branch's compose, Kubernetes and workflow files to the config path `/etc/rust-gateway/` | repository root | a decision, then a merge |
+| B1 | Writing indexed variables (`request.queryparam.type.2`) sets a parameter of that literal name; and a plain `request.header.h` returns the whole first header line, where the variables reference says "up to the first comma". Changing the second may move existing scenarios: list them first | `gw-core/src/variables.rs` | `reference/variables-reference` |
+| B5 | Transport properties: proxy-endpoint `compression.algorithm`, `allow.*.without.content.length`, `HTTPHeader.*`, the query charset | `gw-runtime/src/target/properties.rs` and the listener | the page gives no observable behaviour for the last three |
+| D6 | Analytics: total response time is measured from the request headers, not the client's first byte | `gw-runtime/src/observe/` | `api-platform/analytics/analytics-reference` |
+| R4 | A ResetQuota inside a shared flow does not check the Quota name (the proxy is not known at deployment) | `traffic/reset_quota.rs` | STATUS.md |
+| — | `propertyset.{name}.{key}` flow variables are not resolved (only `PropertySetRef` reads property sets); an unknown time zone ID is an error where Java falls back to GMT | `gw-kit` | STATUS.md |
 
-Prompt: `Phase D of docs/design/PLAN.md; D8: <your decision>.`
+Left for a later decision: deriving the `supported/` tables from what the parsers actually
+read (REVIEW.md finding 11), and renaming or splitting `gw-control` (finding 13), which
+matters only if the management API should run without the data plane.
 
 ## Phase E: the API-key slowdown (cap it at 2 hours)
 
