@@ -6,10 +6,9 @@
 @kit-mulesoft
 Feature: import mulesoft translates the compat configurations
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-api-instance
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-apply-policies
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (ApiInstance, Service, PolicyBinding, Configuration, Extension)
   @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; the expectations are those of the single-policy scenarios of import_mulesoft_*.feature
+  # Assumed: compat/mulesoft/flex-local was written before the docs were read: its services `ref` is not documented and client-id-enforcement is documented for connected mode only; the expectations are those of the single-policy scenarios
   Scenario: The Flex Gateway local-mode configuration
     When I import the MuleSoft export "compat/mulesoft/flex-local"
     Then the import exit code is 1
@@ -43,10 +42,10 @@ Feature: import mulesoft translates the compat configurations
     When I send GET /orders/1
     Then the response status is 401
 
-  # MuleSoft: docs.mulesoft.com/api-manager/latest/defining-sla-tiers
-  # MuleSoft: docs.mulesoft.com/api-manager/latest/rate-limiting-and-throttling-sla-based-policies
+  # MuleSoft: defining-sla-tiers.adoc
+  # MuleSoft: policies-included-rate-limiting-sla.adoc
   @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; the expectations are those of the single-policy scenarios of import_mulesoft_*.feature
+  # Assumed: compat/mulesoft/api-manager was written without MuleSoft's API Manager JSON, which the docs do not show; the expectations are those of the single-policy scenarios
   Scenario: The API Manager export of one API
     When I import the MuleSoft export "compat/mulesoft/api-manager"
     Then the import exit code is 1

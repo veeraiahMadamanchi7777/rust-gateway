@@ -1,14 +1,13 @@
 # MuleSoft's traffic policies: `rate-limiting` becomes Quota, `spike-control`
-# SpikeArrest. The MuleSoft documentation could not be read from the build
-# environment (docs.mulesoft.com is not on its network allowlist), so the
-# scenarios are written from MuleSoft's documented behaviour as known and
-# tagged @assumed.
+# SpikeArrest.
+# Expected values come from MuleSoft's documentation source (Flex Gateway
+# 1.12 and API Manager), cited above each scenario by page file name; where
+# the docs are silent the scenario is @assumed with the reason.
 @kit-mulesoft
 Feature: import mulesoft translates rate limiting and spike control
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-rate-limiting (rateLimits, maximumRequests, timePeriodInMilliseconds)
-  @assumed @jump-mulesoft-rate-limiting
-  # Assumed: MuleSoft docs not reachable from the build environment; the window starts with the first request, a request over the limit is answered 429 until the window ends
+  # MuleSoft: policies-included-rate-limiting.adoc (rateLimits; a fixed window that starts with the first request; 429 - Quota exceeded until the window finishes)
+  @jump-mulesoft-rate-limiting
   Scenario: rate-limiting allows the configured number of requests per window
     Given this MuleSoft export:
       """
@@ -43,9 +42,8 @@ Feature: import mulesoft translates rate limiting and spike control
     And I send GET /orders/1
     Then the response status is 200
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-rate-limiting (keySelector, exposeHeaders)
-  @assumed @jump-mulesoft-rate-limiting
-  # Assumed: MuleSoft docs not reachable from the build environment; keySelector gives each value its own count, and exposeHeaders adds x-ratelimit-limit and x-ratelimit-remaining to the response
+  # MuleSoft: policies-included-rate-limiting.adoc (keySelector: independent counters per value; exposeHeaders: X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Reset in milliseconds)
+  @jump-mulesoft-rate-limiting
   Scenario: rate-limiting counts per key and exposes the counts
     Given this MuleSoft export:
       """
@@ -78,9 +76,8 @@ Feature: import mulesoft translates rate limiting and spike control
     When I send GET /orders/1?customer=ada
     Then the response status is 429
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-spike-control (maximumRequests, timePeriodInMilliseconds, delayAttempts, queuingLimit)
-  @assumed @jump-mulesoft-spike-control
-  # Assumed: MuleSoft docs not reachable from the build environment; requests over the rate are delayed and retried, then answered 429; SpikeArrest answers 429 at once
+  # MuleSoft: policies-included-spike-control.adoc (sliding window; delayTimeInMillis, delayAttempts, queuingLimit: requests over the quota are queued and retried; 429 after the reattempts)
+  @jump-mulesoft-spike-control
   Scenario: spike-control becomes SpikeArrest, with the difference stated
     Given this MuleSoft export:
       """

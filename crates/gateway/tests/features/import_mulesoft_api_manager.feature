@@ -5,17 +5,18 @@
 # developers and apps whose key is the client id; each SLA tier becomes an
 # API product with its quota. The files are given here as one YAML stream
 # of JSON documents; a directory of the separate files reads the same.
-# The MuleSoft documentation could not be read from the build environment
-# (docs.mulesoft.com and anypoint.mulesoft.com are not on its network
-# allowlist), so the scenarios are written from MuleSoft's documented
-# behaviour as known and tagged @assumed.
+# The API Manager documentation source (mulesoft__docs-api-manager) describes
+# the UI and names a few endpoints (limits.adoc), but shows none of these
+# JSON shapes, so the scenarios stay @assumed; what the docs do state
+# (SLA tiers with several limits and an approval type, 401 and 429 of the
+# SLA-based policy) is cited.
 @kit-mulesoft
 Feature: import mulesoft translates an API Manager API with its contracts and SLA tiers
 
-  # MuleSoft: docs.mulesoft.com/api-manager/latest/rate-limiting-and-throttling-sla-based-policies
-  # MuleSoft: docs.mulesoft.com/api-manager/latest/defining-sla-tiers (limits per tier, contracts of client applications)
+  # MuleSoft: policies-included-rate-limiting-sla.adoc (one algorithm per contract; a client without a contract is refused; 401 - invalid client credentials; 429 - Quota exceeded)
+  # MuleSoft: defining-sla-tiers.adoc (a tier has one or more limits and an automatic or manual approval)
   @assumed @jump-mulesoft-rate-limiting-sla-based
-  # Assumed: MuleSoft docs not reachable from the build environment; each application gets the limits of its contract's tier, counted per application, identified by its client id
+  # Assumed: the JSON of /tiers, /contracts, /policies and the applications (field names such as limits, timePeriodInMilliseconds, approvalType, applicationId, clientId) is not in the docs available
   Scenario: SLA tiers become API products and each application its tier's quota
     Given this MuleSoft export:
       """
@@ -76,10 +77,10 @@ Feature: import mulesoft translates an API Manager API with its contracts and SL
     When I send GET /orders/1
     Then the response status is 401
 
-  # MuleSoft: docs.mulesoft.com/api-manager/latest/policy-mule4-client-id-enforcement
-  # MuleSoft: docs.mulesoft.com/api-manager/latest/resource-level-policies-about (pointcutData)
+  # MuleSoft: policies-resource-level-overview.adoc (a resource-level policy applies only to the requests that match its criteria)
+  # MuleSoft: policies-included-client-id-enforcement.adoc (401 for unknown credentials)
   @assumed @jump-mulesoft-client-id-enforcement
-  # Assumed: MuleSoft docs not reachable from the build environment; API Manager policies carry the same configuration as Flex, a resource-level policy applies to the methods and paths of its pointcut, and a contract without tier still gives access
+  # Assumed: the API Manager JSON (configurationData keys, pointcutData with methodRegex and uriTemplateRegex, a contract without tier) is not in the docs available
   Scenario: API Manager policies with a resource-level pointcut, and a contract without a tier
     Given this MuleSoft export:
       """

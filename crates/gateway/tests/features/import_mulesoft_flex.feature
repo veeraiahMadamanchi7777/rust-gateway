@@ -2,15 +2,16 @@
 # declarative configuration (apiVersion gateway.mulesoft.com/v1alpha1:
 # ApiInstance, Service, PolicyBinding; several documents per file). The
 # first scenarios are the cases tools/migration/migrate.py `mule` handled.
-# The MuleSoft documentation could not be read from the build environment
-# (docs.mulesoft.com is not on its network allowlist), so every scenario
-# is written from MuleSoft's documented behaviour as known, and tagged.
+# Expected values come from MuleSoft's documentation source (Flex Gateway
+# 1.12 and API Manager), cited above each scenario by page file name; where
+# the docs are silent the scenario is @assumed with the reason.
 @kit-mulesoft
 Feature: import mulesoft translates Flex Gateway API instances and their routes
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-api-instance (address, services)
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (spec.address: the proxy address with an optional base path; spec.services[name].routes: if left empty, a default route sends all traffic to the service)
+  # MuleSoft: policies-included-traffic-management-route.adoc (Determining a Request Path: the listener's path is not forwarded)
   @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; the listener's path is the API's base path and the rest of the call path follows the service address
+  # Assumed: the docs give a service address as protocol://host:port; a path in it (here /v1) is assumed to come before the forwarded path
   Scenario: An API instance's listener path becomes the base path and its service the target
     Given this MuleSoft export:
       """
@@ -35,9 +36,8 @@ Feature: import mulesoft translates Flex Gateway API instances and their routes
     Then the response status is 200
     And the gateway called the URL "https://orders.internal.example.com/v1/42"
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-api-instance (routes, rules, destinationPath)
-  @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; a route rule's path is matched after the listener's path and the part in parentheses is put after destinationPath
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (spec.services[name].routes[#].config.destinationPath is prepended; spec.rules[#].path: captured text is forwarded)
+  # MuleSoft: policies-included-traffic-management-route.adoc (Determining a Request Path: /api | /v1(/.*) | /orders | /api/v1/items | /orders/items)
   Scenario: A route rule's path and destinationPath decide where the call goes
     Given this MuleSoft export:
       """
@@ -65,9 +65,9 @@ Feature: import mulesoft translates Flex Gateway API instances and their routes
     Then the response status is 200
     And the gateway called the URL "https://orders.internal.example.com/v2/items/7"
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-api-instance (routes, rules)
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (API Instance Examples: path /api(/users/.*) with destinationPath /v1/apps)
   @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; a literal path inside the parentheses is matched and also forwarded
+  # Assumed: the docs give a service address as protocol://host:port; a path in it (here /base) is assumed to come before the captured path
   Scenario: The literal part inside the parentheses is matched and forwarded
     Given this MuleSoft export:
       """
@@ -92,9 +92,8 @@ Feature: import mulesoft translates Flex Gateway API instances and their routes
     Then the response status is 200
     And the gateway called the URL "https://orders.internal.example.com/base/v1/items"
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-api-instance (routes, rules: methods)
-  @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; a route with a methods rule takes only those methods, and a call no route takes is answered 404
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (spec.rules[#].methods: a regular expression of the request method)
+  # MuleSoft: policies-included-traffic-management.adoc (Route Rules: a request that meets no route is answered 404)
   Scenario: A methods rule restricts a route to those methods
     Given this MuleSoft export:
       """
@@ -122,9 +121,9 @@ Feature: import mulesoft translates Flex Gateway API instances and their routes
     Then the response status is 404
     And the backend received 1 request
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-api-instance (services: one API instance may route to several services)
+  # MuleSoft: flex-local-secure-api-with-basic-auth-policy.adoc (one ApiInstance with the services products and users, each with its own path rules)
   @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; each service of an API instance takes the calls its routes match
+  # Assumed: a service address with a path (here /api) puts it before the captured path; the docs give protocol://host:port
   Scenario: Two services of one API instance become two proxies with their own base paths
     Given this MuleSoft export:
       """
@@ -158,10 +157,9 @@ Feature: import mulesoft translates Flex Gateway API instances and their routes
     Then the response status is 200
     And the gateway called the URL "https://stock.internal.example.com/api/9"
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-api-instance (several resources in one file)
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-service (Service)
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (Resource-Based Configuration Example: several resources in one file; Service)
   @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; a file holds several YAML documents, and a service entry may name a Service resource instead of an address
+  # Assumed: `ref` under spec.services is not in the docs, which name a Service only from a route policy's destinationRef
   Scenario: Several documents in one file, and a service named by reference
     Given this MuleSoft export:
       """

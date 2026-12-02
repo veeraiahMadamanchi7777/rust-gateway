@@ -4,9 +4,8 @@
 @kit-mulesoft
 Feature: import mulesoft names the policies it does not translate
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/policies-custom-flex-getting-started (Extension, custom policy bindings)
-  @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; a custom Flex policy is defined by an Extension resource and bound by name
+  # MuleSoft: flex-local-deploy-custom-policy.adoc (an Extension resource defines a custom policy; a PolicyBinding names it)
+  # MuleSoft: policies-custom-overview.adoc
   Scenario: A custom policy is not translated, and the rest of the API is
     Given this MuleSoft export:
       """
@@ -40,12 +39,10 @@ Feature: import mulesoft names the policies it does not translate
     And I send GET /orders/1
     Then the response status is 200
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-ldap-security-manager
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-openid-connect-access-token-enforcement
-  # MuleSoft: docs.mulesoft.com/gateway/latest/policies-included-oauth-token-introspection
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-json-schema-validation
+  # MuleSoft: policies-included-basic-auth-ldap.adoc (ldap-authentication-flex)
+  # MuleSoft: policies-included-oauth-token-introspection.adoc (oauth2-token-introspection-flex)
   @assumed
-  # Assumed: MuleSoft docs not reachable from the build environment; these policies check credentials against an LDAP server or an external OAuth 2.0 provider, or validate bodies against a schema
+  # Assumed: `schema-validation-flex` is not a name the docs use (they document spec-validation-flex); the kit names it with the policies it does not translate
   Scenario: LDAP authentication, external OAuth 2.0 token enforcement and schema validation are named with what to do
     Given this MuleSoft export:
       """

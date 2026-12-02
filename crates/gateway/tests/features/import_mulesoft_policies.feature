@@ -2,11 +2,10 @@
 # a Flex PolicyBinding (or an API instance's own `policies` list) applies
 # to the whole API instance, or, with `rules`, to the calls whose path and
 # methods match. The first jumps are the policies with a direct Apigee
-# equivalent. The MuleSoft documentation could not be read from the build
-# environment (docs.mulesoft.com is not on its network allowlist), so the
-# scenarios are written from MuleSoft's documented behaviour as known and
-# tagged @assumed; the configuration key names are the ones MuleSoft
-# documents for each policy, as remembered.
+# equivalent.
+# Expected values come from MuleSoft's documentation source (Flex Gateway
+# 1.12 and API Manager), cited above each scenario by page file name; where
+# the docs are silent the scenario is @assumed with the reason.
 @kit-mulesoft
 Feature: import mulesoft translates policy bindings with jumps
 
@@ -48,10 +47,9 @@ Feature: import mulesoft translates policy bindings with jumps
     Then the response status is 200
     And the gateway called the URL "https://orders.internal.example.com/v1/items/1"
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-apply-policies (rules: methods)
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-header-injection (inboundHeaders, outboundHeaders)
-  @assumed @jump-mulesoft-header-injection
-  # Assumed: MuleSoft docs not reachable from the build environment; inbound headers are added to the request, outbound headers to the response, and a methods rule narrows the binding to those methods
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (spec.rules[#].methods)
+  # MuleSoft: policies-included-header-injection.adoc (inboundHeaders injected at the beginning, outboundHeaders at the end of the message processing)
+  @jump-mulesoft-header-injection
   Scenario: A binding with a methods rule applies to those methods only
     Given this MuleSoft export:
       """
@@ -93,10 +91,10 @@ Feature: import mulesoft translates policy bindings with jumps
     Then the response status is 200
     And the response header "x-served-by" is absent
 
-  # MuleSoft: docs.mulesoft.com/gateway/latest/flex-local-configure-api-instance (spec.policies)
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-header-injection (DataWeave values)
-  @assumed @jump-mulesoft-header-injection
-  # Assumed: MuleSoft docs not reachable from the build environment; an API instance's own policies apply to the whole instance, and a value may be a DataWeave expression reading a request header
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (spec.policies: policies applied to the API instance)
+  # MuleSoft: policies-included-header-injection.adoc (value: a string or DataWeave expression)
+  # MuleSoft: policies-flex-dataweave-support.adoc (attributes.headers)
+  @jump-mulesoft-header-injection
   Scenario: An API instance's own policy list, with a value read from a request header
     Given this MuleSoft export:
       """
@@ -178,9 +176,8 @@ Feature: import mulesoft translates policy bindings with jumps
     And the import report lists "policy header-injection (API instance orders)" as "not translated"
     And the import report mentions "the header name"
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-header-removal (inboundHeaders, outboundHeaders)
-  @assumed @jump-mulesoft-header-removal
-  # Assumed: MuleSoft docs not reachable from the build environment; inbound headers are removed before the backend call, outbound headers before the response
+  # MuleSoft: policies-included-header-removal.adoc (inboundHeaders removed at the beginning, outboundHeaders at the end of the message processing)
+  @jump-mulesoft-header-removal
   Scenario: header-removal removes request and response headers
     Given this MuleSoft export:
       """
@@ -209,9 +206,9 @@ Feature: import mulesoft translates policy bindings with jumps
     And the backend received a request without the header "x-debug"
     And the response header "x-internal" is absent
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-ip-allowlist (ips, ipExpression)
-  @assumed @jump-mulesoft-ip-allowlist
-  # Assumed: MuleSoft docs not reachable from the build environment; only the listed addresses and CIDR ranges are let through, by the caller's address, and the others are answered 403
+  # MuleSoft: policies-included-ip-allowlist.adoc (403 - IP is rejected; ips: addresses and ranges such as 192.168.3.1/30)
+  # MuleSoft: policies-flex-dataweave-support.adoc (attributes.remoteAddress)
+  @jump-mulesoft-ip-allowlist
   Scenario: ip-allowlist lets the listed addresses through and refuses the others
     Given this MuleSoft export:
       """
@@ -299,9 +296,8 @@ Feature: import mulesoft translates policy bindings with jumps
     When I send GET /orders/1
     Then the response status is 200
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-ip-allowlist (ipExpression)
-  @assumed @jump-mulesoft-ip-allowlist
-  # Assumed: MuleSoft docs not reachable from the build environment; ipExpression may read the address from a header instead of the connection
+  # MuleSoft: policies-included-ip-allowlist.adoc (ipExpression: the DataWeave expression that extracts the address from the request)
+  @jump-mulesoft-ip-allowlist
   Scenario: ip-allowlist reads the address from the header its ipExpression names
     Given this MuleSoft export:
       """
@@ -331,9 +327,8 @@ Feature: import mulesoft translates policy bindings with jumps
       | x-client-ip | 10.9.9.9 |
     Then the response status is 403
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-cors (publicResource, originGroups)
-  @assumed @jump-mulesoft-cors
-  # Assumed: MuleSoft docs not reachable from the build environment; with publicResource false only the origin groups' origins are allowed, and a preflight is answered by the gateway with the group's methods, headers and max age
+  # MuleSoft: policies-included-cors.adoc (publicResource false; originGroups: origins, accessControlMaxAge, allowedMethods with methodName and isAllowed, headers, exposedHeaders)
+  @jump-mulesoft-cors
   Scenario: cors with an origin group answers preflight requests
     Given this MuleSoft export:
       """

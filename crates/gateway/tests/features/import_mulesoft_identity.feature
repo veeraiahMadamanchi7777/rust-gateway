@@ -1,9 +1,10 @@
 # MuleSoft's identity policies: `jwt-validation` becomes VerifyJWT,
 # `client-id-enforcement` VerifyAPIKey (the client id is the key), and
-# `message-logging` MessageLogging. The MuleSoft documentation could not
-# be read from the build environment (docs.mulesoft.com is not on its
-# network allowlist), so the scenarios are written from MuleSoft's
-# documented behaviour as known and tagged @assumed. The tokens were
+# `message-logging` MessageLogging.
+# Expected values come from MuleSoft's documentation source (Flex Gateway
+# 1.12 and API Manager), cited above each scenario by page file name; where
+# the docs are silent the scenario is @assumed with the reason.
+# The tokens were
 # signed with crates/gw-policies/tests/fixtures/jwt/private.pem (key-1 of
 # jwks.json) and with the HMAC secrets the exports name; they expire in 2100.
 @kit-mulesoft
@@ -64,7 +65,8 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
     Then the response status is 400
 
   # MuleSoft: policies-included-jwt-validation.adoc (jwtExpression default #[attributes.headers['jwt']]; JWT Key: the PEM public key without the header and footer for RSA; 400 - Token was not provided)
-  @jump-mulesoft-jwt-validation
+  @assumed @jump-mulesoft-jwt-validation
+  # Assumed: the docs give only jwtOrigin's default; `customExpression` as the value for a custom expression is not in them
   Scenario: jwt-validation with an RSA key given as text, read from the jwt header by default
     Given this MuleSoft export:
       """
@@ -101,9 +103,9 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
     When I send GET /orders/1
     Then the response status is 400
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-jwt-validation (jwtKeyOrigin text, textKey, signingMethod hmac, validateCustomClaim, mandatoryCustomClaims)
+  # MuleSoft: policies-included-jwt-validation.adoc (signingMethod hmac, jwtKeyOrigin text, textKey, validateCustomClaim, mandatoryCustomClaims with a literal value; 401)
   @assumed @jump-mulesoft-jwt-validation
-  # Assumed: MuleSoft docs not reachable from the build environment; an HMAC key given as text signs the token, and a mandatory custom claim must have the given value
+  # Assumed: the docs give only jwtOrigin's default; `customExpression` as the value for a custom expression is not in them
   Scenario: jwt-validation with an HMAC key keeps the key out of the bundle
     Given this MuleSoft export:
       """
@@ -147,9 +149,8 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
       | x-token | eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZGEiLCJpc3MiOiJodHRwczovL2V2aWwuZXhhbXBsZS5jb20iLCJleHAiOjQxMDI0NDQ4MDB9.mKOuGlFShrc8xqW6fncH10sBPXsD27qIqZneeiVM4iQ |
     Then the response status is 401
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-jwt-validation (mandatoryExpClaim, nonMandatoryCustomClaims, DataWeave claim checks)
-  @assumed @jump-mulesoft-jwt-validation
-  # Assumed: MuleSoft docs not reachable from the build environment; what VerifyJWT cannot check the same way is named in the report
+  # MuleSoft: policies-included-jwt-validation.adoc (mandatoryExpClaim; supportedAudiences: at least one of the values; mandatoryAudClaim; skipClientIdValidation; clientIdExpression default #[vars.claimSet.client_id])
+  @jump-mulesoft-jwt-validation
   Scenario: jwt-validation settings VerifyJWT has no equivalent for are stated
     Given this MuleSoft export:
       """
@@ -182,9 +183,9 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
     And every imported bundle passes migrate-check
     And the imported file "orders/apiproxy/policies/VerifyAPIKey-orders.xml" contains "jwt.VerifyJWT-orders.decoded.claim.client_id"
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-client-id-enforcement (credentialsOriginHasHttpBasicAuthenticationHeader, clientIdExpression, clientSecretExpression)
+  # MuleSoft: policies-included-client-id-enforcement.adoc (401; WWW-Authenticate: Client-ID-Enforcement in custom mode; #[attributes.headers['client_id']] by default)
   @assumed @jump-mulesoft-client-id-enforcement
-  # Assumed: MuleSoft docs not reachable from the build environment; the client id is read from the header clientIdExpression names, a call from an unknown or missing client is answered 401
+  # Assumed: the page documents this policy for connected mode only and shows no configuration keys, only the UI fields; the key names credentialsOriginHasHttpBasicAuthenticationHeader, clientIdExpression and clientSecretExpression are unverified
   Scenario: client-id-enforcement checks the client id as an API key
     Given this MuleSoft export:
       """
@@ -227,9 +228,9 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
     When I send GET /orders/1
     Then the response status is 401
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-client-id-enforcement (credentialsOriginHasHttpBasicAuthenticationHeader: httpBasicAuthenticationHeader)
+  # MuleSoft: policies-included-client-id-enforcement.adoc (HTTP Basic Authentication Header origin; 401; WWW-Authenticate: Basic realm="mule-realm")
   @assumed @jump-mulesoft-client-id-enforcement
-  # Assumed: MuleSoft docs not reachable from the build environment; with HTTP Basic origin the client id is the user name of the Authorization header
+  # Assumed: the page shows no configuration keys; the key credentialsOriginHasHttpBasicAuthenticationHeader and its value httpBasicAuthenticationHeader are unverified
   Scenario: client-id-enforcement reads the client id from HTTP Basic credentials
     Given this MuleSoft export:
       """
@@ -262,9 +263,9 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
     Then the response status is 401
     And the response header "WWW-Authenticate" is 'Basic realm="mule-realm"'
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-message-logging (loggingConfiguration, itemData: message, level, firstSection, secondSection)
-  @assumed @jump-mulesoft-message-logging
-  # Assumed: MuleSoft docs not reachable from the build environment; each logging item writes its message to the gateway's log before (firstSection) and after (secondSection) the backend call
+  # MuleSoft: policies-included-message-logging.adoc (loggingConfiguration, itemName, itemData: message, level INFO, WARN, ERROR or DEBUG, firstSection, secondSection)
+  # MuleSoft: policies-flex-dataweave-support.adoc (attributes.headers; upper and ++ are DataWeave)
+  @jump-mulesoft-message-logging
   Scenario: message-logging logs a message read from the request
     Given this MuleSoft export:
       """
