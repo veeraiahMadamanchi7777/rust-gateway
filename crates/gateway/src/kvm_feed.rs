@@ -3,7 +3,7 @@
 //! every `KeyValueMap` change on the feed drops what was cached of that
 //! map (`gw_domain::kvm_cache`).
 
-use gw_core::ports::{CacheStore, Change, ChangeStream, EntityKind};
+use gw_core::ports::{CacheStore, Change, ChangeStream, Feeds};
 use std::sync::Arc;
 use tokio::task::JoinHandle;
 
@@ -14,7 +14,7 @@ pub fn follow(mut changes: Box<dyn ChangeStream>, cache: Arc<dyn CacheStore>) ->
             let (Change::Put { key, .. } | Change::Delete { key }) = change else {
                 continue;
             };
-            if key.kind == EntityKind::KeyValueMap {
+            if key.kind.feeds() == Feeds::KvmCache {
                 // A failed removal leaves the entry to expire by itself.
                 let _ = gw_domain::kvm_cache::invalidate(cache.as_ref(), &key).await;
             }

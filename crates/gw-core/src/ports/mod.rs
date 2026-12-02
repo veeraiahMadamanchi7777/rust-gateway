@@ -27,7 +27,7 @@ pub use cache_store::CacheStore;
 pub use change_feed::{Change, ChangeFeed, ChangeStream};
 pub use clock::{Clock, SystemClock};
 pub use counter_store::CounterStore;
-pub use entity::{EntityKey, EntityKind, Record, Scope};
+pub use entity::{EntityKey, EntityKind, Feeds, Record, Scope};
 pub use entity_store::{EntityStore, Expected};
 pub use error::{StoreError, StoreResult};
 pub use flow_invoker::{FlowInvoker, LocalProxy};

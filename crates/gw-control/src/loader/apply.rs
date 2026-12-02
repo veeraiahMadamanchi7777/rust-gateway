@@ -80,12 +80,7 @@ impl StoreLoader {
                 environment: env.to_string(),
                 name: name.to_string(),
             },
-            // Proxies are compiled without their shared flows; the
-            // environment's flows are compiled on every rebuild.
-            BundleType::SharedFlow => Rebuild::Bundle {
-                environment: env.to_string(),
-                name: String::new(),
-            },
+            BundleType::SharedFlow => Rebuild::SharedFlows(env.to_string()),
         })
     }
 

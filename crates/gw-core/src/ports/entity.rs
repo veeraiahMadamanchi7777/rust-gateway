@@ -27,9 +27,6 @@ pub enum EntityKind {
     EnvGroupAttachment,
     /// A keystore or truststore of an environment (Apigee `Keystore`).
     Keystore,
-    /// A certificate, or key and certificate, in a keystore (Apigee
-    /// `Alias`); the record name is `keystore.alias`.
-    KeystoreAlias,
     /// An AppGroup (Apigee `AppGroup`).
     AppGroup,
     /// A resource file at environment or organization scope; the record
@@ -37,6 +34,39 @@ pub enum EntityKind {
     ResourceFile,
     /// A named management API token with a role (gateway-only).
     MgmtToken,
+}
+
+/// What a change of a record of some kind feeds on an instance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Feeds {
+    /// The deployment snapshot, from an organization- or
+    /// environment-level record the version check also watches.
+    Snapshot,
+    /// The snapshot, from a bundle or its revisions: a deployment record
+    /// names what is in service, so these are not version-checked.
+    SnapshotBundle,
+    /// The per-instance cache of consumer records.
+    ConsumerCache,
+    /// The key value map read cache.
+    KvmCache,
+    /// Nothing kept on an instance.
+    Nothing,
+}
+
+impl EntityKind {
+    /// The one list of what each kind feeds; adding a kind means adding
+    /// it here, and the compiler asks for it.
+    pub fn feeds(self) -> Feeds {
+        use EntityKind::*;
+        match self {
+            Deployment | TargetServer | FlowHook | Reference | Keystore | EnvGroup
+            | EnvGroupAttachment | Environment => Feeds::Snapshot,
+            ApiProxy | ProxyRevision | SharedFlow | SharedFlowRevision => Feeds::SnapshotBundle,
+            Credential | App | Developer | ApiProduct => Feeds::ConsumerCache,
+            KeyValueMap => Feeds::KvmCache,
+            AccessToken | AppGroup | ResourceFile | MgmtToken => Feeds::Nothing,
+        }
+    }
 }
 
 /// Where a record lives inside an organization.

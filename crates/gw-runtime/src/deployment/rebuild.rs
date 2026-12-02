@@ -18,11 +18,14 @@ pub enum Rebuild {
     /// Every proxy and shared flow of one environment (for example, one
     /// of its target servers changed).
     Environment(String),
-    /// One proxy or shared flow of one environment.
+    /// One proxy of one environment.
     Bundle {
         environment: String,
         name: String,
     },
+    /// The shared flows of one environment; its proxies are kept (they
+    /// are compiled without their shared flows).
+    SharedFlows(String),
     /// Nothing that is compiled: flow hooks, environment groups, an
     /// environment added or removed.
     Wiring,
@@ -34,7 +37,7 @@ impl Rebuild {
         match self {
             Rebuild::Everything => true,
             Rebuild::Environment(changed) => changed == env,
-            Rebuild::Bundle { .. } | Rebuild::Wiring => false,
+            Rebuild::Bundle { .. } | Rebuild::SharedFlows(_) | Rebuild::Wiring => false,
         }
     }
 
@@ -51,9 +54,13 @@ impl Rebuild {
 
     /// Whether `env` is as it was, given its previous build.
     fn untouched(&self, spec: &EnvironmentSpec, previous: &Environment) -> bool {
-        let same_bundle =
-            !matches!(self, Rebuild::Bundle { environment, .. } if environment == &spec.name);
-        same_bundle && !self.whole(&spec.name) && previous.hooks == spec.flow_hooks
+        let touched = match self {
+            Rebuild::Bundle { environment, .. } | Rebuild::SharedFlows(environment) => {
+                environment == &spec.name
+            }
+            _ => false,
+        };
+        !touched && !self.whole(&spec.name) && previous.hooks == spec.flow_hooks
     }
 }
 

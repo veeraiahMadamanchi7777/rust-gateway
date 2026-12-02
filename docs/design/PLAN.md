@@ -83,7 +83,6 @@ None of these changes behaviour unless the row says so. One commit each.
 | # | Item | REVIEW.md | Behaviour |
 |---|---|---|---|
 | R5.3 | Faults, the rest: the catalog's `failed = "..."` family and `gw_kit::Refusal` exist and the security policies, RegularExpressionProtection and ExtractVariables use them. Left, to do after merging `claude/phase-a` (which edits these files): `traffic/*`, `jwt`, `oauth_v2` / `security/faults.rs` (VerifyAPIKey), and the `(FaultSpec, String)` pairs of ServiceCallout, XMLThreatProtection, JSONToXML, XMLToJSON; then drop `FaultSpec::fail`. `from_code` stays: `gw-kit/tests/fault_catalog.rs` uses it | 7 | none |
-| R5.4 | One list of what a change of each `EntityKind` feeds, matched exhaustively; remove `EntityKind::KeystoreAlias`; a `Rebuild::SharedFlows` variant instead of an empty-name sentinel | 9 | caches gain the safety net |
 | R5.5 | Duplicates: one JSONPath engine, load-balancing algorithms shared by targets and ServiceCallout, one `Environment` constructor, fake stores folded into `gw-testkit`, `gw_bundle::XPath` renamed, `roxmltree` on one version | 10 | JSONPath: RegularExpressionProtection accepts more expressions |
 | R5.6 | Move the 12 gateway scenarios out of `gw-runtime/tests/features` into `gateway`; drop the `gw-runtime -> gw-bdd` dev-dependency | 13 | none |
 | R5.7 | Layout conventions: an `impl` lives in its type's module directory; a directory over about 12 files gets subfolders (`jwt/jwe/`, `resources/apps/`) | 12 | none |
@@ -138,7 +137,7 @@ for it).
 | B4 | Environment resource files read by the runtime (`jsc://`, `properties` and other types at environment and organization scope, with Apigee's precedence: proxy, environment, organization) | `gw-control` loader, `gw-runtime/src/deployment`, the policies' `Resources` | `api-platform/develop/resource-files` |
 | B5 | Transport properties, one commit each: `compression.algorithm`, `supports.http11`, `allow.*.without.content.length`, `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset | `gw-runtime/src/target/properties.rs` and the listener | `reference/endpoint-properties-reference`; the table in CONFORMANCE.md lists them |
 | B6 | The client IP seen by a chained proxy call | `gw-runtime/src/target/local.rs` | `api-platform/fundamentals/connecting-proxies-other-proxies` |
-| B7 | Version check covers consumer records (or the consumer cache has a shorter safety TTL); R5.4 may already have done this | `gw-control/src/version_check.rs`, `gw-domain/src/entity_cache` | gateway-only; decide the cost first: listing every key record every 30 s is expensive |
+| B7 | Version check covers consumer records and KVMs (or the caches have a shorter safety TTL). R5.4 did only the single list (`EntityKind::feeds`); the four feed followers in `gateway/src/instance.rs` are still separate | `gw-control/src/version_check.rs`, `gw-domain/src/entity_cache` | gateway-only; decide the cost first: listing every key record every 30 s is expensive |
 
 Prompt: `Phase B of docs/design/PLAN.md, items B1 to B6 in order. B2: first list every
 existing scenario and test that would change and stop for my answer before changing code.

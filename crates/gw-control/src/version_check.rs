@@ -5,25 +5,25 @@
 //! missed, so the instance reloads just that record.
 
 use async_trait::async_trait;
-use gw_core::ports::{Change, ChangeStream, EntityKey, EntityKind, EntityStore, Scope};
+use gw_core::ports::{Change, ChangeStream, EntityKey, EntityKind, EntityStore, Feeds, Scope};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::Instant;
 
-/// The organization-level and environment-level kinds that are checked.
+/// Where each kind that feeds the snapshot (`Feeds::Snapshot`) is
+/// listed: at the organization or in each environment.
 const ORG_KINDS: [EntityKind; 3] = [
     EntityKind::Environment,
     EntityKind::EnvGroup,
     EntityKind::EnvGroupAttachment,
 ];
-const ENV_KINDS: [EntityKind; 6] = [
+const ENV_KINDS: [EntityKind; 5] = [
     EntityKind::Deployment,
     EntityKind::FlowHook,
     EntityKind::TargetServer,
     EntityKind::Reference,
     EntityKind::Keystore,
-    EntityKind::KeystoreAlias,
 ];
 
 type Versions = HashMap<EntityKey, u64>;
@@ -113,7 +113,7 @@ async fn versions(entities: &dyn EntityStore, org: &str) -> Option<Versions> {
 }
 
 fn watched(key: &EntityKey) -> bool {
-    ORG_KINDS.contains(&key.kind) || ENV_KINDS.contains(&key.kind)
+    key.kind.feeds() == Feeds::Snapshot
 }
 
 #[async_trait]
@@ -132,5 +132,17 @@ impl ChangeStream for VersionCheck {
                 _ = tokio::time::sleep_until(self.next_check) => self.check().await,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_listed_kinds_are_the_ones_that_feed_the_snapshot() {
+        let listed = ORG_KINDS.iter().chain(ENV_KINDS.iter());
+        assert!(listed.clone().all(|kind| kind.feeds() == Feeds::Snapshot));
+        assert_eq!(listed.count(), 8);
     }
 }

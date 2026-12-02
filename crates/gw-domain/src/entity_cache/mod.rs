@@ -27,7 +27,7 @@ mod store;
 
 pub use store::CachedEntities;
 
-use gw_core::ports::{Clock, EntityKey, EntityKind, Record};
+use gw_core::ports::{Clock, EntityKey, EntityKind, Feeds, Record};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -37,10 +37,7 @@ pub const CAPACITY: usize = 100_000;
 
 /// The record kinds the cache keeps.
 pub fn is_cached(kind: EntityKind) -> bool {
-    matches!(
-        kind,
-        EntityKind::Credential | EntityKind::App | EntityKind::Developer | EntityKind::ApiProduct
-    )
+    kind.feeds() == Feeds::ConsumerCache
 }
 
 struct Entry {

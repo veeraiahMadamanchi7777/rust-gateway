@@ -4,7 +4,7 @@
 use crate::deployment::{DeploymentBuilder, DeploymentHandle, Rebuild};
 use crate::spec::DeploymentSpec;
 use async_trait::async_trait;
-use gw_core::ports::{Change, ChangeFeed, ChangeStream, EntityKind, StoreResult};
+use gw_core::ports::{Change, ChangeFeed, ChangeStream, Feeds, StoreResult};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -34,26 +34,12 @@ pub trait SnapshotLoader: Send + Sync {
 
 /// Changes to API consumers (keys, apps, tokens) do not alter the snapshot.
 fn affects_snapshot(change: &Change) -> bool {
-    use EntityKind::*;
-    let kind = match change {
-        Change::Resync => return true,
-        Change::Put { key, .. } | Change::Delete { key } => key.kind,
-    };
-    matches!(
-        kind,
-        ApiProxy
-            | ProxyRevision
-            | SharedFlow
-            | SharedFlowRevision
-            | Deployment
-            | TargetServer
-            | FlowHook
-            | Reference
-            | Keystore
-            | EnvGroup
-            | EnvGroupAttachment
-            | Environment
-    )
+    match change {
+        Change::Resync => true,
+        Change::Put { key, .. } | Change::Delete { key } => {
+            matches!(key.kind.feeds(), Feeds::Snapshot | Feeds::SnapshotBundle)
+        }
+    }
 }
 
 pub struct FeedSubscriber {

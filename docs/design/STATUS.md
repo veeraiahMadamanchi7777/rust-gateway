@@ -234,8 +234,9 @@ Management API
 - Debug sessions: `filter` is refused; a session records the proxy by name in the process
   that serves the call.
 - Lists other than the paged ones above return everything.
-- `EntityKind::KeystoreAlias` is never written (aliases live inside the keystore record);
-  the version check still lists the kind.
+- The version check (`version_check_seconds`) watches the records the snapshot is built
+  from (`EntityKind::feeds() == Feeds::Snapshot`); the consumer record cache and the KVM
+  read cache have no such safety net (a lost feed message is bounded by their TTLs).
 
 Stores
 
