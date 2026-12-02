@@ -4,6 +4,8 @@
 
 use crate::jump::Registry;
 
+mod literal;
+
 /// `"plugin" => module`: declares the module and registers its `jump`.
 macro_rules! jumps {
     ($($plugin:literal => $module:ident),* $(,)?) => {
@@ -22,4 +24,5 @@ jumps! {
     "rate-limiting" => rate_limiting,
     "pre-function" => pre_function,
     "post-function" => post_function,
+    "request-termination" => request_termination,
 }
