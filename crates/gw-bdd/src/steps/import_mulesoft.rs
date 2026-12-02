@@ -61,6 +61,6 @@ fn import_dir(world: &mut GatewayWorld) {
 #[then(expr = "the import error mentions {string}")]
 fn error_mentions(world: &mut GatewayWorld, text: String) {
     let outcome = world.import.outcome.as_ref().expect("nothing was imported");
-    let error = outcome.as_ref().err().expect("the import succeeded");
+    let error = outcome.as_ref().expect_err("the import succeeded");
     assert!(error.contains(&text), "`{text}` is not in: {error}");
 }
