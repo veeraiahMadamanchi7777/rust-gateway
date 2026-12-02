@@ -2,7 +2,6 @@
 //! route's destination, decided here) and the rest of its configuration,
 //! which the integration's jump translates.
 
-use super::pattern::as_uri_path;
 use crate::model::Destination;
 use serde_json::{Map, Value};
 
@@ -13,6 +12,8 @@ pub struct Read {
     pub kind: String,
     /// The configuration the jump reads (what routing did not use).
     pub config: Value,
+    /// How the destination differs from AWS's.
+    pub notes: Vec<String>,
 }
 
 const SIGV4: &str = "which needs AWS Signature Version 4 on outbound calls (plan item G3); \
@@ -66,33 +67,19 @@ fn renamed(uri: &str, config: &mut Map<String, Value>) -> String {
     uri
 }
 
-/// The URL the path after the base path is appended to: the URI less
-/// the resource path it ends with.
-fn prefix(uri: &str, resource: &str) -> Result<String, String> {
-    if resource == "/$default" || resource == "/" {
-        return Ok(uri.trim_end_matches('/').to_string());
-    }
-    let path = as_uri_path(resource);
-    match uri.strip_suffix(&path) {
-        Some(prefix) if prefix.contains("://") => Ok(prefix.to_string()),
-        _ => Err(format!(
-            "the integration URI `{uri}` does not end with the resource path `{path}`; \
-             a rewritten path is not translated yet"
-        )),
-    }
-}
-
-fn http_destination(config: &mut Map<String, Value>, resource: &str) -> Result<String, String> {
-    let uri = config
-        .remove("uri")
-        .and_then(|u| u.as_str().map(str::to_string));
+fn http_destination(
+    config: &mut Map<String, Value>,
+    resource: &str,
+) -> Result<(Destination, Vec<String>), String> {
+    let uri = config.remove("uri");
+    let uri = uri.and_then(|u| u.as_str().map(str::to_string));
     let uri = uri.ok_or("its integration has no `uri`")?;
     if uri.contains("${stageVariables.") {
         return Err(format!(
             "the URI `{uri}` uses stage variables, not translated yet"
         ));
     }
-    prefix(&renamed(&uri, config), resource)
+    super::uri::destination(&renamed(&uri, config), resource)
 }
 
 /// Read the integration of the method `verb` on `resource`; the reason
@@ -106,9 +93,9 @@ pub fn read(resource: &str, verb: &str, integration: &Value) -> Result<Read, Str
     if let Some(reason) = refused(&kind, &config) {
         return Err(reason);
     }
-    let destination = match kind.as_str() {
-        "mock" => Destination::Answered,
-        _ => Destination::Url(http_destination(&mut config, resource)?),
+    let (destination, notes) = match kind.as_str() {
+        "mock" => (Destination::Answered, Vec::new()),
+        _ => http_destination(&mut config, resource)?,
     };
     let method = config.get("httpMethod").and_then(Value::as_str);
     if method.is_some_and(|m| m == "ANY" || m.eq_ignore_ascii_case(verb)) {
@@ -119,6 +106,7 @@ pub fn read(resource: &str, verb: &str, integration: &Value) -> Result<Read, Str
     }
     Ok(Read {
         destination,
+        notes,
         kind,
         config: Value::Object(config),
     })

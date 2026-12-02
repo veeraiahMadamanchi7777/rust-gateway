@@ -45,6 +45,7 @@ fn api_bundle(api: &Api, placement: &Placement, source: &str, files: &mut Files)
         .into_iter()
         .cloned()
         .collect();
+    policies.extend(target::own_policies(&endpoints));
     if endpoints.iter().any(|e| !e.has_catch_all()) {
         policies.push(proxy::no_route_policy(&no_route));
     }

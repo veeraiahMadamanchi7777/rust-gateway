@@ -53,6 +53,11 @@ pub enum Destination {
     /// A URL of the route's own; the path after the route's prefix and
     /// the query string follow it, as they follow the upstream's.
     Url(String),
+    /// A whole URL built when the call is made, query included: `{name}`
+    /// is the path parameter `name` of the route's pattern. Nothing
+    /// follows it: neither the path after the base path nor the request's
+    /// query string.
+    Template(String),
     /// Nowhere: the route's own policies answer the call.
     Answered,
 }

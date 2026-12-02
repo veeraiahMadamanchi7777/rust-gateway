@@ -11,6 +11,7 @@ pub mod jumps;
 mod methods;
 mod openapi;
 mod pattern;
+mod uri;
 
 use crate::model::Export;
 use crate::report::{Entry, Report};

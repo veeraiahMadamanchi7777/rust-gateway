@@ -75,8 +75,9 @@ fn route(method: &Method, value: &Value, base: &str, cx: &mut Reading) -> Option
     };
     let plugin = method.plugin(&read.kind, "integration", read.config);
     cx.export.plugins.push(plugin);
-    cx.report
-        .add(Entry::with_notes(label, fields.unread_notes()));
+    let mut notes = read.notes;
+    notes.extend(fields.unread_notes());
+    cx.report.add(Entry::with_notes(label, notes));
     Some(Route {
         name: method.route_name(),
         paths: vec![base.to_string()],

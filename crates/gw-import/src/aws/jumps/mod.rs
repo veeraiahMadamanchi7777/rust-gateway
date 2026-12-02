@@ -2,6 +2,10 @@
 //! one line each in the list below. A registered jump needs a scenario
 //! tagged `@jump-aws-<name>` (`tests/jumps.rs` fails otherwise).
 
+mod params;
+mod responses;
+mod templates;
+
 use crate::jump::Registry;
 
 /// `"name" => module`: declares the module and registers its `jump`.
@@ -18,4 +22,6 @@ macro_rules! jumps {
 
 jumps! {
     "http_proxy" => http_proxy,
+    "http" => http,
+    "mock" => mock,
 }

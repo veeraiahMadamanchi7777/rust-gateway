@@ -45,7 +45,7 @@ impl Endpoint<'_> {
     pub fn target_of(&self, reached: &Reached) -> Option<String> {
         match reached.route.destination {
             Destination::Upstream => Some(target_name(&self.kept(reached))),
-            Destination::Url(_) => Some(own_target(self, reached)),
+            Destination::Url(_) | Destination::Template(_) => Some(own_target(self, reached)),
             Destination::Answered => None,
         }
     }
