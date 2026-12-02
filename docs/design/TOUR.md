@@ -28,7 +28,7 @@ Each crate may only use the ones above it in this list.
 | `gw-core` | The contracts: `Value`, `Element`, `Message`, `MessageContext`, `Fault`, the `Policy` trait, the `PolicyRegistry`, and the ports. No I/O. | `src/lib.rs`, `src/context.rs`, `src/policy.rs`, `src/ports/mod.rs` |
 | `gw-expr` | Conditions (`request.verb = "GET"`), message templates (`{request.header.x}`), path patterns. | `src/lib.rs` |
 | `gw-bundle` | Reading bundles: XML and YAML to `Element`, the typed model, validation, zip packing, conversion. | `src/model/`, `src/element/` |
-| `gw-domain` | The records several crates share: developers, apps, keys, products, tokens, keystores, target servers; the cache of consumer records; `SslInfo`. | `src/entities/mod.rs` (its doc comment is the map) |
+| `gw-domain` | The records several crates share: developers, apps, keys, products, OAuth tokens, keystores, target servers; the cache of consumer records; `SslInfo`. | `src/entities/mod.rs` (its doc comment is the map) |
 | `gw-store` | Adapters for the ports: `memory/`, `file/`, `redis/`. | `src/stores.rs` |
 | `gw-kit` | Building blocks policies share, in folders by job: `config`, `message`, `faults`, `traffic`, `crypto`, `time`, `xml`, `net`. Every name imports from the crate root. | `src/lib.rs`, then `src/config/reader.rs` |
 | `gw-policies` | The policies, by family: `traffic/`, `security/`, `mediation/`, `extension/`. `supported/` lists what each one reads. | `src/lib.rs` (`register_all`), then one small policy |
@@ -98,7 +98,8 @@ Larger policies are a directory with the same parts split over files
 
 | State | Port (`gw-core/src/ports/`) | Who uses it |
 |---|---|---|
-| Records: proxies, deployments, keys, apps, products, tokens, keystores, KVMs | `EntityStore`, `BlobStore` | management API, loader, security policies |
+| Records: proxies, deployments, keys, apps, products, keystores, KVMs | `EntityStore`, `BlobStore` | management API, loader, security policies |
+| OAuth access tokens, refresh tokens, authorization codes (purged after expiry) | `TokenStore` | OAuth policies, through `gw_domain::entities::tokens` |
 | Announcements of record changes | `ChangeFeed` | every instance's feed followers |
 | Quota and SpikeArrest counts | `CounterStore` | traffic policies |
 | ResponseCache, PopulateCache, KVM read cache | `CacheStore` | cache policies |
@@ -130,7 +131,6 @@ two a test may replace, the clock and the HTTP client.
 The review found the foundation sound and listed where the design is uneven. The ones to
 know about before you read further, each with its phase in [PLAN.md](PLAN.md):
 
-- OAuth tokens are stored as configuration records and never expire from the store (R3).
 - Policy factories get no deployment context, so a few policies keep process-wide state (R4).
 - `set_variable`'s `MessageReach`, `MessageRef`'s `ResponseFrom` and `FaultSpec`'s three
   raise methods each carry two historical behaviours under one name (R5).

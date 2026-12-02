@@ -161,6 +161,7 @@ Scenarios are in `cache_policies.feature`.
 | GetOAuthV2Info and SetOAuthV2Info refuse a revoked token with `invalid_access_token`, 500 (`get-oauth-v2-info-policy`, `#runtime-errors`; `set-oauth-v2-info-policy`, `#runtime-errors`; `oauth-http-status-code-reference` gives 404 instead) | covered: `oauth_info.feature` |
 | VerifyAccessToken: a token with scopes passes only while one of them is among the scopes the app recognizes (its own, or the union of its approved products'); a token without scopes is unaffected; the call fails when none of the products specify scopes (`security/oauth/working-scopes#summary`, `#howarescopesassignedtoaccesstokens`) | covered: `oauth_verify.feature`, `oauth_jwt_access_token.feature`; the fault (`InvalidAPICallAsNoApiProductMatchFound`, 401) and its place after `<Scope>` and the product match are `@assumed` |
 | `<CacheExpiryInSeconds ref>` for `VerifyAccessToken` (default 180; positive integer) | covered: `oauth_verify.feature`; 0 refused at deployment (`@assumed`). The cache holds the key, app, developer and products, not the token record: a revoked token is refused at once |
+| An expired token is still reported as expired, then purged three days after it expires (`api-platform/security/oauth/oauth-introduction`); the delay is `store.token_purge_seconds` | covered: `oauth_token_purge.feature`; an access token issued with a refresh token is kept as long as the refresh token (`@assumed`) |
 
 ## JavaScript (`reference/policies/javascript-policy`, `reference/javascript-object-model`)
 

@@ -25,6 +25,9 @@ store:
   records: file
   hot: memory
   file_poll_ms: 1000
+  # An expired OAuth token is still reported as expired for this long,
+  # then purged (Apigee's default: three days).
+  token_purge_seconds: 259200
 
 # How often the record versions behind the snapshot are compared with what
 # the change feed announced, to catch a lost announcement (0 = off).

@@ -22,8 +22,8 @@ this file and update STATUS.md.
   `redis-server` on the `PATH` (the cluster scenarios use it when present), Python 3 for
   `tools/` and `corpus/`.
 - **Disk.** A full build of the workspace with tests takes about 20 GB in `target/`.
-- **Baseline.** `./scripts/check-all.sh` after phase R2 prints: tests exit 0, 606 unit
-  and integration tests, `1299 scenarios (1299 passed)` and `137 scenarios (137 passed)`,
+- **Baseline.** `./scripts/check-all.sh` after phase R3 prints: tests exit 0, 621 unit
+  and integration tests, `1303 scenarios (1303 passed)` and `137 scenarios (137 passed)`,
   `fmt: ok`, `file sizes ok`, `function sizes and complexity ok`. It takes about five
   minutes after the first build. Counts only ever go up.
 
@@ -75,26 +75,6 @@ every question for the owner.
 ```
 
 ---
-
-## Phase R3: a token store (3 to 4 hours)
-
-REVIEW.md finding 3. Access tokens, refresh tokens and authorization codes are
-`EntityStore` records: every issuance is published on the change feed to every instance,
-nothing deletes an expired token, and RevokeOAuthV2 by app or end user lists and decodes
-every token of the organization on the request path.
-
-Decision first: **how long is a token record kept after it expires?** Recommended: deleted
-at expiry (Redis TTL; a sweep for memory and file).
-
-1. A `TokenStore` port in `gw-core`: put with expiry, get, delete, list by app and by end
-   user. Adapters in `gw-store` (Redis keys with TTL and index sets; memory and file with a
-   sweep). Token writes no longer go on the change feed.
-2. Move `gw-domain/src/entities/tokens.rs` and the OAuth policies onto it. Every existing
-   OAuth scenario passes unchanged.
-3. A migration note in STATUS.md: tokens issued before the change are not read.
-
-Prompt: `Phase R3 of docs/design/PLAN.md. Confirm REVIEW.md finding 3 in the code first.
-Decision: <yours>.`
 
 ## Phase R4: deployment context for policies (2 to 3 hours)
 
