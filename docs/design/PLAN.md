@@ -145,7 +145,7 @@ Run it as two sessions, traffic first.
 |---|---|---|---|
 | C2 | Quota from an API product: `quotaCounterScope` and per-operation quotas | `traffic/quota/`, `security/product_match.rs`, `gw-domain/src/entities/product.rs` | `quota-policy`, the ApiProduct reference |
 | C4 | ResponseCache: `InvalidCacheResourceReference`, `CacheNotFound` (size limits done; these need R4's deployment context to know the environment's caches) | `traffic/cache/` | `reference/policies/response-cache-policy`, `api-platform/reference/limits` |
-| C5 | KeyValueMapOperations: `<InitialEntries>` written at deployment | `mediation/key_value_map_operations/`, the deployment builder | `reference/policies/key-value-map-operations-policy` |
+| C5 | KeyValueMapOperations: `<InitialEntries>` written at deployment (needs a deploy-time hook on `Policy`, i.e. R4's deployment context) | `mediation/key_value_map_operations/`, the deployment builder | `reference/policies/key-value-map-operations-policy` |
 
 **C-rest**
 
