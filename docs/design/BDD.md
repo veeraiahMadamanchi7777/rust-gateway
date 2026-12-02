@@ -291,6 +291,7 @@ the management API)
 
 - `When I apply the Apigee config "<directory or edge.json>"`
 - `Given the Apigee config file "<env/test/aliases.json>":` + docstring, then `When I apply the Apigee config files`
+  (or `... files with the option "<none|create|update|delete|sync>"`)
 - `Then the apply succeeds` / `fails` / `Then the apply error mentions "<text>"`
 - `Then apply reports "<a line of what was not applied>"`
 

@@ -9,10 +9,12 @@
 //! ```
 //!
 //! Only `format: keycertfile` aliases are applied; the others are named
-//! as not applied. An alias that exists is replaced.
+//! as not applied. An alias that exists is replaced (left as it is with
+//! `create`).
 
+use super::Writer;
 use super::{name_of, upsert, Config, Counts, Section};
-use crate::client::{ok, MgmtClient};
+use crate::client::ok;
 use reqwest::Method;
 use serde_json::Value;
 
@@ -23,7 +25,7 @@ pub struct Outcome {
 }
 
 pub async fn apply(
-    client: &MgmtClient,
+    client: &Writer<'_>,
     config: &Config,
     env: &str,
     section: &Section,
@@ -54,7 +56,7 @@ pub async fn apply(
 }
 
 async fn aliases(
-    client: &MgmtClient,
+    client: &Writer<'_>,
     config: &Config,
     env: &str,
     section: &Section,
@@ -85,7 +87,7 @@ fn file(config: &Config, alias: &Value, field: &str) -> Result<Option<Vec<u8>>, 
 }
 
 async fn upload(
-    client: &MgmtClient,
+    client: &Writer<'_>,
     config: &Config,
     env: &str,
     name: &str,
@@ -105,6 +107,9 @@ async fn upload(
     let base = format!("/environments/{env}/keystores/{keystore}/aliases");
     let path = format!("{base}?alias={name}&format=keycertfile");
     let mut created = client.form(&path, files.clone(), texts.clone()).await?;
+    if created.0 == 409 && !client.replace {
+        return Ok(());
+    }
     if created.0 == 409 {
         let one = format!("{base}/{name}");
         let gone = client.call(Method::DELETE, &one, None).await?;

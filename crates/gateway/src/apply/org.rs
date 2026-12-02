@@ -1,14 +1,15 @@
 //! The organization: API products, developers, their apps and imported
 //! keys, AppGroups, their apps and imported keys.
 
+use super::Writer;
 use super::{name_of, upsert, Counts, Section};
-use crate::client::{ok, MgmtClient};
+use crate::client::ok;
 use reqwest::Method;
 use serde_json::{json, Value};
 
 /// Apps grouped under their owner: `{ "<owner>": [app] }`.
 pub(crate) async fn owned_apps(
-    client: &MgmtClient,
+    client: &Writer<'_>,
     section: &Section,
     kind: &str,
     owners: &str,
@@ -27,13 +28,16 @@ pub(crate) async fn owned_apps(
 }
 
 /// Create a key with the given value, then give it its API products.
-async fn key(client: &MgmtClient, keys: &str, key: &Value) -> Result<(), String> {
+async fn key(client: &Writer<'_>, keys: &str, key: &Value) -> Result<(), String> {
     let consumer_key = name_of(key, "consumerKey")?;
     let mut body = json!({"consumerKey": consumer_key, "consumerSecret": key["consumerSecret"]});
     if !key["expiresInSeconds"].is_null() {
         body["expiresInSeconds"] = key["expiresInSeconds"].clone();
     }
     let created = client.call(Method::POST, keys, Some(&body)).await?;
+    if created.0 == 409 && !client.replace {
+        return Ok(());
+    }
     if created.0 != 409 {
         ok(&format!("import key {consumer_key}"), created)?;
     }
@@ -63,7 +67,7 @@ fn keys_of(owned: &Value) -> Result<Vec<(String, Value)>, String> {
 /// Imported keys grouped under their owner (`importKeys`,
 /// `importAppGroupAppKeys`).
 pub(crate) async fn owned_keys(
-    client: &MgmtClient,
+    client: &Writer<'_>,
     section: &Section,
     kind: &str,
     owners: &str,
@@ -81,7 +85,7 @@ pub(crate) async fn owned_keys(
     Ok(count)
 }
 
-pub async fn apply(client: &MgmtClient, section: &Section) -> Result<Counts, String> {
+pub async fn apply(client: &Writer<'_>, section: &Section) -> Result<Counts, String> {
     let products = section.items("apiProducts");
     for product in &products {
         upsert(client, "/apiproducts", &name_of(product, "name")?, product).await?;

@@ -1,13 +1,14 @@
 //! One environment: the environment itself, target servers, key value
 //! maps and (last of all) flow hooks.
 
+use super::Writer;
 use super::{name_of, upsert, Counts, Section};
-use crate::client::{ok, MgmtClient};
+use crate::client::ok;
 use reqwest::Method;
 use serde_json::{json, Value};
 
 /// Create the environment when missing, then its target servers and maps.
-pub async fn apply(client: &MgmtClient, env: &str, section: &Section) -> Result<Counts, String> {
+pub async fn apply(client: &Writer<'_>, env: &str, section: &Section) -> Result<Counts, String> {
     let body = json!({ "name": env });
     let created = client.call(Method::POST, "/environments", Some(&body));
     let created = created.await?;
@@ -47,8 +48,14 @@ fn body(hook: &Value, point: &str) -> Value {
     body
 }
 
+/// Whether a shared flow is attached at the hook point already.
+async fn attached(client: &Writer<'_>, at: &str) -> Result<bool, String> {
+    let (status, hook) = client.call(Method::GET, at, None).await?;
+    Ok(status == 200 && !hook["sharedFlow"].as_str().unwrap_or_default().is_empty())
+}
+
 pub async fn apply_hooks(
-    client: &MgmtClient,
+    client: &Writer<'_>,
     env: &str,
     section: &Section,
 ) -> Result<(String, usize), String> {
@@ -56,6 +63,9 @@ pub async fn apply_hooks(
     for hook in &hooks {
         let point = point(hook)?;
         let at = format!("/environments/{env}/flowhooks/{point}");
+        if !client.replace && attached(client, &at).await? {
+            continue;
+        }
         let body = body(hook, &point);
         let attached = client.call(Method::PUT, &at, Some(&body)).await?;
         ok(&format!("flow hook {point}"), attached)?;
