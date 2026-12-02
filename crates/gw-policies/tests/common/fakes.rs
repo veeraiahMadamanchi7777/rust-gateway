@@ -112,42 +112,7 @@ impl CacheStore for MemCache {
     }
 }
 
-#[derive(Default)]
-pub struct MemEntities(Mutex<HashMap<String, Record>>);
-
-#[async_trait]
-impl EntityStore for MemEntities {
-    async fn get(&self, key: &EntityKey) -> StoreResult<Option<Record>> {
-        Ok(self.0.lock().unwrap().get(&key.path()).cloned())
-    }
-
-    async fn list(&self, org: &str, scope: &Scope, kind: EntityKind) -> StoreResult<Vec<Record>> {
-        let all = self.0.lock().unwrap();
-        let wanted = |r: &&Record| r.key.org == org && &r.key.scope == scope && r.key.kind == kind;
-        Ok(all.values().filter(wanted).cloned().collect())
-    }
-
-    async fn put(
-        &self,
-        key: &EntityKey,
-        body: serde_json::Value,
-        _expected: Expected,
-    ) -> StoreResult<u64> {
-        let mut all = self.0.lock().unwrap();
-        let version = all.get(&key.path()).map_or(1, |r| r.version + 1);
-        let record = Record {
-            key: key.clone(),
-            version,
-            body,
-        };
-        all.insert(key.path(), record);
-        Ok(version)
-    }
-
-    async fn delete(&self, key: &EntityKey) -> StoreResult<bool> {
-        Ok(self.0.lock().unwrap().remove(&key.path()).is_some())
-    }
-}
+pub use gw_testkit::FakeEntities as MemEntities;
 
 pub struct NoHttp;
 

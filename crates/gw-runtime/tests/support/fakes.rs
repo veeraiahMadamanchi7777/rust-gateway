@@ -7,54 +7,27 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::mpsc;
 
-#[derive(Default)]
-pub struct MemStore(Mutex<HashMap<EntityKey, Record>>);
+pub use gw_testkit::FakeEntities as MemStore;
 
-impl MemStore {
+/// Target servers of environment `test` of `acme`.
+pub trait TargetServers {
+    fn add_target_server(&self, name: &str, body: serde_json::Value);
+    fn add_server(&self, name: &str, port: u16);
+}
+
+impl TargetServers for MemStore {
     /// Store a target server record for environment `test` of `acme`.
-    pub fn add_target_server(&self, name: &str, body: serde_json::Value) {
+    fn add_target_server(&self, name: &str, body: serde_json::Value) {
         let scope = Scope::Environment("test".to_string());
         let key = EntityKey::new("acme", scope, EntityKind::TargetServer, name);
-        let record = Record {
-            key: key.clone(),
-            version: 1,
-            body,
-        };
-        self.0.lock().unwrap().insert(key, record);
+        self.seed(key, body);
     }
 
-    pub fn add_server(&self, name: &str, port: u16) {
+    fn add_server(&self, name: &str, port: u16) {
         let body = serde_json::json!({
             "name": name, "host": "127.0.0.1", "port": port, "isEnabled": true
         });
         self.add_target_server(name, body);
-    }
-}
-
-#[async_trait]
-impl EntityStore for MemStore {
-    async fn get(&self, key: &EntityKey) -> StoreResult<Option<Record>> {
-        Ok(self.0.lock().unwrap().get(key).cloned())
-    }
-
-    async fn list(&self, org: &str, scope: &Scope, kind: EntityKind) -> StoreResult<Vec<Record>> {
-        let all = self.0.lock().unwrap();
-        let wanted = |k: &EntityKey| k.org == org && &k.scope == scope && k.kind == kind;
-        Ok(all.values().filter(|r| wanted(&r.key)).cloned().collect())
-    }
-
-    async fn put(&self, key: &EntityKey, body: serde_json::Value, _: Expected) -> StoreResult<u64> {
-        let record = Record {
-            key: key.clone(),
-            version: 1,
-            body,
-        };
-        self.0.lock().unwrap().insert(key.clone(), record);
-        Ok(1)
-    }
-
-    async fn delete(&self, key: &EntityKey) -> StoreResult<bool> {
-        Ok(self.0.lock().unwrap().remove(key).is_some())
     }
 }
 

@@ -7,42 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-#[derive(Default)]
-pub struct MemEntities(pub Mutex<BTreeMap<String, Record>>);
-
-#[async_trait]
-impl EntityStore for MemEntities {
-    async fn get(&self, key: &EntityKey) -> StoreResult<Option<Record>> {
-        Ok(self.0.lock().unwrap().get(&key.path()).cloned())
-    }
-
-    async fn list(&self, org: &str, scope: &Scope, kind: EntityKind) -> StoreResult<Vec<Record>> {
-        let all = self.0.lock().unwrap();
-        let matches = |r: &&Record| r.key.org == org && &r.key.scope == scope && r.key.kind == kind;
-        Ok(all.values().filter(matches).cloned().collect())
-    }
-
-    async fn put(
-        &self,
-        key: &EntityKey,
-        body: serde_json::Value,
-        _expected: Expected,
-    ) -> StoreResult<u64> {
-        let mut all = self.0.lock().unwrap();
-        let version = all.get(&key.path()).map_or(1, |r| r.version + 1);
-        let record = Record {
-            key: key.clone(),
-            version,
-            body,
-        };
-        all.insert(key.path(), record);
-        Ok(version)
-    }
-
-    async fn delete(&self, key: &EntityKey) -> StoreResult<bool> {
-        Ok(self.0.lock().unwrap().remove(&key.path()).is_some())
-    }
-}
+pub use gw_testkit::FakeEntities as MemEntities;
 
 /// Records every outbound request and answers with a scripted result.
 pub struct FakeHttp {
@@ -149,19 +114,13 @@ impl Fakes {
     /// Store a record body under org `acme`.
     pub fn seed(&self, scope: Scope, kind: EntityKind, name: &str, body: serde_json::Value) {
         let key = EntityKey::new("acme", scope, kind, name);
-        let record = Record {
-            key: key.clone(),
-            version: 1,
-            body,
-        };
-        self.entities.0.lock().unwrap().insert(key.path(), record);
+        self.entities.seed(key, body);
     }
 
     /// The body of a stored record.
     pub fn stored(&self, scope: Scope, kind: EntityKind, name: &str) -> Option<serde_json::Value> {
         let key = EntityKey::new("acme", scope, kind, name);
-        let all = self.entities.0.lock().unwrap();
-        all.get(&key.path()).map(|r| r.body.clone())
+        self.entities.body(&key)
     }
 
     pub fn advance(&self, by: Duration) {

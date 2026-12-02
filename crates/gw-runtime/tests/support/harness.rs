@@ -1,7 +1,7 @@
 //! Starts a gateway on a random local port for a test.
 
 use super::client::{call, Reply};
-use super::fakes::{MemStore, NoCache, NoCounters, NoTokens};
+use super::fakes::{MemStore, NoCache, NoCounters, NoTokens, TargetServers};
 use super::policies::registry;
 use gw_bundle::ApiProxy;
 use gw_core::ports::SystemClock;
