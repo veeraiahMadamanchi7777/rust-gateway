@@ -17,7 +17,7 @@ pub mod target;
 
 pub use deployment::Rebuild;
 pub use deployment::{
-    Deployment, DeploymentBuilder, DeploymentHandle, Environment, Ports, ResponseHook,
+    Deployment, DeploymentBuilder, DeploymentHandle, Environment, Ports, ResponseHooks,
 };
 pub use engine::{ClientInfo, Gateway};
 pub use error::DeployError;

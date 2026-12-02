@@ -140,9 +140,6 @@ impl Control {
             clock: self.test.clock.clone(),
             http: Arc::new(gw_runtime::HyperClient::new()),
         };
-        Arc::new(
-            gw_runtime::DeploymentBuilder::new(registry, ports)
-                .with_response_hook(Arc::new(gw_kit::apply_cors_response_headers)),
-        )
+        Arc::new(gw_runtime::DeploymentBuilder::new(registry, ports))
     }
 }

@@ -46,8 +46,7 @@ pub fn builder(store: Arc<MemStore>, observer: Option<Arc<dyn FlowObserver>>) ->
         clock: Arc::new(SystemClock),
         http: Arc::new(HyperClient::new()),
     };
-    let builder = DeploymentBuilder::new(registry(), ports)
-        .with_response_hook(Arc::new(gw_kit::apply_cors_response_headers));
+    let builder = DeploymentBuilder::new(registry(), ports);
     match observer {
         Some(observer) => builder.with_observer(observer),
         None => builder,

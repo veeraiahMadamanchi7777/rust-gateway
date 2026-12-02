@@ -34,7 +34,7 @@ pub use message::Message;
 pub use observer::FlowObserver;
 pub use policy::{ConfigError, Policy, PolicyDef, PolicyFactory};
 pub use read_only::{is_read_only, ReadOnlyVariable};
-pub use registry::{DeployedPolicyFactory, PolicyRegistry};
+pub use registry::{DeployedPolicyFactory, PolicyRegistry, ResponseFinalizer};
 pub use request_info::{FlowStage, RequestInfo};
 pub use services::Services;
 pub use value::{Value, Variables};

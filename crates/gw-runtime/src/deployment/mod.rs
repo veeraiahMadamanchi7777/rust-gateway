@@ -15,13 +15,12 @@ use crate::router::{Matched, Router};
 use crate::spec::FlowHooks;
 use arc_swap::ArcSwap;
 use compiled::{CompiledProxy, CompiledStep};
-use gw_core::{FlowObserver, MessageContext, Services};
+use gw_core::{FlowObserver, Services};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// Code the wiring runs on every response just before it is sent, error
-/// responses included (the gateway adds the CORS headers this way).
-pub type ResponseHook = Arc<dyn Fn(&mut MessageContext) + Send + Sync>;
+/// What the policy registry's `on_response` finalizers are, in order.
+pub type ResponseHooks = Arc<[gw_core::ResponseFinalizer]>;
 
 /// Everything deployed to one environment, ready to serve requests.
 pub struct Environment {
@@ -32,8 +31,8 @@ pub struct Environment {
     pub shared_flows: BTreeMap<String, Vec<CompiledStep>>,
     pub hooks: FlowHooks,
     pub observer: Arc<dyn FlowObserver>,
-    /// Runs on every response just before it is sent.
-    pub response_hook: ResponseHook,
+    /// Run on every response just before it is sent.
+    pub response_hooks: ResponseHooks,
     /// The keystores, truststores and references `<SSLInfo>` names.
     pub tls: Arc<gw_domain::entities::TlsStores>,
     /// `features.SSLInfo.Enforce` of the environment, when set.

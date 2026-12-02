@@ -3,7 +3,7 @@
 use super::compile;
 use super::compiled::{CompiledProxy, CompiledStep};
 use super::policies::PolicySet;
-use super::{Deployment, Environment, ResponseHook};
+use super::{Deployment, Environment, ResponseHooks};
 use crate::engine::invoker::EnvInvoker;
 use crate::error::DeployError;
 use crate::observe::NoObserver;
@@ -12,7 +12,7 @@ use crate::spec::{DeploymentSpec, EnvironmentSpec};
 use crate::target::{load_servers, TargetContext};
 use gw_bundle::SharedFlowBundle;
 use gw_core::ports::{CacheStore, Clock, CounterStore, EntityStore, HttpClient, TokenStore};
-use gw_core::{DeployContext, FlowObserver, LocalState, MessageContext, PolicyRegistry, Services};
+use gw_core::{DeployContext, FlowObserver, LocalState, PolicyRegistry, Services};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 
@@ -33,29 +33,23 @@ pub struct DeploymentBuilder {
     registry: PolicyRegistry,
     pub(super) ports: Ports,
     pub(super) observer: Arc<dyn FlowObserver>,
-    pub(super) response_hook: ResponseHook,
+    pub(super) response_hooks: ResponseHooks,
 }
 
 impl DeploymentBuilder {
     pub fn new(registry: PolicyRegistry, ports: Ports) -> Self {
+        let response_hooks = registry.response_finalizers().into();
         DeploymentBuilder {
             registry,
             ports,
             observer: Arc::new(NoObserver),
-            response_hook: Arc::new(|_: &mut MessageContext| {}),
+            response_hooks,
         }
     }
 
     /// The observer every deployment built from now on reports to.
     pub fn with_observer(mut self, observer: Arc<dyn FlowObserver>) -> Self {
         self.observer = observer;
-        self
-    }
-
-    /// The hook every deployment built from now on runs on each response
-    /// just before it is sent.
-    pub fn with_response_hook(mut self, hook: ResponseHook) -> Self {
-        self.response_hook = hook;
         self
     }
 
@@ -106,7 +100,7 @@ impl DeploymentBuilder {
             shared_flows,
             hooks: spec.flow_hooks.clone(),
             observer: self.observer.clone(),
-            response_hook: self.response_hook.clone(),
+            response_hooks: self.response_hooks.clone(),
             tls,
             ssl_enforce,
         }))

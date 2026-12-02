@@ -37,9 +37,7 @@ pub fn builder(
         ..ports
     };
     let builder = DeploymentBuilder::new(registry, ports);
-    builder
-        .with_observer(Arc::new(observe.observers(config)))
-        .with_response_hook(Arc::new(gw_kit::apply_cors_response_headers))
+    builder.with_observer(Arc::new(observe.observers(config)))
 }
 
 /// The instance's consumer record cache, and the entity store that drops

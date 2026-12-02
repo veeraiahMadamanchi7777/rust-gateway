@@ -81,7 +81,9 @@ pub async fn run(
     if ctx.response.status == 0 {
         ctx.response.status = 200;
     }
-    (matched.env.response_hook)(&mut ctx);
+    for finalize in matched.env.response_hooks.iter() {
+        finalize(&mut ctx);
+    }
     Handled {
         response: ctx.response.clone(),
         body,

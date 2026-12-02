@@ -132,7 +132,7 @@ impl DeploymentBuilder {
             shared_flows,
             hooks: spec.flow_hooks.clone(),
             observer: self.observer.clone(),
-            response_hook: self.response_hook.clone(),
+            response_hooks: self.response_hooks.clone(),
             tls,
             ssl_enforce,
         }))

@@ -65,7 +65,6 @@ crate root.
 | `crypto` | `JwtCodec`; `jwe` (`encrypt`, `decrypt`, `header`, `JweKey`, `PemKey`): encrypted JWTs on josekit's RustCrypto backends | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
 | `time` | `civil_time`, `parse_http_date`, `JavaDateFormat`, `TimeZone` | Quota, caches, JWT, JavaScript `crypto.dateFormat`, MessageLogging |
 | `xml` | `XPath`, `XmlDoc` — XPath 1.0 over `roxmltree`, with declared namespace prefixes (what is and is not supported: `gw-kit/src/xml/xpath/mod.rs`) | ExtractVariables, RegularExpressionProtection |
-| `net` | `apply_cors_response_headers` | CORS and the gateway's response hook |
 
 Outbound HTTP goes through the `HttpClient` port in `gw-core`, not a kit module. The records
 several crates share (consumer records, keystores, target servers), `SslInfo` (`<SSLInfo>`,
@@ -98,8 +97,8 @@ gw-testkit   shared test helpers (dev-dependency)                -> core, store
 gw-bdd       Cucumber harness and step library (dev-dependency)  -> gateway and below
 ```
 
-The runtime does not depend on gw-kit; the CORS headers reach it as a response hook the
-gateway registers (`DeploymentBuilder::with_response_hook`).
+The runtime does not depend on gw-kit; the CORS headers reach it as a response finalizer
+the security policies register in the registry (`PolicyRegistry::on_response`).
 
 `gw-policies` never depends on `gw-runtime`: policies see only the `Policy` trait and the
 context from `gw-core`. That is what makes them testable alone and safe to write in parallel.

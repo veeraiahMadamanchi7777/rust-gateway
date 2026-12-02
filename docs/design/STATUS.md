@@ -13,7 +13,7 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 | `gw-expr` | Conditions, message templates, path and glob patterns. |
 | `gw-bundle` | Bundle model, XML/YAML loading, directory/zip sources, zip packing, validation, conversion, deploy-time token replacement. |
 | `gw-domain` | The records several crates agree on: developers, apps, API products, keys, OAuth tokens (kept in the `TokenStore`), keystores, aliases, references, TLS stores, target servers; `SslInfo` (TLS settings of targets and ServiceCallout); the consumer record cache and the KVM read cache keys (`kvm_cache`). |
-| `gw-kit` | Shared building blocks, grouped by job: `config`, `message`, `faults`, `traffic`, `crypto`, `time`, `xml`, `net` (CORS response headers). |
+| `gw-kit` | Shared building blocks, grouped by job: `config`, `message`, `faults`, `traffic`, `crypto`, `time`, `xml`. |
 | `gw-store` | Memory, file and Redis adapters behind the ports. |
 | `gw-policies` | The policies; `register_all` registers them; `supported` lists what each one reads. |
 | `gw-runtime` | Listener, router, flow engine, fault rules, targets, shared flows, flow hooks, observers, `FeedSubscriber`. |
@@ -57,9 +57,10 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   raises `SetVariableFailed`, JavaScript `setVariable` / `removeVariable` throw,
   ExtractVariables raises `ImmutableVariable`, other policies leave them alone. Quota,
   ResetQuota and SpikeArrest key their counters from `RequestInfo`. Observers get
-  `request_started`, `target_started` and `target_responded` events. The CORS response headers are added to every response, error
-  responses included, by a response hook the gateway registers
-  (`DeploymentBuilder::with_response_hook`).
+  `request_started`, `target_started` and `target_responded` events.
+  The CORS response headers are added to every response, error responses included, by
+  a response finalizer the security policies register (`PolicyRegistry::on_response`);
+  the runtime runs every registered finalizer before a response is sent.
 - Graceful shutdown: SIGTERM and SIGINT stop accepting, requests in flight (and their
   PostClientFlow) finish within `shutdown_grace_seconds`.
 - Observers: metrics (`/metrics` on the management listener, no token), access log,
