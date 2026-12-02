@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+serde_json_path = "0.7"
 gw-core.workspace = true
 gw-expr.workspace = true
 regex.workspace = true

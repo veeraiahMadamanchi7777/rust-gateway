@@ -1008,6 +1008,7 @@ tagged `@assumed` because the page does not state the expected value.
 | The documented JavaScript include sample (`JSONPayload`, `$`, CDATA pattern) | covered (assumed: spaces around the pattern inside the CDATA are dropped): `regular_expression_protection.feature` |
 | `<JSONPayload escapeSlashCharacter>`, default `true` | covered (assumed: both values match the same input): `regular_expression_protection.feature` |
 | `<JSONPayload>/<JSONPath>/<Expression>` and `<Pattern>`: every selected value is screened | covered: `regular_expression_protection.feature` |
+| A JSONPath filter expression screens only the items it selects (the same JSONPath engine as ExtractVariables) | covered (assumed): `regular_expression_protection.feature` |
 | `<JSONPayload>` applies only when the Content-Type is a JSON type | covered: `regular_expression_protection.feature` |
 | `<XMLPayload>/<Namespaces>/<Namespace prefix>` and `<XPath>/<Expression>` with a prefix | covered: `regular_expression_protection.feature` |
 | `<XMLPayload>` applies only when the Content-Type is an XML type (`application/xml`, `text/xml`) | covered: `regular_expression_protection.feature` |

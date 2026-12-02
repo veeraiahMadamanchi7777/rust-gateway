@@ -382,6 +382,35 @@ Feature: RegularExpressionProtection screens a message against regular expressio
     Then the fault name is "ThreatDetected"
     And the backend received 1 request
 
+  # Apigee: reference/policies/regular-expression-protection#jsonpayloadelement
+  @assumed
+  # Assumed: the page names JSONPath expressions without listing what they may contain; a filter expression selects only the matching items, as JSONPath (RFC 9535) defines it
+  Scenario: A JSONPath filter expression screens only the items it selects
+    Given this policy XML:
+      """
+      <RegularExpressionProtection name="REP-Filter">
+        <JSONPayload>
+          <JSONPath>
+            <Expression>$.items[?(@.kind == 'note')].text</Expression>
+            <Pattern>&lt;\s*script</Pattern>
+          </JSONPath>
+        </JSONPayload>
+      </RegularExpressionProtection>
+      """
+    And a proxy "rep" with base path "/rep" that runs "REP-Filter" on the request
+    And the inline bundle is deployed to "test"
+    And the request header "Content-Type" is "application/json"
+    When I send POST /rep with body:
+      """
+      {"items": [{"kind": "code", "text": "<script>"}, {"kind": "note", "text": "plain"}]}
+      """
+    Then the response status is 200
+    When I send POST /rep with body:
+      """
+      {"items": [{"kind": "note", "text": "<script>"}]}
+      """
+    Then the fault name is "ThreatDetected"
+
   # Apigee: reference/policies/regular-expression-protection#jsonpayloadelement-attributes
   @assumed
   # Assumed: the page says the attribute escapes the forward slashes of the pattern; an escaped slash matches a slash, so both values detect the same input
