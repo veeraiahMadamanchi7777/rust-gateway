@@ -199,11 +199,6 @@ Policies
   `CacheNotFound` are not implemented.
 - KeyValueMapOperations: `<InitialEntries>` are written the first time the policy runs
   after a deployment, not at the deployment itself.
-- OAuthV2, where the gateway differs from the page named (not yet changed):
-  - A refresh asking for scopes that only partly overlap the token's is refused with
-    `Invalid Scope`, whereas generation filters them
-    (`security/oauth/working-scopes#howarescopesassignedtoaccesstokens`; the refresh `scope` is
-    a filter in `security/oauth/access-tokens#refreshinganaccesstoken-optionalparameters`).
 - JWT: nested signed-then-encrypted JWTs are not generated.
 - VerifyAPIKey does not accept AppGroup app keys. The API-key benchmark slowdown is parked;
   what was measured is in `benches/README.md`.
@@ -317,10 +312,10 @@ Policies
 - MessageLogging: the unformatted syslog layout and the ALERT/ERROR/WARN priorities.
 - ServiceCallout: `expectedcn`.
 - OAuthV2: its `@assumed` scenarios were reviewed against the pages. GetOAuthV2Info and
-  SetOAuthV2Info on a revoked token are documented and now cited; eight remain undocumented,
+  SetOAuthV2Info on a revoked token are documented and now cited; seven remain undocumented,
   each with its reason in the scenario: an authorization code's default lifetime, single use,
   binding to its app and the place of `state` in the redirect; the expiry fault of a JWT access
-  token and the error when revoking one; the cause of a refresh's `Invalid Scope`;
+  token and the error when revoking one;
   `CacheExpiryInSeconds` 0 refused at deployment, and a literal over 180 deployed and used
   as 180.
 - OAuthV2: InvalidateToken on a refresh token issued with a JWT access token fails with

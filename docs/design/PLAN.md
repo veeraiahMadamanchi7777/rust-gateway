@@ -119,29 +119,6 @@ which matters only if the management API should run without the data plane.
 
 ---
 
-## Phase A: follow-ups to phases 1 and 2 (about 1 hour)
-
-Small, documented, and they close out the JWT and OAuth work.
-
-| # | Item | Where | Apigee page |
-|---|---|---|---|
-| A6 | A refresh asking for a subset or partial overlap of scopes filters them | `security/oauth_v2/refresh.rs` | `security/oauth/working-scopes`, `access-tokens#refreshinganaccesstoken` |
-
-Decisions to make before running it:
-
-- A5: the page gives the range but no error for a value outside it. Either refuse the
-  deployment (stricter than today: a bundle with 300 stops deploying) or keep capping at
-  runtime and only document it. Recommended: keep capping, mark `@assumed`.
-- A6 changes an existing scenario's expectation (`oauth_refresh.feature`, the
-  `Invalid Scope` one tagged `@assumed`). That is the one case where an existing scenario
-  must change; do it only if you accept the new reading.
-
-Prompt: `Phase A of docs/design/PLAN.md: items A2 to A4, then A5 and A6 as the "Decisions"
-paragraph there says (I chose: <your choices>).`
-
-Not in this phase: nested signed-then-encrypted JWTs (Apigee's GenerateJWT has no element
-for it).
-
 ## Phase B: runtime (2 to 3 hours)
 
 | # | Item | Where | Notes |

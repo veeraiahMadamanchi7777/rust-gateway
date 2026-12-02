@@ -155,6 +155,7 @@ Scenarios are in `cache_policies.feature`.
 | Unknown token: 401, `keymanagement.service.invalid_access_token` | covered: `compat.feature` |
 | Expired token (`access_token_expired`), revoked token (`access_token_not_approved`) | covered: `oauth_verify.feature`, `oauth_revoke.feature` |
 | Password grant, refresh token, scopes, custom attributes | covered: `oauth_token.feature`, `oauth_refresh.feature`, `oauth_authorization_code.feature`, `oauth_info.feature` |
+| A refresh's `scope` filters the refresh token's scopes as generation does; none kept gives a token without scopes (`security/oauth/working-scopes#howarescopesassignedtoaccesstokens`, `access-tokens#refreshinganaccesstoken-optionalparameters`) | covered: `oauth_refresh.feature` |
 | `RFCCompliantRequestResponse` | covered: `oauth_refresh.feature`, `oauth_jwt_access_token.feature` |
 | Authorization code and implicit grants, `InvalidateToken`, `ValidateToken`, JWT access tokens | covered: `oauth_authorization_code.feature`, `oauth_verify.feature`, `oauth_jwt_access_token.feature` |
 | `InvalidateToken` on a refresh token issued with a JWT access token is a runtime error (`security/oauth/validating-and-invalidating-access-tokens#revokingaccessandrefreshtokens-tokenstokenelement`); the token is unchanged | covered: `gw-policies/tests/security/oauth_invalidate_jwt.rs` (fault `invalid_refresh_token`, 401, `@assumed`: the page names none) |

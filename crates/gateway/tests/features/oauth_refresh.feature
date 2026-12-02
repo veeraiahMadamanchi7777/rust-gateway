@@ -264,10 +264,9 @@ Feature: OAuthV2 RefreshAccessToken, RFC-compliant responses and third-party tok
       And the response JSON at "ErrorCode" is "invalid_client"
       And the response JSON at "Error" is "ClientId is Invalid"
 
-    # Apigee: reference/policies/oauth-http-status-code-reference#refreshtoken-invalidscope
-    @assumed
-    # Assumed: the reference gives the Invalid Scope body but not its cause; a requested scope outside the refresh token's scopes is assumed to be it (RFC 6749 6).
-    Scenario: A refresh that asks for a scope the token does not hold gets Invalid Scope
+    # Apigee: security/oauth/working-scopes#howarescopesassignedtoaccesstokens
+    # Apigee: security/oauth/access-tokens#refreshinganaccesstoken-optionalparameters
+    Scenario: A refresh that asks for a scope the token does not hold gets a token without scopes
       Given this policy XML:
         """
         <OAuthV2 name="OA-Refresh">
@@ -281,9 +280,27 @@ Feature: OAuthV2 RefreshAccessToken, RFC-compliant responses and third-party tok
         """
         grant_type=refresh_token&refresh_token=${refresh}&scope=ADMIN
         """
-      Then the response status is 400
-      And the response JSON at "ErrorCode" is "invalid_request"
-      And the response JSON at "Error" is "Invalid Scope"
+      Then the response status is 200
+      And the response JSON at "scope" is ""
+
+    # Apigee: security/oauth/working-scopes#howarescopesassignedtoaccesstokens
+    # Apigee: security/oauth/access-tokens#refreshinganaccesstoken-optionalparameters
+    Scenario: A refresh's scope parameter filters the token's scopes
+      Given this policy XML:
+        """
+        <OAuthV2 name="OA-Refresh">
+          <Operation>RefreshAccessToken</Operation>
+          <Scope>request.formparam.scope</Scope>
+          <GenerateResponse enabled="true"/>
+        </OAuthV2>
+        """
+      And the inline bundle is deployed to "test"
+      When I send POST /oauth/refresh with body:
+        """
+        grant_type=refresh_token&refresh_token=${refresh}&scope=WRITE ADMIN
+        """
+      Then the response status is 200
+      And the response JSON at "scope" is "WRITE"
 
   Rule: RFC-compliant token responses
 
