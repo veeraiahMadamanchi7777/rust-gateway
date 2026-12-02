@@ -79,8 +79,8 @@ every crate's tests use.
 Dependencies point one way only, top to bottom:
 
 ```
-gw-core      values, Element, Fault, message + context types, ports (traits),
-             SKIP_TO_RESPONSE
+gw-core      values, Element, Fault, message + context types (RequestInfo,
+             read-only variables), ports (traits)
 gw-expr      conditions, templates, path/glob patterns           -> core
 gw-bundle    typed bundle model, XML/YAML loaders, validation    -> core, expr
 gw-domain    shared records: consumers, tokens, keystores,

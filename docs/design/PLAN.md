@@ -3,15 +3,15 @@
 What is left to do, in the order to do it, written so that each phase can be handed to
 one Claude Code session on a local machine. There are two kinds of phase:
 
-- **R2 to R5** fix what the independent design review found ([REVIEW.md](REVIEW.md)).
-  They come first: R2 to R4 change contracts that later features build on. (R1, the
-  confirmed defects, is done.)
+- **R3 to R5** fix what the independent design review found ([REVIEW.md](REVIEW.md)).
+  They come first: R3 and R4 change contracts that later features build on. (R1, the
+  confirmed defects, and R2, the internal signals, are done.)
 - **A to E** build the missing features listed in [STATUS.md](STATUS.md) ("Known gaps").
 
 New to the code? Read [TOUR.md](TOUR.md) first. When a phase is finished, delete it from
 this file and update STATUS.md.
 
-**Start here: phase R2.**
+**Start here: phase R3.**
 
 ## Before you start
 
@@ -23,7 +23,7 @@ this file and update STATUS.md.
   `tools/` and `corpus/`.
 - **Disk.** A full build of the workspace with tests takes about 20 GB in `target/`.
 - **Baseline.** `./scripts/check-all.sh` after phase R1 prints: tests exit 0, 602 unit
-  and integration tests, `1294 scenarios (1294 passed)` and `137 scenarios (137 passed)`,
+  and integration tests, `1299 scenarios (1299 passed)` and `137 scenarios (137 passed)`,
   `fmt: ok`, `file sizes ok`, `function sizes and complexity ok`. It takes about five
   minutes after the first build. Counts only ever go up.
 
@@ -75,33 +75,6 @@ every question for the owner.
 ```
 
 ---
-
-## Phase R2: internal signals out of the variable space (2 to 3 hours)
-
-REVIEW.md finding 2. The runtime, the observers and some policies talk to each other
-through ordinary flow variables (`gateway.skip_to_response`, `gateway.flow.stage`,
-`messageid`, `apiproxy.name`, `organization.name`, `environment.name`,
-`cross_origin_resource_sharing.*`), and a bundle's AssignMessage or JavaScript can
-overwrite them: writing `apiproxy.name` moves a proxy's quota counters into another
-proxy's key space; writing `gateway.skip_to_response` skips the target.
-
-Decision first: **should a bundle be able to overwrite Apigee's read-only variables?**
-Apigee says no. Recommended: no. That changes behaviour only for bundles that do it.
-
-1. Scenarios: an AssignVariable and a JavaScript `context.setVariable` on a read-only
-   variable (Apigee: `reference/variables-reference`, the "Read only" column) do not change
-   it; say which fault or silence the page documents.
-2. `MessageContext` gains a typed, read-only `RequestInfo` (organization, environment,
-   proxy, revision, endpoint, message id, stage) set by the runtime; built-in names resolve
-   from it; `ctx.set` and `gw_kit::set_variable` refuse them.
-3. A typed "respond now" flag replaces `SKIP_TO_RESPONSE`; quota and spike-arrest keys read
-   org, env and proxy from `RequestInfo` (`gw-policies/src/traffic/inputs.rs`).
-4. `FlowObserver` gains `request_started` and target events; observers stop inferring them
-   from `gateway.flow.stage`.
-
-Prompt: `Phase R2 of docs/design/PLAN.md, steps 1 to 4. Read REVIEW.md finding 2 and
-confirm each of its claims in the code first. Decision: read-only variables cannot be
-overwritten by a bundle.`
 
 ## Phase R3: a token store (3 to 4 hours)
 

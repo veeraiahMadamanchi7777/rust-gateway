@@ -9,7 +9,7 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 | Crate | What |
 |---|---|
-| `gw-core` | Contracts: values, elements, messages, faults, context, `Policy`, registry, ports, `SKIP_TO_RESPONSE`. |
+| `gw-core` | Contracts: values, elements, messages, faults, context (with `RequestInfo` and the read-only variables), `Policy`, registry, ports. |
 | `gw-expr` | Conditions, message templates, path and glob patterns. |
 | `gw-bundle` | Bundle model, XML/YAML loading, directory/zip sources, zip packing, validation, conversion, deploy-time token replacement. |
 | `gw-domain` | The records several crates agree on: developers, apps, API products, keys, tokens, keystores, aliases, references, TLS stores, target servers; `SslInfo` (TLS settings of targets and ServiceCallout); the consumer record cache and the KVM read cache keys (`kvm_cache`). |
@@ -48,8 +48,16 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   another target server; PostClientFlow and observers see the response without a
   streamed body.
 - A policy that has put a complete response in place (a ResponseCache hit, a CORS
-  preflight) sets `gw_core::SKIP_TO_RESPONSE`; the rest of the request flow and the
-  target are skipped. The CORS response headers are added to every response, error
+  preflight) calls `MessageContext::respond_now`; the rest of the request flow and the
+  target are skipped.
+- Read-only variables: the runtime records the organization, environment, proxy,
+  revision, endpoint, message id and flow stage in a typed `RequestInfo` and seals the
+  context before the first policy runs. The variables the Apigee reference marks read only
+  (`gw_core::is_read_only`) then keep their values: AssignMessage `<AssignVariable>`
+  raises `SetVariableFailed`, JavaScript `setVariable` / `removeVariable` throw,
+  ExtractVariables raises `ImmutableVariable`, other policies leave them alone. Quota,
+  ResetQuota and SpikeArrest key their counters from `RequestInfo`. Observers get
+  `request_started`, `target_started` and `target_responded` events. The CORS response headers are added to every response, error
   responses included, by a response hook the gateway registers
   (`DeploymentBuilder::with_response_hook`).
 - Graceful shutdown: SIGTERM and SIGINT stop accepting, requests in flight (and their
@@ -276,6 +284,11 @@ Runtime (tagged `@assumed` in the scenarios)
   limits.
 - `CommonName` `wildcardMatch`: a leading `*.` matches a wildcard certificate for that
   domain.
+- Read-only variables (`read_only_variables.feature`): writing one with `<AssignVariable>`
+  raises `SetVariableFailed`; JavaScript `setVariable` / `removeVariable` on one throw;
+  other policies (BasicAuthentication, KVM `assignTo`, ...) leave it unchanged without a
+  fault. The pages mark the variables read only but say nothing of what a write does.
+  `gateway.*` is reserved the same way.
 
 Policies
 

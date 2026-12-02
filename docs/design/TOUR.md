@@ -130,8 +130,6 @@ two a test may replace, the clock and the HTTP client.
 The review found the foundation sound and listed where the design is uneven. The ones to
 know about before you read further, each with its phase in [PLAN.md](PLAN.md):
 
-- Per-record reload is wired out in the shipped binary (R1).
-- Internal signals travel as ordinary flow variables that a bundle can overwrite (R2).
 - OAuth tokens are stored as configuration records and never expire from the store (R3).
 - Policy factories get no deployment context, so a few policies keep process-wide state (R4).
 - `set_variable`'s `MessageReach`, `MessageRef`'s `ResponseFrom` and `FaultSpec`'s three
