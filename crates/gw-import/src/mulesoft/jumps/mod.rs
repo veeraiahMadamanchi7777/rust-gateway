@@ -19,4 +19,15 @@ macro_rules! jumps {
     };
 }
 
-jumps! {}
+mod ip;
+mod nested;
+
+jumps! {
+    "cors" => cors,
+    "ip-allowlist" => ip_allowlist,
+    "ip-blocklist" => ip_blocklist,
+    "header-injection" => header_injection,
+    "header-removal" => header_removal,
+    "json-threat-protection" => json_threat_protection,
+    "xml-threat-protection" => xml_threat_protection,
+}

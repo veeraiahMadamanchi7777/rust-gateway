@@ -4,6 +4,7 @@
 //! Every document of every file is read; Flex documents are known by
 //! their `apiVersion`. The policy translations are the jumps in `jumps/`.
 
+mod expr;
 mod flex;
 mod instance;
 pub mod jumps;
