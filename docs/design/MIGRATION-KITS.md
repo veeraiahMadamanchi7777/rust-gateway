@@ -81,7 +81,7 @@ scenario-first from Apigee's documentation where Apigee has the feature:
 | # | Gap | Needed by | Kind |
 |---|---|---|---|
 | G1 | `OASValidation` policy (request validation against an OpenAPI document) | AWS request validators, Mule APIkit validation, Kong `request-validator` | Apigee policy, documented. **Done** (`claude/oas-validation`; gaps in STATUS.md) |
-| G2 | A credential check for Basic authentication (Apigee's policy only decodes; the usual Apigee pattern is KVM lookup plus RaiseFault) | Kong `basic-auth`, Mule basic auth | emitted as a pattern, no gateway change; confirm with a scenario |
+| G2 | A credential check for Basic authentication (Apigee's policy only decodes; the usual Apigee pattern is KVM lookup plus RaiseFault) | Kong `basic-auth`, Mule basic auth | emitted as a pattern, no gateway change. **Done for MuleSoft** (`http-basic-authentication`, scenario `import_mulesoft_basic_auth.feature`) |
 | G3 | AWS Signature Version 4 on outbound calls | AWS Lambda and AWS service integrations | gateway-only addition (Apigee uses Google authentication instead); needs AWS credentials handling: decide first |
 | G4 | Mutual TLS client certificate checks on the listener | Kong `mtls-auth`, AWS mutual TLS custom domains | Apigee has it on environment groups; check what `tls.client.*` variables exist |
 | G5 | gRPC, WebSocket and TCP proxying | Kong stream routes, AWS WebSocket APIs | not planned; reported as not translated |
@@ -322,13 +322,20 @@ them apart by shape (code: `crates/gw-import/src/mulesoft/`; scenarios:
 input: `compat/mulesoft/`).
 
 - **Flex Gateway, local mode** (`flex/`): `ApiInstance` (the listener path is the base
-  path; each service's route rules `prefix(/kept/.*)` with `methods` and `host` become
-  proxies and routes; `destinationPath` and the kept part follow the service address),
-  `Service` (named by a service's `ref`), `PolicyBinding` and the instance's own
+  path; each service's route rules with `path`, `methods`, `host` and `headers` become
+  proxies and routes; `destinationPath` and the captured part follow the service address),
+  the `route` and `route-weighted` policies (`flex/route.rs`: MuleSoft's documented way to
+  route an instance without `spec.services`; rule paths in every form of the route page's
+  table: `/p(/.*)`, `/p/.*`, `(.*)`, `/p()`; route-weighted to Services on one path becomes
+  target servers behind a weighted LoadBalancer), `Service` (named by a route's
+  `destinationRef`, or by a service's `ref`), `PolicyBinding` and the instance's own
   `policies`, `Extension` (marks a custom policy), `Configuration` (approximated: gateway
-  settings). The model has one upstream per API, so an instance becomes one proxy per path
-  prefix and upstream; a binding's rule path splits off the proxy for that path, a rule's
-  methods or host becomes a route of it.
+  settings). Every Flex proxy waits 15 seconds for its upstream (`io.timeout.millis`), or
+  what a `response-timeout` policy says. The model has one upstream per API, so an instance
+  becomes one proxy per path prefix and upstream; a binding's rule path splits off the
+  proxy for that path, a rule's methods, host or headers becomes a route of it. A directory
+  whose files each hold one resource imports as one configuration; a file of bindings and
+  services alone is refused with the API instance it needs.
 - **API Manager** (`manager/`): the API, `/policies` (`pointcutData` as rules; a template
   outside MuleSoft's group `68ef9520-24e9-4cf2-b2f5-620025690913` is custom; lists of
   `{"value": ...}` objects are read as lists of strings), `/tiers` (one API product per
@@ -338,24 +345,67 @@ input: `compat/mulesoft/`).
 - **Jumps** (`jumps/`): `cors`, `ip-allowlist`, `ip-blocklist`, `header-injection`,
   `header-removal`, `json-threat-protection`, `xml-threat-protection`, `rate-limiting`,
   `spike-control`, `jwt-validation`, `client-id-enforcement`, `message-logging`,
-  `rate-limiting-sla-based`. DataWeave is read only where an expression names one request
-  value (`#[attributes.headers['x']]`, `queryParams`, `remoteAddress`, `method`,
-  `requestPath`); anything else is reported.
-- **Named and not translated** (`refusals.rs`): custom policies, LDAP authentication,
-  simple basic authentication (G2, by hand), external OAuth 2.0 token enforcement and
-  token introspection (by hand: ServiceCallout to the introspection endpoint, RaiseFault,
-  cache), schema validation (after G1), HTTP caching.
+  `rate-limiting-sla-based`, `http-basic-authentication` (the G2 pattern:
+  BasicAuthentication, KeyValueMapOperations, RaiseFault; the credentials only in
+  `kvms.json`), `http-caching` (ResponseCache, lookup and store). DataWeave is read where
+  an expression names one request value (`#[attributes.headers['x']]`, `queryParams`,
+  `remoteAddress`, `method`, `requestPath`, `requestUri`, `scheme`, `statusCode`,
+  `payload`) or joins such values and quoted texts with `++`; anything else is reported.
+  Where MuleSoft documents another status or header than the Apigee policy's fault, a
+  DefaultFaultRule step sets it (`jumps/answer.rs`: 400 for the threat protections and a
+  missing JWT, `WWW-Authenticate` for client id enforcement).
+- **Named and not translated** (`refusals.rs`), each with its documentation page and what
+  to do by hand: custom policies and the connected-mode-only policies (AI, MCP, A2A, health
+  check), LDAP authentication, token introspection and OpenID Connect enforcement
+  (ServiceCallout to the introspection endpoint, RaiseFault, cache), schema validation
+  (`spec-validation`: OASValidation by hand, the kit writes no resource files yet), SOAP
+  validation, injection protection (MuleSoft does not publish its built-in patterns), the
+  DataWeave policies, external authorization and processing, TLS, tracing and stream idle
+  timeout.
 
-Differences the report states: the threat protections answer 500 (`ExecutionFailed`)
-where MuleSoft answers 400; spike control refuses at once where MuleSoft queues and
+Differences the report states: spike control refuses at once where MuleSoft queues and
 retries; VerifyAPIKey does not check the client secret; VerifyJWT checks one audience and
-accepts a token without `exp` or `nbf`; message logging goes to the gateway's standard
-output (`<Stdout>`, this gateway's own element); `x-ratelimit-reset` is not sent; a CORS
-public resource is answered with the caller's origin.
+accepts a token without `exp` or `nbf`, and reads one JWKS URL; message logging goes to the
+gateway's standard output (`<Stdout>`, this gateway's own element); `x-ratelimit-reset` is
+not sent; a distributed rate limit under 10 seconds is not resized as MuleSoft does, and
+one in seconds is counted per node; the IP lists without `ipExpression` read the first
+`X-Forwarded-For` address, and the caller's address when there is none; the HTTP cache is
+the environment's, not one per replica.
+
+**Checked against MuleSoft's documentation.** The kit was written without MuleSoft's
+documentation, then checked against its source (Flex Gateway 1.12 pages, the API Manager
+pages) and run against the complete YAML examples extracted from it. Before: of the 31
+examples first extracted, 4 imported and 27 were refused (18 fragments with no API
+instance, 8 YAML errors of the extraction, 1 other), and `route`, the documented way to
+route, was taken for a custom policy. After: the same 31 give 4 imported, 3 of them with nothing
+left untranslated (before: 1; 9 objects translated and 2 not, before 6 and 4), the fragments now name the instance they need, and the docs' route example
+imports from its three files as one directory; of the 42 complete examples re-extracted
+(zero-width characters and the `kubectl` wrapper removed), 21 import and 21 are
+fragments or gateway settings only; with the docs' `<your url>` placeholders filled in, the
+21 give 42 translated, 10 approximated and 3 not translated objects (route-weighted to
+Services the example leaves out), and all 30 bundles pass `migrate-check`. What the docs
+corrected: `route` and `route-weighted`, rules on headers, the IP lists' default
+(`X-Forwarded-For`, and ranges by octets), CORS's defaults (max age 30, eight methods) and
+public resource (a mirror, not a difference), header injection adding rather than
+replacing, the threat protections' 400, JWT validation's 400, `jwtExpression` default, JWKS
+lists and text keys, message logging's sections (both false by default) and category,
+spike control's defaults, rate limiting's resizing and `blockOnUnknownQuota`, the
+`WWW-Authenticate` of client id enforcement, Flex's 15-second response timeout. Scenarios:
+every MuleSoft scenario now cites the page that states its expectation; those still
+`@assumed` say what the docs leave open. **Still unverified:** every API Manager JSON
+shape (`/policies` with `policyTemplateId`, `configurationData`, `pointcutData`; `/tiers`;
+`/contracts`; the applications) and the export commands above: the API Manager docs
+describe the UI and only name `/apimanager/api/v1/organizations/{org}/environments/{env}/
+apis/{apiId}/contracts/{contractId}` and `/apiplatform/repository/v2/organizations/{org}/
+applications/{applicationId}` (limits.adoc), which agree with the paths used; the
+configuration keys of `client-id-enforcement` and `rate-limiting-sla-based` (the docs show
+only their UI fields, and say both are connected mode only); `jwtOrigin: customExpression`;
+a service address with a path; `spec.services[].ref`; the formats of MuleSoft's answers
+(bodies, header value lists). Nothing was compared with a running Flex Gateway (K4).
 
 **Getting the files.** Flex Gateway in local mode: copy the YAML files of
-`/usr/local/share/mulesoft/flex-gateway/conf.d/` (or of the directory mounted there in
-Docker). On Kubernetes, export each resource as its own YAML document (`kubectl get
+`/etc/mulesoft/flex-gateway/conf.d/custom` (the directory MuleSoft's tutorials use; or of
+the directory mounted there in Docker). On Kubernetes, export each resource as its own YAML document (`kubectl get
 apiinstances.gateway.mulesoft.com,policybindings.gateway.mulesoft.com -o yaml` gives a
 `kind: List`; split its `items` into documents first). API Manager, with a token of a
 connected app or a user (`anypoint-cli-v4` can also print these as JSON, but the kit is
@@ -376,13 +426,13 @@ done | jq -s '{applications: .}' > applications.json      # holds client secrets
 rust-gateway import mulesoft . --out out/
 ```
 
-**Left for K3:** HTTP caching (ResponseCache), simple basic authentication (G2 pattern),
-external OAuth 2.0 token enforcement as a generated ServiceCallout pattern, schema and
-APIkit validation (after G1), a check of the client secret, rules on headers, bindings to
-a `Selector` or several instances, Kubernetes `kind: List` input, several API Manager APIs
-in one import, a comparison against a running Flex Gateway (K4), and K3c below. The
-configuration key names were written from MuleSoft's documentation as remembered (the
-build environment could not reach docs.mulesoft.com): check them against a real export.
+**Left for K3:** external OAuth 2.0 token enforcement as a generated ServiceCallout
+pattern, schema validation as OASValidation (needs jumps to write resource files), a check
+of the client secret, the HTTP cache's `invalidationHeader`, bindings to a `Selector`
+(automated policies) or several instances, route order between overlapping route
+bindings (the emitter orders by path specificity), Kubernetes `kind: List` input, several
+API Manager APIs in one import, a comparison against a running Flex Gateway (K4), and K3c
+below.
 
 **K3c: Mule applications** (Mule 4 XML flows with DataWeave). This is application code,
 not gateway configuration, and most of it cannot be translated mechanically. The kit does
