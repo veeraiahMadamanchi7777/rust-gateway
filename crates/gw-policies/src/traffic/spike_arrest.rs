@@ -131,7 +131,7 @@ impl Policy for SpikeArrest {
         let node = Node::of(&services);
         let counters: &dyn CounterStore = match self.effective_count {
             true => &*services.counters,
-            false => &node.local,
+            false => &*node.local,
         };
         let counted = window
             .add_within(counters, &key, now, add, Some(limit))

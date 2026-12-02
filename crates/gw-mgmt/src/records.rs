@@ -1,22 +1,18 @@
-//! Typed reads and versioned writes of entity records. Every write states
-//! what it expects to find: a create fails if the record exists, an
-//! update fails if another writer changed the record since it was read.
+//! Typed reads and versioned writes of entity records, through
+//! [`gw_domain::repo`]. Every write states what it expects to find: a
+//! create fails if the record exists, an update fails if another writer
+//! changed the record since it was read.
 
 use crate::error::{ApiError, ApiResult};
 use gw_core::ports::{EntityKey, EntityKind, EntityStore, Expected, Scope, StoreError};
+use gw_domain::repo::{self, describe};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
-/// A record read for an update: its body and the version to expect.
-pub struct Versioned<T> {
-    pub body: T,
-    pub version: u64,
-}
+pub use gw_domain::repo::Versioned;
 
-fn describe(key: &EntityKey) -> String {
-    format!("{:?} {}", key.kind, key.name)
-}
-
+/// Encoding fails only on the caller's body: `400`, without the store's
+/// error prefix.
 fn to_json<T: Serialize>(body: &T) -> ApiResult<serde_json::Value> {
     serde_json::to_value(body).map_err(|e| ApiError::invalid(e.to_string()))
 }
@@ -25,15 +21,7 @@ pub async fn find<T: DeserializeOwned>(
     store: &dyn EntityStore,
     key: &EntityKey,
 ) -> ApiResult<Option<Versioned<T>>> {
-    let Some(record) = store.get(key).await? else {
-        return Ok(None);
-    };
-    let body = serde_json::from_value(record.body)
-        .map_err(|e| ApiError::from(StoreError::Invalid(format!("{}: {e}", describe(key)))))?;
-    Ok(Some(Versioned {
-        body,
-        version: record.version,
-    }))
+    Ok(repo::find(store, key).await?)
 }
 
 pub async fn get<T: DeserializeOwned>(
@@ -45,15 +33,15 @@ pub async fn get<T: DeserializeOwned>(
         .ok_or_else(|| ApiError::not_found(describe(key)))
 }
 
+/// Records that do not decode are left out.
 pub async fn list<T: DeserializeOwned>(
     store: &dyn EntityStore,
     org: &str,
     scope: &Scope,
     kind: EntityKind,
 ) -> ApiResult<Vec<T>> {
-    let records = store.list(org, scope, kind).await?;
-    let decoded = records.into_iter().map(|r| serde_json::from_value(r.body));
-    Ok(decoded.filter_map(Result::ok).collect())
+    let records = repo::list(store, org, scope, kind).await?;
+    Ok(records.into_iter().filter_map(|(_, r)| r.ok()).collect())
 }
 
 /// Create only; `409 ALREADY_EXISTS` when the record is there.
@@ -62,7 +50,7 @@ pub async fn create<T: Serialize>(
     key: &EntityKey,
     body: &T,
 ) -> ApiResult<u64> {
-    match store.put(key, to_json(body)?, Expected::Absent).await {
+    match repo::put(store, key, &to_json(body)?, Expected::Absent).await {
         Err(StoreError::Conflict { .. }) => Err(ApiError::exists(describe(key))),
         other => Ok(other?),
     }
@@ -75,9 +63,8 @@ pub async fn update<T: Serialize>(
     body: &T,
     version: u64,
 ) -> ApiResult<u64> {
-    Ok(store
-        .put(key, to_json(body)?, Expected::Version(version))
-        .await?)
+    let body = to_json(body)?;
+    Ok(repo::put(store, key, &body, Expected::Version(version)).await?)
 }
 
 /// Create or replace, whichever the record's current state calls for.
@@ -86,9 +73,7 @@ pub async fn upsert<T: Serialize>(
     key: &EntityKey,
     body: &T,
 ) -> ApiResult<u64> {
-    let current = store.get(key).await?;
-    let expected = current.map_or(Expected::Absent, |r| Expected::Version(r.version));
-    Ok(store.put(key, to_json(body)?, expected).await?)
+    Ok(repo::upsert(store, key, &to_json(body)?).await?)
 }
 
 pub async fn delete(store: &dyn EntityStore, key: &EntityKey) -> ApiResult<()> {

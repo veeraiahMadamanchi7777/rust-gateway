@@ -1544,6 +1544,7 @@ dependencies = [
  "async-trait",
  "gw-bundle",
  "gw-core",
+ "gw-domain",
  "gw-kit",
  "gw-policies",
  "gw-runtime",

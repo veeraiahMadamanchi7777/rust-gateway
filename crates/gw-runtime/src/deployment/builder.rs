@@ -3,7 +3,7 @@
 use super::compile;
 use super::compiled::{CompiledProxy, CompiledStep};
 use super::policies::PolicySet;
-use super::{Deployment, Environment, ResponseHook};
+use super::{Deployment, Environment, ResponseHooks};
 use crate::engine::invoker::EnvInvoker;
 use crate::error::DeployError;
 use crate::observe::NoObserver;
@@ -12,7 +12,7 @@ use crate::spec::{DeploymentSpec, EnvironmentSpec};
 use crate::target::{load_servers, TargetContext};
 use gw_bundle::SharedFlowBundle;
 use gw_core::ports::{CacheStore, Clock, CounterStore, EntityStore, HttpClient, TokenStore};
-use gw_core::{FlowObserver, MessageContext, PolicyRegistry, Services};
+use gw_core::{DeployContext, FlowObserver, LocalState, PolicyRegistry, Services};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 
@@ -21,6 +21,8 @@ use std::sync::{Arc, Weak};
 pub struct Ports {
     pub entities: Arc<dyn EntityStore>,
     pub counters: Arc<dyn CounterStore>,
+    /// Made once per instance; every snapshot's `Services` share it.
+    pub local: Arc<LocalState>,
     pub cache: Arc<dyn CacheStore>,
     pub tokens: Arc<dyn TokenStore>,
     pub clock: Arc<dyn Clock>,
@@ -31,29 +33,23 @@ pub struct DeploymentBuilder {
     registry: PolicyRegistry,
     pub(super) ports: Ports,
     pub(super) observer: Arc<dyn FlowObserver>,
-    pub(super) response_hook: ResponseHook,
+    pub(super) response_hooks: ResponseHooks,
 }
 
 impl DeploymentBuilder {
     pub fn new(registry: PolicyRegistry, ports: Ports) -> Self {
+        let response_hooks = registry.response_finalizers().into();
         DeploymentBuilder {
             registry,
             ports,
             observer: Arc::new(NoObserver),
-            response_hook: Arc::new(|_: &mut MessageContext| {}),
+            response_hooks,
         }
     }
 
     /// The observer every deployment built from now on reports to.
     pub fn with_observer(mut self, observer: Arc<dyn FlowObserver>) -> Self {
         self.observer = observer;
-        self
-    }
-
-    /// The hook every deployment built from now on runs on each response
-    /// just before it is sent.
-    pub fn with_response_hook(mut self, hook: ResponseHook) -> Self {
-        self.response_hook = hook;
         self
     }
 
@@ -89,11 +85,12 @@ impl DeploymentBuilder {
         };
         let mut proxies = Vec::new();
         for proxy in &spec.proxies {
-            proxies.push(Arc::new(self.proxy(proxy, &targets)?));
+            proxies.push(Arc::new(self.proxy(org, &spec.name, proxy, &targets)?));
         }
         let mut shared_flows = BTreeMap::new();
         for bundle in &spec.shared_flows {
-            shared_flows.insert(bundle.name.clone(), self.shared_flow(bundle)?);
+            let flow = self.shared_flow(org, &spec.name, bundle)?;
+            shared_flows.insert(bundle.name.clone(), flow);
         }
         Ok(Arc::new_cyclic(|env| Environment {
             organization: org.to_string(),
@@ -103,7 +100,7 @@ impl DeploymentBuilder {
             shared_flows,
             hooks: spec.flow_hooks.clone(),
             observer: self.observer.clone(),
-            response_hook: self.response_hook.clone(),
+            response_hooks: self.response_hooks.clone(),
             tls,
             ssl_enforce,
         }))
@@ -111,20 +108,28 @@ impl DeploymentBuilder {
 
     pub(super) fn proxy(
         &self,
+        org: &str,
+        env: &str,
         proxy: &gw_bundle::ApiProxy,
         targets: &TargetContext,
     ) -> Result<CompiledProxy, DeployError> {
         let bundle = format!("proxy {}", proxy.name);
-        let set = PolicySet::build(&bundle, &proxy.policies, &self.registry)?;
+        let policies = Arc::new(proxy.policies.clone());
+        let context = DeployContext::proxy(org, env, &proxy.name, policies);
+        let set = PolicySet::build(&bundle, &context, &self.registry)?;
         compile::proxy(proxy, &set, targets)
     }
 
     pub(super) fn shared_flow(
         &self,
+        org: &str,
+        env: &str,
         bundle: &SharedFlowBundle,
     ) -> Result<Vec<CompiledStep>, DeployError> {
         let label = format!("shared flow {}", bundle.name);
-        let set = PolicySet::build(&label, &bundle.policies, &self.registry)?;
+        let policies = Arc::new(bundle.policies.clone());
+        let context = DeployContext::shared_flow(org, env, policies);
+        let set = PolicySet::build(&label, &context, &self.registry)?;
         let mut steps = Vec::new();
         for flow in &bundle.flows {
             steps.extend(set.steps(&flow.steps)?);
@@ -143,6 +148,7 @@ impl DeploymentBuilder {
             environment: env.to_string(),
             entities: self.ports.entities.clone(),
             counters: self.ports.counters.clone(),
+            local: self.ports.local.clone(),
             cache: self.ports.cache.clone(),
             tokens: self.ports.tokens.clone(),
             clock: self.ports.clock.clone(),

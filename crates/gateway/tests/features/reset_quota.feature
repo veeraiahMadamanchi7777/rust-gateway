@@ -458,3 +458,52 @@ Feature: ResetQuota policy
     When I deploy the inline bundle to "test"
     Then the deployment is refused
     And the deployment error mentions "InvalidCount"
+
+  # Apigee: reference/policies/reset-quota-policy#runtime-errors
+  # ("not defined in the API proxy": a Quota of another proxy does not count)
+  Scenario: A Quota policy of another proxy fails with InvalidRLPolicy
+    Given this policy XML:
+      """
+      <APIProxy name="counted"/>
+      """
+    And this policy XML:
+      """
+      <Quota name="OtherQuota">
+        <Interval>5</Interval>
+        <TimeUnit>hour</TimeUnit>
+        <Allow count="2"/>
+      </Quota>
+      """
+    And this proxy endpoint XML:
+      """
+      <ProxyEndpoint name="default">
+        <PreFlow name="PreFlow"><Request><Step><Name>OtherQuota</Name></Step></Request></PreFlow>
+        <HTTPProxyConnection><BasePath>/counted</BasePath></HTTPProxyConnection>
+        <RouteRule name="noroute"/>
+      </ProxyEndpoint>
+      """
+    And the inline bundle is deployed to "test"
+    And this policy XML:
+      """
+      <ResetQuota name="resetQuota">
+        <Quota name="OtherQuota">
+          <Identifier name="_default">
+            <Allow>1</Allow>
+          </Identifier>
+        </Quota>
+      </ResetQuota>
+      """
+    And this proxy endpoint XML:
+      """
+      <ProxyEndpoint name="default">
+        <PreFlow name="PreFlow"><Request><Step><Name>resetQuota</Name></Step></Request></PreFlow>
+        <HTTPProxyConnection><BasePath>/rq</BasePath></HTTPProxyConnection>
+        <RouteRule name="noroute"/>
+      </ProxyEndpoint>
+      """
+    And the inline bundle is deployed to "test"
+    When I send GET /counted
+    Then the response status is 200
+    When I send GET /rq/reset
+    Then the response status is 500
+    And the fault code is "policies.resetquota.InvalidRLPolicy"

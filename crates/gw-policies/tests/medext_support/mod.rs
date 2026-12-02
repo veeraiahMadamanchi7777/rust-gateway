@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod fakes;
+mod unused;
 
 use gw_core::{
     ConfigError, Element, Message, MessageContext, Policy, PolicyDef, PolicyRegistry, Variables,

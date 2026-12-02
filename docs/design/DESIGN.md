@@ -33,7 +33,7 @@ additions made after the first version of this plan.
 | Pattern | Where | What it buys |
 |---|---|---|
 | **Ports and adapters** | Traits in `gw-core::ports`: `EntityStore`, `BlobStore`, `ChangeFeed`, `CounterStore`, `CacheStore`, `Clock` (built), `HttpClient`, `LogSink` (step 2). Adapters: memory, file, Redis, hyper. | Runtime and policies never name a concrete store or client; tests use fakes; Redis is a drop-in. |
-| **Registry + factory** | `PolicyRegistry` maps a policy kind (`"SpikeArrest"`) to a `PolicyFactory`. | Adding a policy is one new file and one `register` line. Nothing else changes. |
+| **Registry + factory** | `PolicyRegistry` maps a policy kind (`"SpikeArrest"`) to a `PolicyFactory`, or to a `DeployedPolicyFactory` that also receives the `DeployContext` (organization, environment, proxy, the bundle's other policies). | Adding a policy is one new file and one `register` line. Nothing else changes. |
 | **Strategy** | `Balancer` (round robin, weighted, least connections), `QuotaWindow` (calendar, rolling, flexi), `HealthProbe` (TCP, HTTP), `ElementSource` (XML, YAML), `BundleSource` (directory, zip). | Each variant is a small file behind one trait. |
 | **Pipeline (chain of steps)** | One `StepRunner` executes a list of steps. | The same code runs proxy flows, target flows, fault rules, shared flows and flow hooks. |
 | **Composite** | `VariableScope`: a chain of `VariableProvider`s, one per namespace (`request.*`, `response.*`, `system.*`, custom). | New variable namespaces plug in without touching the context. |
@@ -65,7 +65,6 @@ crate root.
 | `crypto` | `JwtCodec`; `jwe` (`encrypt`, `decrypt`, `header`, `JweKey`, `PemKey`): encrypted JWTs on josekit's RustCrypto backends | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
 | `time` | `civil_time`, `parse_http_date`, `JavaDateFormat`, `TimeZone` | Quota, caches, JWT, JavaScript `crypto.dateFormat`, MessageLogging |
 | `xml` | `XPath`, `XmlDoc` — XPath 1.0 over `roxmltree`, with declared namespace prefixes (what is and is not supported: `gw-kit/src/xml/xpath/mod.rs`) | ExtractVariables, RegularExpressionProtection |
-| `net` | `apply_cors_response_headers` | CORS and the gateway's response hook |
 
 Outbound HTTP goes through the `HttpClient` port in `gw-core`, not a kit module. The records
 several crates share (consumer records, keystores, target servers), `SslInfo` (`<SSLInfo>`,
@@ -98,8 +97,8 @@ gw-testkit   shared test helpers (dev-dependency)                -> core, store
 gw-bdd       Cucumber harness and step library (dev-dependency)  -> gateway and below
 ```
 
-The runtime does not depend on gw-kit; the CORS headers reach it as a response hook the
-gateway registers (`DeploymentBuilder::with_response_hook`).
+The runtime does not depend on gw-kit; the CORS headers reach it as a response finalizer
+the security policies register in the registry (`PolicyRegistry::on_response`).
 
 `gw-policies` never depends on `gw-runtime`: policies see only the `Policy` trait and the
 context from `gw-core`. That is what makes them testable alone and safe to write in parallel.

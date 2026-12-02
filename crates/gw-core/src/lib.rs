@@ -6,10 +6,12 @@
 
 pub mod context;
 mod context_variables;
+pub mod deploy_context;
 pub mod element;
 pub mod fault;
 pub mod flow_signals;
 pub mod headers;
+pub mod local_state;
 pub mod message;
 pub mod observer;
 pub mod policy;
@@ -22,15 +24,17 @@ pub mod value;
 pub mod variables;
 
 pub use context::MessageContext;
+pub use deploy_context::DeployContext;
 pub use element::Element;
 pub use fault::Fault;
 pub use flow_signals::SKIP_TO_RESPONSE;
 pub use headers::Headers;
+pub use local_state::LocalState;
 pub use message::Message;
 pub use observer::FlowObserver;
 pub use policy::{ConfigError, Policy, PolicyDef, PolicyFactory};
 pub use read_only::{is_read_only, ReadOnlyVariable};
-pub use registry::PolicyRegistry;
+pub use registry::{DeployedPolicyFactory, PolicyRegistry, ResponseFinalizer};
 pub use request_info::{FlowStage, RequestInfo};
 pub use services::Services;
 pub use value::{Value, Variables};

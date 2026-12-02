@@ -1,19 +1,18 @@
 //! The CORS response headers of an actual (non-preflight) request. The
 //! CORS policy records its decision in `cross_origin_resource_sharing.*`
 //! during the request flow; these headers are then added to whatever
-//! response goes out, error responses included. The CORS policy and the
-//! runtime both call this.
+//! response goes out, error responses included.
 
-use crate::variable_text;
 use gw_core::MessageContext;
+use gw_kit::variable_text;
 
 /// The variable prefix the CORS policy writes its decision under.
-pub const CORS_VARS: &str = "cross_origin_resource_sharing";
+pub const VARS: &str = "cross_origin_resource_sharing";
 
 /// Add the CORS headers decided in the request flow to `ctx.response`.
 /// Does nothing when no CORS policy allowed an origin.
-pub fn apply_cors_response_headers(ctx: &mut MessageContext) {
-    let var = |name: &str| variable_text(ctx, &format!("{CORS_VARS}.{name}"));
+pub fn apply_response_headers(ctx: &mut MessageContext) {
+    let var = |name: &str| variable_text(ctx, &format!("{VARS}.{name}"));
     let Some(origin) = var("allow.origin") else {
         return;
     };

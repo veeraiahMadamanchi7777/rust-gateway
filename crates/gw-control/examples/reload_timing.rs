@@ -99,15 +99,13 @@ impl Bench {
         let ports = Ports {
             entities: self.stores.entities.clone(),
             counters: self.stores.counters.clone(),
+            local: gw_store::local_state(Arc::new(SystemClock)),
             cache: self.stores.cache.clone(),
             tokens: self.stores.tokens.clone(),
             clock: Arc::new(SystemClock),
             http: Arc::new(HyperClient::new()),
         };
-        Arc::new(
-            DeploymentBuilder::new(registry, ports)
-                .with_response_hook(Arc::new(gw_kit::apply_cors_response_headers)),
-        )
+        Arc::new(DeploymentBuilder::new(registry, ports))
     }
 }
 

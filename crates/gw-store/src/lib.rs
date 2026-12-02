@@ -15,5 +15,5 @@ mod stores;
 mod token_purge;
 
 pub use config::{HotBackend, RecordsBackend, StoreConfig};
-pub use stores::Stores;
+pub use stores::{local_state, Stores};
 pub use token_purge::DEFAULT_TOKEN_PURGE;

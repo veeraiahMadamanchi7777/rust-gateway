@@ -10,8 +10,6 @@ mod crypto;
 mod faults;
 /// Messages, flow variables and message mutation.
 mod message;
-/// CORS response headers.
-mod net;
 /// Dates, times and time zones.
 mod time;
 /// Rate windows, cache keys and per-instance state.
@@ -23,7 +21,6 @@ pub use config::*;
 pub use crypto::*;
 pub use faults::*;
 pub use message::*;
-pub use net::*;
 pub use time::*;
 pub use traffic::*;
 pub use xml::*;

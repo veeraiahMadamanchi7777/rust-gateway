@@ -22,7 +22,7 @@ pub async fn class_total(
 ) -> StoreResult<u64> {
     let node = Node::of(services);
     let counters: &dyn CounterStore = match distribution {
-        Distribution::Local => &node.local,
+        Distribution::Local => &*node.local,
         _ => &*services.counters,
     };
     let key = format!("{key}|total.exceed");

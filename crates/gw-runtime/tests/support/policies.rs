@@ -16,7 +16,19 @@ pub fn registry() -> PolicyRegistry {
     registry.register("Broken", |d| {
         Err(ConfigError::new(&d.name, "broken on purpose"))
     });
+    registry.on_response(cors_headers);
     registry
+}
+
+/// What the CORS policy family registers: the decided origin goes on
+/// every response. The runtime's tests cannot use `gw-policies`.
+fn cors_headers(ctx: &mut MessageContext) {
+    let origin = ctx.get("cross_origin_resource_sharing.allow.origin");
+    if let Some(origin) = origin.map(|v| v.to_string()) {
+        ctx.response
+            .headers
+            .set("Access-Control-Allow-Origin", &origin);
+    }
 }
 
 fn text(config: &Element, child: &str) -> String {

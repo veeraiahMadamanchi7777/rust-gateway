@@ -31,6 +31,7 @@ pub fn register(registry: &mut gw_core::PolicyRegistry) {
     registry.register("AccessControl", access_control::factory);
     registry.register("BasicAuthentication", basic_authentication::factory);
     registry.register("CORS", cors::factory);
+    registry.on_response(cors::apply_response_headers);
     registry.register("DecodeJWT", jwt::decode::factory);
     registry.register("GenerateJWT", jwt::generate::factory);
     registry.register("HMAC", hmac::factory);

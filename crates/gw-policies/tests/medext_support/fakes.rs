@@ -1,3 +1,4 @@
+use super::unused::Unused;
 use async_trait::async_trait;
 use gw_core::ports::*;
 use gw_core::{Fault, Message, MessageContext, Services};
@@ -92,21 +93,6 @@ impl FlowInvoker for FakeFlows {
     }
 }
 
-struct Unused;
-
-#[async_trait]
-impl CounterStore for Unused {
-    async fn increment(&self, _: &str, _: u64, _: Duration) -> StoreResult<u64> {
-        Ok(0)
-    }
-    async fn get(&self, _: &str) -> StoreResult<u64> {
-        Ok(0)
-    }
-    async fn reset(&self, _: &str) -> StoreResult<()> {
-        Ok(())
-    }
-}
-
 /// Keeps entries with the time-to-live they were stored with.
 #[derive(Default)]
 pub struct MemCache(pub Mutex<BTreeMap<String, (Vec<u8>, Duration)>>);
@@ -189,6 +175,7 @@ impl Fakes {
             environment: "test".into(),
             entities: self.entities.clone(),
             counters: Arc::new(Unused),
+            local: Arc::new(gw_core::LocalState::new(Arc::new(Unused))),
             cache: self.cache.clone(),
             tokens: Arc::new(MemoryTokenStore::new(self.clock.clone(), PURGE)),
             clock: self.clock.clone(),

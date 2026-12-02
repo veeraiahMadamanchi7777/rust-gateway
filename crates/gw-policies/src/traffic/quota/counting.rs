@@ -38,7 +38,7 @@ pub async fn count(
 ) -> StoreResult<WindowCount> {
     let node = Node::of(services);
     match distribution {
-        Distribution::Local => direct(&node.local, request).await,
+        Distribution::Local => direct(&*node.local, request).await,
         Distribution::Synchronous => direct(&*services.counters, request).await,
         Distribution::Asynchronous { interval, messages } => {
             let exchange = Exchange {
