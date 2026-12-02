@@ -36,6 +36,7 @@ pub const SUPPORT: PolicySupport = PolicySupport {
         "Name",
         "Value",
         "Ref",
+        "PropertySetRef",
         "Template",
         "Template@ref",
         "ResourceURL",

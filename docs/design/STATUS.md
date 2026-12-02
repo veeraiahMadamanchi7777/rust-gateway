@@ -217,8 +217,9 @@ Policies
   beyond UTC, fixed offsets and the US zones in `crypto.dateFormat` (needs `gw-kit`).
   The policy's `<SSLInfo>` applies to every `httpClient` call to an `https` URL, resolved
   per request against the environment's records.
-- Not acted on and reported by `migrate-check`: AssignMessage
-  `AssignVariable/PropertySetRef` (needs `gw-kit`), a disabled Syslog `SSLInfo` block.
+- Not acted on and reported by `migrate-check`: a disabled Syslog `SSLInfo` block.
+- Property sets are read by AssignMessage `<PropertySetRef>` only; `propertyset.{name}.{key}`
+  flow variables are not resolved.
 - The `supported` tables accept path entries; MessageLogging and JavaScript use them, the
   other tables still match by element name (see `MIGRATION.md`).
 

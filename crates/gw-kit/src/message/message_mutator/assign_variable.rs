@@ -5,7 +5,7 @@ use gw_expr::Template;
 use std::sync::Arc;
 
 /// An `<AssignVariable>` element. When several sources are given the
-/// precedence is ResourceURL, Template, Ref, Value.
+/// precedence is ResourceURL, Template, Ref, Value, PropertySetRef.
 pub struct AssignVariable {
     name: String,
     source: Source,
@@ -22,6 +22,8 @@ enum Source {
     /// A variable to copy, with the literal to use when it is unset.
     Ref(String, Option<String>),
     Value(String),
+    /// A property set and key named as `name.key` by a message template.
+    PropertySet(Template, Arc<Resources>),
 }
 
 type Res<T> = Result<T, MutateError>;
@@ -49,6 +51,8 @@ impl AssignVariable {
             Source::Template(template)
         } else if let Some(variable) = reader.text("Ref") {
             Source::Ref(variable.to_string(), value)
+        } else if let (None, Some(names)) = (&value, reader.template("PropertySetRef")?) {
+            Source::PropertySet(names, Arc::clone(resources))
         } else {
             Source::Value(value.unwrap_or_default())
         };
@@ -61,6 +65,12 @@ impl AssignVariable {
         let value = match &self.source {
             Source::Value(text) => Value::from(text.as_str()),
             Source::Resource(url, resources) => resource(ctx, url, resources, lenient)?,
+            Source::PropertySet(names, resources) => {
+                match property(ctx, names, resources, lenient)? {
+                    Some(value) => value,
+                    None => return Ok(()),
+                }
+            }
             Source::Template(template) => Value::Str(render(template, ctx).map_err(failed)?),
             Source::TemplateRef(variable, fallback) => {
                 let held = ctx.get(variable).filter(|v| !v.is_null());
@@ -99,5 +109,25 @@ fn resource(
         Some(bytes) => Ok(Value::from(String::from_utf8_lossy(bytes).as_ref())),
         None if lenient => Ok(Value::Null),
         None => Err(MutateError::SetVariableFailed(url)),
+    }
+}
+
+/// The value a `<PropertySetRef>` names. A set or key that is not there
+/// assigns nothing when unresolved variables are ignored, else
+/// SetVariableFailed.
+fn property(
+    ctx: &MessageContext,
+    names: &Template,
+    resources: &Resources,
+    lenient: bool,
+) -> Res<Option<Value>> {
+    let names = render_checked(names, ctx, lenient).map_err(MutateError::SetVariableFailed)?;
+    let found = names
+        .split_once('.')
+        .and_then(|(set, key)| super::property_set::lookup(resources, set.trim(), key.trim()));
+    match found {
+        Some(text) => Ok(Some(Value::Str(text))),
+        None if lenient => Ok(None),
+        None => Err(MutateError::SetVariableFailed(names)),
     }
 }
