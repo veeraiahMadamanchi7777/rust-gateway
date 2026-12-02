@@ -42,6 +42,9 @@ pub struct ConnectOptions {
     /// A buffered response larger than this fails with
     /// [`HttpError::too_big`].
     pub max_response_bytes: Option<usize>,
+    /// Send the request as HTTP/1.0 (`supports.http11` false, or a
+    /// client that sent HTTP/1.0); HTTP/1.1 otherwise.
+    pub http10: bool,
 }
 
 /// A body read piece by piece. `None` is the end.

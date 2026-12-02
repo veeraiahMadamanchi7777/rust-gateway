@@ -14,6 +14,7 @@ use tokio::task::JoinHandle;
 
 type Shared = Arc<Script<Message, Message>>;
 type Delay = Arc<Mutex<Duration>>;
+type Versions = Arc<Mutex<Vec<String>>>;
 
 /// A real HTTP/1.1 server on a random local port, standing in for a
 /// backend. It answers from a script (queued responses in order, then
@@ -23,6 +24,7 @@ pub struct MockBackend {
     addr: SocketAddr,
     script: Shared,
     delay: Delay,
+    versions: Versions,
     server: JoinHandle<()>,
 }
 
@@ -33,12 +35,14 @@ impl MockBackend {
             .expect("bind a local port");
         let addr = listener.local_addr().expect("local address");
         let script: Shared = Arc::new(Script::new(Message::response(200)));
-        let delay = Delay::default();
-        let server = tokio::spawn(accept(listener, script.clone(), delay.clone()));
+        let (delay, versions) = (Delay::default(), Versions::default());
+        let shared = (script.clone(), delay.clone(), versions.clone());
+        let server = tokio::spawn(accept(listener, shared));
         MockBackend {
             addr,
             script,
             delay,
+            versions,
             server,
         }
     }
@@ -76,6 +80,12 @@ impl MockBackend {
     pub fn last_request(&self) -> Option<Message> {
         self.requests().pop()
     }
+
+    /// The HTTP version of the last request, such as `HTTP/1.1`.
+    pub fn last_version(&self) -> Option<String> {
+        let versions = self.versions.lock().unwrap_or_else(|e| e.into_inner());
+        versions.last().cloned()
+    }
 }
 
 impl Drop for MockBackend {
@@ -84,11 +94,11 @@ impl Drop for MockBackend {
     }
 }
 
-async fn accept(listener: TcpListener, script: Shared, delay: Delay) {
+async fn accept(listener: TcpListener, shared: (Shared, Delay, Versions)) {
     while let Ok((stream, _)) = listener.accept().await {
-        let (script, delay) = (script.clone(), delay.clone());
+        let shared = shared.clone();
         tokio::spawn(async move {
-            let service = service_fn(move |request| handle(request, script.clone(), delay.clone()));
+            let service = service_fn(move |request| handle(request, shared.clone()));
             let connection = hyper::server::conn::http1::Builder::new();
             let _ = connection
                 .serve_connection(TokioIo::new(stream), service)
@@ -99,10 +109,14 @@ async fn accept(listener: TcpListener, script: Shared, delay: Delay) {
 
 async fn handle(
     request: Request<Incoming>,
-    script: Shared,
-    delay: Delay,
+    (script, delay, versions): (Shared, Delay, Versions),
 ) -> Result<Response<Full<Bytes>>, Infallible> {
     let (head, body) = request.into_parts();
+    let version = format!("{:?}", head.version);
+    versions
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(version);
     let mut received = Message::request(head.method.as_str(), head.uri.path());
     received.query = parse_query(head.uri.query().unwrap_or(""));
     for (name, value) in &head.headers {

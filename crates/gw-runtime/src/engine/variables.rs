@@ -26,6 +26,7 @@ pub fn new_context(matched: &Matched, request: Message, client: &ClientInfo) -> 
     ctx.set("client.host", client.ip.as_str());
     ctx.set("client.port", client.port as i64);
     ctx.set("client.scheme", client.scheme.as_str());
+    ctx.set("request.version", client.version.as_str());
     ctx.set("messageid", uuid::Uuid::new_v4().to_string());
     let millis = now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis()) as i64;
     ctx.set("system.timestamp", millis);

@@ -105,6 +105,7 @@ async fn receive(
 fn to_request(
     outbound: OutboundRequest,
     body: Option<BodyStream>,
+    http10: bool,
 ) -> Result<http::Request<Outgoing>, HttpError> {
     let message = outbound.message;
     let verb = if message.verb.is_empty() {
@@ -113,6 +114,9 @@ fn to_request(
         &message.verb
     };
     let mut request = http::Request::builder().method(verb).uri(&outbound.url);
+    if http10 {
+        request = request.version(http::Version::HTTP_10);
+    }
     for (name, value) in message.headers.iter() {
         request = request.header(name, value);
     }
@@ -140,7 +144,7 @@ impl HttpClient for HyperClient {
         let client = self.pooled(&exchange.options)?;
         let limit = exchange.options.max_response_bytes.unwrap_or(usize::MAX);
         let stream = exchange.stream_response;
-        let request = to_request(exchange.request, exchange.body)?;
+        let request = to_request(exchange.request, exchange.body, exchange.options.http10)?;
         let call = async {
             let response = client.request(request).await.map_err(errors::of_call)?;
             receive(response, stream, limit).await

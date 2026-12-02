@@ -31,6 +31,8 @@ pub struct ClientInfo {
     pub host: String,
     /// `http` or `https`.
     pub scheme: String,
+    /// The HTTP version the client used, such as `1.1` (`request.version`).
+    pub version: String,
 }
 
 /// The response for the client, and the work left for after it is sent.

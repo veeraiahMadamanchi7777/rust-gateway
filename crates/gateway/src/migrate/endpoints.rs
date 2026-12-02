@@ -117,6 +117,7 @@ const TARGET_PROPERTIES: &[&str] = &[
     "use.proxy.host.header.with.target.uri",
     "ignore.allow.header.for.405",
     "compression.algorithm",
+    "supports.http11",
     "use.proxy",
     "use.proxy.tunneling",
 ];

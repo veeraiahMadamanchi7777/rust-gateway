@@ -98,6 +98,7 @@ impl LocalTarget {
             port: 0,
             host: text("request.header.host"),
             scheme: text("client.scheme"),
+            version: text("request.version"),
         };
         let handled = chained(matched, request, client).await;
         ctx.response = handled.response;

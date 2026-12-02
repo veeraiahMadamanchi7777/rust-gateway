@@ -44,6 +44,18 @@ pub fn client_info(parts: &Parts, peer: SocketAddr, scheme: &str) -> ClientInfo 
         port: peer.port(),
         host: host(parts),
         scheme: scheme.to_string(),
+        version: version(parts.version).to_string(),
+    }
+}
+
+/// `request.version`: the HTTP version without the `HTTP/` prefix.
+fn version(version: http::Version) -> &'static str {
+    match version {
+        http::Version::HTTP_09 => "0.9",
+        http::Version::HTTP_10 => "1.0",
+        http::Version::HTTP_2 => "2.0",
+        http::Version::HTTP_3 => "3.0",
+        _ => "1.1",
     }
 }
 

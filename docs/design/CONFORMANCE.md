@@ -331,7 +331,8 @@ Scenarios are in `crates/gateway/tests/features/`.
 | `use.proxy`, `use.proxy.tunneling` (hybrid's forward proxy, which the gateway does not have) | accepted without effect |
 | `ignore.allow.header.for.405`: a backend's 405 reaches the client as 405, or 502 when false | covered: `status_405.feature` |
 | `compression.algorithm` (target): gzip, deflate or none, re-encoding a compressed request | covered: `target_compression.feature` |
-| `allow.post.without.content.length`, `allow.put.without.content.length`, `supports.http11` (target) | not-supported (reported by `migrate-check`) |
+| `supports.http11` (target): HTTP/1.0 to the target when false or when the client sent HTTP/1.0; `request.version` set from the client's request | covered: `target_http_version.feature` (the HTTP/1.0 client case not-covered) |
+| `allow.post.without.content.length`, `allow.put.without.content.length` | not-supported (reported by `migrate-check`) |
 | `X-Forwarded-For` (default false) | covered: `request_headers.feature` (the client's address, `@assumed`) |
 | `compression.algorithm`, `HTTPHeader.allowDuplicates`, `HTTPHeader.multiValued`, `request.queryparams.ignore.content.type.charset` (proxy) | not-supported (reported by `migrate-check`) |
 | `X-Apigee-*` request headers removed | covered: `request_headers.feature` |

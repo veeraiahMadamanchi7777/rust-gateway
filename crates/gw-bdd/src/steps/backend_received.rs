@@ -23,6 +23,12 @@ async fn received_verb(world: &mut GatewayWorld, verb: String) {
     assert_eq!(last(world).await.verb, verb);
 }
 
+#[then(regex = r"^the backend received an (HTTP/\d\.\d) request$")]
+async fn received_version(world: &mut GatewayWorld, version: String) {
+    let seen = world.gw().await.backend.last_version();
+    assert_eq!(seen.as_deref(), Some(version.as_str()));
+}
+
 #[then(expr = "the backend received a request with path {string}")]
 async fn received_path(world: &mut GatewayWorld, path: String) {
     assert_eq!(last(world).await.path, world.expand(&path));

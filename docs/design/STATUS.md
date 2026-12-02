@@ -170,7 +170,7 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 Runtime
 
-- Transport properties not applied (listed in `CONFORMANCE.md`): `supports.http11`,
+- Transport properties not applied (listed in `CONFORMANCE.md`):
   `compression.algorithm` on the proxy endpoint, `allow.*.without.content.length`,
   `HTTPHeader.*`, the query charset property.
 - A connect timeout behind a load balancer answers 503, never the 504 Apigee's page says

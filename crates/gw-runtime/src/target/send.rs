@@ -71,6 +71,7 @@ impl HttpTarget {
             keepalive_timeout: Some(properties.keepalive_timeout),
             tls: self.tls(call, &url, ssl)?,
             max_response_bytes: Some(properties.response_limit),
+            http10: !properties.http11 || client_sent_http10(call.ctx),
         };
         let body = call.bodies.request.take();
         let mut message = outbound(&call.ctx.request, properties, body.is_some());
@@ -178,4 +179,11 @@ fn note_failed(ctx: &mut MessageContext, pool: &Pool, tried: &[usize]) {
         .map(|i| pool.members[*i].server.name.as_str())
         .collect();
     ctx.set("loadbalancing.failedservers", names.join(","));
+}
+
+/// Whether the client's request was HTTP/1.0 (`request.version`).
+fn client_sent_http10(ctx: &gw_core::MessageContext) -> bool {
+    use gw_core::Variables;
+    ctx.get("request.version")
+        .is_some_and(|v| v.to_string() == "1.0")
 }

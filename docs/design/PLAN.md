@@ -102,7 +102,7 @@ which matters only if the management API should run without the data plane.
 
 | # | Item | Where | Notes |
 |---|---|---|---|
-| B5 | Transport properties left: `supports.http11` (needs an HTTP version on `gw_core::ports::OutboundRequest`), proxy-endpoint `compression.algorithm`, `allow.*.without.content.length`, `HTTPHeader.*`, the query charset. `ignore.allow.header.for.405` and target `compression.algorithm` are done; `migrate-check` still reports the latter because `migration.feature` names it | `gw-runtime/src/target/properties.rs` and the listener | `reference/endpoint-properties-reference`; the page gives no observable behaviour for the last three |
+| B5 | Transport properties left: proxy-endpoint `compression.algorithm`, `allow.*.without.content.length`, `HTTPHeader.*`, the query charset. `ignore.allow.header.for.405`, target `compression.algorithm` and `supports.http11` are done | `gw-runtime/src/target/properties.rs` and the listener | `reference/endpoint-properties-reference`; the page gives no observable behaviour for the last three |
 | B7 | Version check covers consumer records and KVMs (or the caches have a shorter safety TTL). R5.4 did only the single list (`EntityKind::feeds`); the four feed followers in `gateway/src/instance.rs` are still separate | `gw-control/src/version_check.rs`, `gw-domain/src/entity_cache` | gateway-only; decide the cost first: listing every key record every 30 s is expensive |
 
 B7, options and their cost (not built). Today `VersionCheck` lists 3 organization kinds

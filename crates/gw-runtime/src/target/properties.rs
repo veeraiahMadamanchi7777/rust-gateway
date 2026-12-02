@@ -58,6 +58,8 @@ pub struct TargetProperties {
     pub pass_405: bool,
     /// `compression.algorithm`: how the request body is sent.
     pub compression: Option<Compression>,
+    /// `supports.http11`: when false the target gets HTTP/1.0.
+    pub http11: bool,
 }
 
 struct Reader<'a>(Option<&'a Element>);
@@ -101,6 +103,7 @@ impl TargetProperties {
             target_host_header: true,
             pass_405: true,
             compression: None,
+            http11: true,
         }
     }
 
@@ -123,6 +126,7 @@ impl TargetProperties {
             target_host_header: flag(read.get("use.proxy.host.header.with.target.uri"), true),
             pass_405: flag(read.get("ignore.allow.header.for.405"), true),
             compression: Compression::parse(read.get("compression.algorithm"))?,
+            http11: flag(read.get("supports.http11"), true),
         })
     }
 }
