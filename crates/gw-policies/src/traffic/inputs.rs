@@ -1,6 +1,6 @@
 //! Inputs SpikeArrest and Quota read the same way.
 
-use super::faults::{self, FAMILY};
+use super::faults;
 use gw_core::{Fault, MessageContext};
 use gw_kit::{variable_text, RefOrValue};
 
@@ -14,7 +14,7 @@ pub fn message_weight(
     match weight.as_ref().map(|w| w.resolve_strict(ctx)) {
         None | Some(Ok(None)) => Ok(1),
         Some(Ok(Some(weight))) => Ok(weight),
-        Some(Err(text)) => Err(faults::INVALID_MESSAGE_WEIGHT.fail(ctx, FAMILY, policy, &[&text])),
+        Some(Err(text)) => Err(faults::INVALID_MESSAGE_WEIGHT.raise(ctx, policy, &[&text])),
     }
 }
 

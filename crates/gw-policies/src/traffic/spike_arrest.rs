@@ -79,7 +79,7 @@ impl SpikeArrest {
             _ => {
                 let reference = self.rate.reference().unwrap_or_default().to_string();
                 let args = [reference.as_str(), self.name.as_str()];
-                Err(faults::FAILED_TO_RESOLVE_RATE.fail(ctx, FAMILY, &self.name, &args))
+                Err(faults::FAILED_TO_RESOLVE_RATE.raise(ctx, &self.name, &args))
             }
         }
     }
@@ -144,7 +144,7 @@ impl Policy for SpikeArrest {
         self.set_variables(ctx, count.used, limit);
         if count.used > limit {
             let fault = faults::SPIKE_ARREST_VIOLATION;
-            return Err(fault.fail(ctx, FAMILY, &self.name, &[&rate.text]));
+            return Err(fault.raise(ctx, &self.name, &[&rate.text]));
         }
         Ok(())
     }

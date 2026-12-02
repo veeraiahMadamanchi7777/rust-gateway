@@ -13,8 +13,6 @@ use gw_kit::{ElementReader, RateWindow, RefOrValue};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-const FAMILY: &str = "resetquota";
-
 struct ResetQuota {
     name: String,
     quota: RefOrValue<String>,
@@ -64,7 +62,7 @@ pub fn factory(def: &PolicyDef, context: &DeployContext) -> Result<Arc<dyn Polic
 
 impl ResetQuota {
     fn fail(&self, ctx: &mut MessageContext, fault: gw_kit::FaultSpec, about: &str) -> Fault {
-        fault.fail(ctx, FAMILY, &self.name, &[about])
+        fault.raise(ctx, &self.name, &[about])
     }
 
     /// The target policy's name and the amount to give back.

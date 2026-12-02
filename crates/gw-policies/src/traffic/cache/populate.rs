@@ -28,7 +28,7 @@ impl Policy for PopulateCache {
         let services = ctx.services()?;
         let policy = &self.target.policy;
         let Some(value) = ctx.get(&self.source) else {
-            return Err(ENTRY_CANNOT_BE_CACHED.fail(ctx, "populatecache", policy, &[&self.source]));
+            return Err(ENTRY_CANNOT_BE_CACHED.raise(ctx, policy, &[&self.source]));
         };
         let key = self.target.key(ctx, &services);
         let ttl = self.expiry.ttl(ctx, services.clock.now());

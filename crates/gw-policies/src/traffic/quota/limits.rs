@@ -4,7 +4,7 @@
 use super::allow::Allowed;
 use super::config::QuotaConfig;
 use super::time_unit::TimeUnit;
-use crate::traffic::faults::{self, FAMILY};
+use crate::traffic::faults;
 use gw_core::{Fault, MessageContext, Variables};
 use std::str::FromStr;
 
@@ -82,7 +82,7 @@ pub fn resolve(config: &QuotaConfig, ctx: &mut MessageContext) -> Result<Limits,
         .unwrap_or_default();
     let missing = |fault: gw_kit::FaultSpec, reference: Option<&str>, ctx: &mut MessageContext| {
         let args = [reference.unwrap_or_default(), config.name.as_str()];
-        fault.fail(ctx, FAMILY, &config.name, &args)
+        fault.raise(ctx, &config.name, &args)
     };
     let Some(interval) = interval else {
         let reference = settings.interval.as_ref().and_then(|i| i.reference());

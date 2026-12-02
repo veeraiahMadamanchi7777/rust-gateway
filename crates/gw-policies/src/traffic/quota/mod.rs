@@ -185,7 +185,7 @@ impl Policy for Quota {
             .await;
         if exceeded && config.mode != Mode::CountOnly {
             let fault = faults::QUOTA_VIOLATION;
-            return Err(fault.fail(ctx, FAMILY, &config.name, &[&identifier]));
+            return Err(fault.raise(ctx, &config.name, &[&identifier]));
         }
         Ok(())
     }

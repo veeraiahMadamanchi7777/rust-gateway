@@ -5,7 +5,7 @@ mod writer;
 
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
-use gw_kit::{ConversionIo, ElementReader, FaultSpec, IoError};
+use gw_kit::{ConversionIo, ElementReader, FaultSpec, IoError, Refusal};
 use options::Options;
 use std::sync::Arc;
 
@@ -60,15 +60,15 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 }
 
 impl JsonToXml {
-    fn run(&self, ctx: &mut MessageContext) -> Result<(), (FaultSpec, String)> {
-        let no_arg = |error| (io_fault(error), self.io.source_name().to_string());
+    fn run(&self, ctx: &mut MessageContext) -> Result<(), Refusal> {
+        let no_arg = |error| io_fault(error).with(&[self.io.source_name()]);
         let input = self.io.read(ctx).map_err(no_arg)?;
         // A message that does not say it is JSON is not converted.
         if input.content_type().is_some_and(|t| !t.contains("json")) {
             return Ok(());
         }
-        let json: serde_json::Value =
-            serde_json::from_str(&input.text).map_err(|e| (EXECUTION_FAILED, e.to_string()))?;
+        let json: serde_json::Value = serde_json::from_str(&input.text)
+            .map_err(|e| EXECUTION_FAILED.with(&[&e.to_string()]))?;
         let xml = writer::to_xml(&json, &self.options);
         self.io
             .write(ctx, input, xml, "text/xml;charset=UTF-8")
@@ -80,6 +80,6 @@ impl JsonToXml {
 impl Policy for JsonToXml {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         self.run(ctx)
-            .map_err(|(fault, reason)| fault.raise(ctx, &self.name, &[&reason]))
+            .map_err(|refusal| refusal.raise(ctx, &self.name))
     }
 }

@@ -5,7 +5,7 @@ mod options;
 
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
-use gw_kit::{ConversionIo, ElementReader, FaultSpec, IoError};
+use gw_kit::{ConversionIo, ElementReader, FaultSpec, IoError, Refusal};
 use options::Options;
 use std::sync::Arc;
 
@@ -60,15 +60,15 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 }
 
 impl XmlToJson {
-    fn run(&self, ctx: &mut MessageContext) -> Result<(), (FaultSpec, String)> {
-        let no_arg = |error| (io_fault(error), self.io.source_name().to_string());
+    fn run(&self, ctx: &mut MessageContext) -> Result<(), Refusal> {
+        let no_arg = |error| io_fault(error).with(&[self.io.source_name()]);
         let input = self.io.read(ctx).map_err(no_arg)?;
         // A message that does not say it is XML is not converted.
         if input.content_type().is_some_and(|t| !t.contains("xml")) {
             return Ok(());
         }
         let json = convert::to_json(&input.text, &self.options)
-            .map_err(|reason| (EXECUTION_FAILED, reason))?;
+            .map_err(|reason| EXECUTION_FAILED.with(&[&reason]))?;
         self.io
             .write(ctx, input, json, "application/json")
             .map_err(no_arg)
@@ -79,6 +79,6 @@ impl XmlToJson {
 impl Policy for XmlToJson {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         self.run(ctx)
-            .map_err(|(fault, reason)| fault.raise(ctx, &self.name, &[&reason]))
+            .map_err(|refusal| refusal.raise(ctx, &self.name))
     }
 }

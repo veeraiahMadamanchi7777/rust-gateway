@@ -19,10 +19,10 @@ use limits::Limits;
 use std::sync::Arc;
 
 gw_kit::fault_catalog! { "steps.xmlthreatprotection", failed = "xmlattack" =>
-    EXECUTION_FAILED: ExecutionFailed, 500, "XMLThreatProtection[{0}]: Execution failed. reason: XMLThreatProtection[{0}]: {1}";
-    INVALID_XML_PAYLOAD: InvalidXMLPayload, 500, "XMLThreatProtection[{0}]: Execution failed. reason: XMLThreatProtection[{0}]: {1}";
-    SOURCE_UNAVAILABLE: SourceUnavailable, 500, "XMLThreatProtection[{0}]: Source {1} is not available";
-    NON_MESSAGE_VARIABLE: NonMessageVariable, 500, "XMLThreatProtection[{0}]: Variable {1} does not resolve to a Message";
+    EXECUTION_FAILED: ExecutionFailed, 500, "XMLThreatProtection[{policy}]: Execution failed. reason: XMLThreatProtection[{policy}]: {0}";
+    INVALID_XML_PAYLOAD: InvalidXMLPayload, 500, "XMLThreatProtection[{policy}]: Execution failed. reason: XMLThreatProtection[{policy}]: {0}";
+    SOURCE_UNAVAILABLE: SourceUnavailable, 500, "XMLThreatProtection[{policy}]: Source {0} is not available";
+    NON_MESSAGE_VARIABLE: NonMessageVariable, 500, "XMLThreatProtection[{policy}]: Variable {0} does not resolve to a Message";
 }
 
 struct XmlThreatProtection {
@@ -61,10 +61,6 @@ impl XmlThreatProtection {
             _ => Err(SOURCE_UNAVAILABLE),
         }
     }
-
-    fn fail(&self, ctx: &mut MessageContext, spec: FaultSpec, detail: &str) -> Fault {
-        spec.raise(ctx, &self.name, &[&self.name, detail])
-    }
 }
 
 #[async_trait]
@@ -73,8 +69,8 @@ impl Policy for XmlThreatProtection {
         let outcome = match self.message(ctx) {
             Ok(message) if is_xml(message) => screen::screen(&message.body, &self.limits),
             Ok(_) => Ok(()),
-            Err(spec) => Err((spec, self.source.clone())),
+            Err(spec) => Err(spec.with(&[&self.source])),
         };
-        outcome.map_err(|(spec, detail)| self.fail(ctx, spec, &detail))
+        outcome.map_err(|refusal| refusal.raise(ctx, &self.name))
     }
 }

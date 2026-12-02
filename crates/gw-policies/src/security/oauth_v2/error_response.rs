@@ -49,7 +49,7 @@ impl Refusal {
 
     /// The fault of an operation that never writes its own response.
     pub fn plain_fault(&self, ctx: &mut MessageContext, policy: &str) -> Fault {
-        let mut fault = self.spec.fail(ctx, FAMILY, policy, &[&self.cause]);
+        let mut fault = self.spec.raise(ctx, policy, &[&self.cause]);
         if fault.message.is_empty() {
             fault.message = self.cause.clone();
         }

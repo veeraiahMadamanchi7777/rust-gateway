@@ -5,7 +5,7 @@
 use gw_kit::FaultSpec;
 
 pub mod info {
-    gw_kit::fault_catalog! { "steps.oauth.v2" =>
+    gw_kit::fault_catalog! { "steps.oauth.v2", failed = "oauthV2" =>
         ACCESS_TOKEN_EXPIRED: access_token_expired, 500, "Access Token expired";
         AUTHORIZATION_CODE_EXPIRED: authorization_code_expired, 500, "Authorization Code expired";
         INVALID_ACCESS_TOKEN: invalid_access_token, 500, "Invalid Access Token";
@@ -15,12 +15,12 @@ pub mod info {
 }
 
 pub mod delete {
-    gw_kit::fault_catalog! { "steps.oauth.v2" =>
+    gw_kit::fault_catalog! { "steps.oauth.v2", failed = "oauthV2" =>
         INVALID_ACCESS_TOKEN: invalid_access_token, 401, "Invalid Access Token";
     }
 }
 
-gw_kit::fault_catalog! { "steps.oauth.v2" =>
+gw_kit::fault_catalog! { "steps.oauth.v2", failed = "oauthV2" =>
     NO_PRODUCT_MATCH: InvalidAPICallAsNoApiProductMatchFound, 401, "Invalid API call as no apiproduct match found";
     INVALID_FUTURE_TIMESTAMP: InvalidFutureTimestamp, 500, "Timestamp is in the future.";
     INVALID_EARLY_TIMESTAMP: InvalidEarlyTimestamp, 500, "Timestamp is earlier than January 1, 2014.";
@@ -35,16 +35,19 @@ pub const INVALID_CLIENT_ID: FaultSpec = FaultSpec::new(
     "invalid_client-invalid_client_id",
     500,
     "ClientId is Invalid",
-);
+)
+.failed_as(crate::security::faults::FAMILY);
 pub const INVALID_CODE: FaultSpec = FaultSpec::new(
     PREFIX,
     "invalid_request-authorization_code_invalid",
     500,
     "Invalid Authorization Code",
-);
+)
+.failed_as(crate::security::faults::FAMILY);
 pub const INVALID_CODE_ON_DELETE: FaultSpec = FaultSpec::new(
     PREFIX,
     "invalid_request-authorization_code_invalid",
     401,
     "Invalid Authorization Code",
-);
+)
+.failed_as(crate::security::faults::FAMILY);

@@ -5,10 +5,10 @@ use super::depth_guard::too_deep;
 use super::limits::Limits;
 use super::scan::scan;
 use super::{EXECUTION_FAILED, INVALID_XML_PAYLOAD};
-use gw_kit::FaultSpec;
+use gw_kit::Refusal;
 use roxmltree::{Document, Error};
 
-pub type Rejected = (FaultSpec, String);
+pub type Rejected = Refusal;
 
 /// The parser descends one call per open element. Up to this depth it
 /// runs where the policy runs.
@@ -25,7 +25,7 @@ fn line_at(text: &str, at: usize) -> usize {
 }
 
 fn failed(reason: &str, line: usize) -> Rejected {
-    (EXECUTION_FAILED, format!("{reason} at line {line}"))
+    EXECUTION_FAILED.with(&[&format!("{reason} at line {line}")])
 }
 
 /// A document type declaration is refused whatever the limits: entity
@@ -40,7 +40,7 @@ fn parse_and_scan(text: &str, limits: &Limits) -> Result<(), Rejected> {
         }
         Err(other) => {
             let reason = format!("Invalid XML payload: {other}");
-            return Err((INVALID_XML_PAYLOAD, reason));
+            return Err(INVALID_XML_PAYLOAD.with(&[&reason]));
         }
     };
     scan(&document, limits).map_err(|v| failed(v.reason, v.line as usize))
@@ -63,7 +63,7 @@ pub fn screen(body: &[u8], limits: &Limits) -> Result<(), Rejected> {
     }
     let text = std::str::from_utf8(body).map_err(|e| {
         let reason = format!("Invalid XML payload: {e}");
-        (INVALID_XML_PAYLOAD, reason)
+        INVALID_XML_PAYLOAD.with(&[&reason])
     })?;
     if let Some(at) = too_deep(text, MAX_DEPTH) {
         return Err(failed("Exceeded node depth", line_at(text, at)));

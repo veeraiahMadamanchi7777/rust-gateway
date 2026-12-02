@@ -3,7 +3,7 @@
 
 use gw_kit::FaultSpec;
 
-gw_kit::fault_catalog! { "steps.oauth.v2" =>
+gw_kit::fault_catalog! { "steps.oauth.v2", failed = "oauthV2" =>
     ACCESS_TOKEN_EXPIRED: access_token_expired, 401, "Access Token expired";
     ACCESS_TOKEN_NOT_APPROVED: access_token_not_approved, 401, "Access Token not approved";
     APIPRODUCT_DOESNOT_EXIST: apiproduct_doesnot_exist, 401, "The API product does not exist for the access token";
@@ -23,13 +23,13 @@ gw_kit::fault_catalog! { "steps.oauth.v2" =>
     UNSUPPORTED_GRANT_TYPE: UnSupportedGrantType, 500, "Unsupported grant type : {0}";
 }
 
-gw_kit::fault_catalog! { "keymanagement.service" =>
+gw_kit::fault_catalog! { "keymanagement.service", failed = "oauthV2" =>
     UNKNOWN_ACCESS_TOKEN: invalid_access_token, 401, "Invalid Access Token";
     UNKNOWN_REFRESH_TOKEN: invalid_refresh_token, 401, "Invalid Refresh Token";
 }
 
 // The JWT access token errors of the verification flow.
-gw_kit::fault_catalog! { "oauth.v2" =>
+gw_kit::fault_catalog! { "oauth.v2", failed = "oauthV2" =>
     JWT_SIGNING_FAILED: JWTSigningFailed, 401, "JWT signing failed: {0}";
     INVALID_JWT_ALGORITHM: InvalidValueForJWTAlgorithm, 401, "Invalid value for the JWT algorithm: {0}";
     INSUFFICIENT_KEY_LENGTH: InsufficientKeyLength, 401, "The key is too short for {0}";

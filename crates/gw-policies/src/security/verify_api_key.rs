@@ -3,7 +3,7 @@
 
 use super::cache_expiry::CacheExpiry;
 use super::consumer::Consumer;
-use super::faults::{self, FAMILY};
+use super::faults;
 use super::{consumer_vars, product_match};
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
@@ -35,7 +35,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 impl VerifyApiKey {
     fn fail(&self, ctx: &mut MessageContext, spec: FaultSpec, args: &[&str]) -> Fault {
         ctx.set(&format!("verifyapikey.{}.failed", self.name), true);
-        spec.fail(ctx, FAMILY, &self.name, args)
+        spec.raise(ctx, &self.name, args)
     }
 }
 

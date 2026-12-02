@@ -97,19 +97,7 @@ impl FaultSpec {
     /// As [`fault`](Self::fault), and also set `<family>.<policy>.failed`
     /// with the catalog's family, as Apigee does when a policy fails.
     pub fn raise(&self, ctx: &mut MessageContext, policy: &str, args: &[&str]) -> Fault {
-        self.fail(ctx, self.family(), policy, args)
-    }
-
-    /// As [`raise`](Self::raise) with the family given here. Prefer
-    /// declaring the family in the catalog (`failed = "..."`).
-    pub fn fail(
-        &self,
-        ctx: &mut MessageContext,
-        family: &str,
-        policy: &str,
-        args: &[&str],
-    ) -> Fault {
-        ctx.set(&format!("{family}.{policy}.failed"), true);
+        ctx.set(&format!("{}.{policy}.failed", self.family()), true);
         self.fault(policy, args)
     }
 }

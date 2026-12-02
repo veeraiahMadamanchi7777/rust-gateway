@@ -37,14 +37,15 @@ gw_kit::fault_catalog! { "steps.jwt" =>
 }
 
 /// A refusal before it is tied to a policy: the fault and its detail.
-pub type Refusal = (FaultSpec, String);
+pub use gw_kit::Refusal;
 
 pub fn refuse(spec: FaultSpec, detail: impl ToString) -> Refusal {
-    (spec, detail.to_string())
+    spec.with(&[&detail.to_string()])
 }
 
-/// Turn a refusal into the policy's fault and set `JWT.failed`.
+/// Turn a refusal into the policy's fault and set `JWT.failed` (one
+/// variable for every JWT policy, not `<family>.<policy>.failed`).
 pub fn fail(ctx: &mut MessageContext, policy: &str, refusal: Refusal) -> Fault {
     ctx.set("JWT.failed", true);
-    refusal.0.fault(policy, &[&refusal.1])
+    refusal.fault(policy)
 }

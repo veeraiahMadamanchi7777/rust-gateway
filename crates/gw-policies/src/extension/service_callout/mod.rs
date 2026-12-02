@@ -14,7 +14,7 @@ use call::Call;
 use config::Connection;
 use faults::*;
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{ElementReader, FaultSpec, MessageMutator, MessageRef};
+use gw_kit::{ElementReader, MessageMutator, MessageRef, Refusal};
 use std::sync::Arc;
 
 const DEFAULT_REQUEST_VARIABLE: &str = "servicecallout.request";
@@ -50,10 +50,10 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 }
 
 /// A fault definition with its message argument.
-type Failure = (FaultSpec, String);
+type Failure = Refusal;
 
 fn failed(reason: String) -> Failure {
-    (EXECUTION_FAILED, reason)
+    EXECUTION_FAILED.with(&[&reason])
 }
 
 impl ServiceCallout {
@@ -62,11 +62,11 @@ impl ServiceCallout {
         let name = self.request.name().to_string();
         match self.request.get(ctx) {
             Some(message) if message.verb.is_empty() && message.status != 0 => {
-                return Err((REQUEST_VARIABLE_NOT_REQUEST_MESSAGE_TYPE, name))
+                return Err(REQUEST_VARIABLE_NOT_REQUEST_MESSAGE_TYPE.with(&[&name]))
             }
             Some(_) => {}
             None if ctx.get(&name).is_some() => {
-                return Err((REQUEST_VARIABLE_NOT_MESSAGE_TYPE, name))
+                return Err(REQUEST_VARIABLE_NOT_MESSAGE_TYPE.with(&[&name]))
             }
             None => self.request.put(ctx, Message::request("GET", "")),
         }
@@ -110,6 +110,6 @@ impl ServiceCallout {
 impl Policy for ServiceCallout {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         let result = self.call(ctx).await;
-        result.map_err(|(fault, reason)| fault.raise(ctx, &self.name, &[&reason]))
+        result.map_err(|refusal| refusal.raise(ctx, &self.name))
     }
 }
