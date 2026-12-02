@@ -8,7 +8,9 @@
 //! [`report`]).
 
 pub mod emit;
+pub mod fields;
 pub mod generic;
+pub mod kong;
 pub mod model;
 pub mod node;
 pub mod place;
@@ -24,12 +26,14 @@ use std::path::Path;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Generic,
+    Kong,
 }
 
 impl Kind {
     pub fn title(self) -> &'static str {
         match self {
             Kind::Generic => "generic",
+            Kind::Kong => "Kong",
         }
     }
 }
@@ -67,7 +71,12 @@ pub fn import(kind: Kind, text: &str, file: &str, env: &str) -> Result<Import, S
     let doc = parse(text)?;
     let (export, mut report) = match kind {
         Kind::Generic => generic::read(&doc)?,
+        Kind::Kong => kong::read(&doc)?,
     };
+    for plugin in &export.plugins {
+        let reason = format!("no translation for the `{}` plugin", plugin.name);
+        report.add(report::Entry::not_translated(&plugin.label, reason));
+    }
     report.source = format!("{} export `{file}`", kind.title());
     let placement = Placement::default();
     let source = report.source.clone();

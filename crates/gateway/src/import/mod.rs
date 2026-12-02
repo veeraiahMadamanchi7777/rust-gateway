@@ -13,12 +13,15 @@ use std::process::ExitCode;
 pub enum Source {
     /// One API or a list: `name`, `base_path`, `upstream`.
     Generic,
+    /// A decK declarative file (`deck gateway dump`), format 3.0.
+    Kong,
 }
 
 impl From<Source> for Kind {
     fn from(source: Source) -> Kind {
         match source {
             Source::Generic => Kind::Generic,
+            Source::Kong => Kind::Kong,
         }
     }
 }

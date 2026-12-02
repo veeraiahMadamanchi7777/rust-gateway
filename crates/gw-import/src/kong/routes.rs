@@ -1,0 +1,89 @@
+//! Kong routes: a conditional flow each, by path prefix, method and host.
+
+use crate::fields::Fields;
+use crate::model::Route;
+use crate::report::Entry;
+use serde_json::Value;
+
+/// A route, read, with its report notes and its own plugins.
+pub struct RouteRead {
+    pub route: Route,
+    pub id: Option<String>,
+    pub notes: Vec<String>,
+    pub plugins: Vec<Value>,
+}
+
+fn literal(path: &str) -> bool {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || "/-_.~".contains(c);
+    path.starts_with('/') && path.chars().all(allowed)
+}
+
+fn defaults(fields: &mut Fields) {
+    fields.covered(&["tags", "created_at", "updated_at", "service"]);
+    fields.defaults(&[("strip_path", "true"), ("preserve_host", "false")]);
+    fields.defaults(&[("regex_priority", "0"), ("path_handling", "v0")]);
+    fields.defaults(&[("https_redirect_status_code", "426")]);
+    fields.defaults(&[
+        ("request_buffering", "true"),
+        ("response_buffering", "true"),
+    ]);
+    fields.defaults(&[("protocols", r#"["http","https"]"#)]);
+}
+
+fn paths(fields: &mut Fields, label: &str) -> Result<Vec<String>, Entry> {
+    let paths = fields.strings("paths").unwrap_or_default();
+    if let Some(regex) = paths.iter().find(|p| p.starts_with('~')) {
+        let reason = format!(
+            "the regular expression path `{regex}` has no Apigee path pattern; \
+             add a conditional flow for it by hand"
+        );
+        return Err(Entry::not_translated(label, reason));
+    }
+    if let Some(odd) = paths.iter().find(|p| !literal(p)) {
+        let reason = format!("the path `{odd}` is not a literal path");
+        return Err(Entry::not_translated(label, reason));
+    }
+    Ok(paths)
+}
+
+/// The route's name: its own, or `<service>-route-<n>`.
+fn name(fields: &mut Fields, service: &str, index: usize) -> String {
+    let own = fields.string("name");
+    own.unwrap_or_else(|| format!("{service}-route-{}", index + 1))
+}
+
+/// One route of `service`; the `index` names it when it has no name.
+pub fn read(value: &Value, service: &str, index: usize) -> Result<RouteRead, Entry> {
+    let mut fields = Fields::new(value);
+    defaults(&mut fields);
+    let id = fields.string("id");
+    let name = name(&mut fields, service, index);
+    let label = format!("route `{name}`");
+    let paths = paths(&mut fields, &label)?;
+    let mut methods = fields.strings("methods").unwrap_or_default();
+    methods.iter_mut().for_each(|m| *m = m.to_uppercase());
+    let hosts = fields.strings("hosts").unwrap_or_default();
+    let mut notes: Vec<String> = hosts
+        .iter()
+        .map(|h| format!("add `{h}` to the environment group's hostnames"))
+        .collect();
+    let plugins = fields.value("plugins").unwrap_or_default();
+    let route = Route {
+        name,
+        paths,
+        methods,
+        hosts,
+        strip_path: fields.bool("strip_path").unwrap_or(true),
+    };
+    if !fields.problems().is_empty() {
+        return Err(Entry::not_translated(label, fields.problems().join("; ")));
+    }
+    notes.extend(fields.unread_notes());
+    let plugins = plugins.as_array().cloned().unwrap_or_default();
+    Ok(RouteRead {
+        route,
+        id,
+        notes,
+        plugins,
+    })
+}

@@ -48,6 +48,16 @@ impl Entry {
         }
     }
 
+    /// Translated, with a remark that is not a difference (such as
+    /// "disabled in Kong; nothing was written").
+    pub fn translated_with(object: impl Into<String>, remark: impl Into<String>) -> Entry {
+        Entry {
+            object: object.into(),
+            fidelity: Fidelity::Translated,
+            notes: vec![remark.into()],
+        }
+    }
+
     pub fn not_translated(object: impl Into<String>, reason: impl Into<String>) -> Entry {
         Entry {
             object: object.into(),

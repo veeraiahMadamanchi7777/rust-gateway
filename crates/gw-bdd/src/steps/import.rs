@@ -35,11 +35,12 @@ impl ImportRun {
 fn source(kind: &str) -> Source {
     match kind {
         "generic" => Source::Generic,
+        "Kong" => Source::Kong,
         other => panic!("no import kind `{other}`"),
     }
 }
 
-#[given(regex = r"^this (generic) export:$")]
+#[given(regex = r"^this (generic|Kong) export:$")]
 fn export(world: &mut GatewayWorld, kind: String, step: &Step) {
     let text = world.docstring(step);
     world.import.source = Some((source(&kind), text));
