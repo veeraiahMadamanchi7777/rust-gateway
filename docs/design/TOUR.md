@@ -134,6 +134,5 @@ two a test may replace, the clock and the HTTP client.
 The review found the foundation sound and listed where the design is uneven. The ones to
 know about before you read further, each with its phase in [PLAN.md](PLAN.md):
 
-- Policy factories get no deployment context, so a few policies keep process-wide state (R4).
-- `set_variable`'s `MessageReach`, `MessageRef`'s `ResponseFrom` and `FaultSpec`'s three
-  raise methods each carry two historical behaviours under one name (R5).
+- `MessageContext.response` is a `Message`, not an `Option`, so "the response exists" is
+  guessed from a default message (R5.9, the rest).

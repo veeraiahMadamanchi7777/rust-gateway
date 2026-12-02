@@ -14,7 +14,7 @@ mod start_tag;
 
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{ElementReader, FaultSpec, MessageRef, ResponseFrom};
+use gw_kit::{ElementReader, FaultSpec, MessageRef};
 use limits::Limits;
 use std::sync::Arc;
 
@@ -53,8 +53,8 @@ impl XmlThreatProtection {
     /// other name is not a source, whatever it holds.
     fn message<'a>(&self, ctx: &'a MessageContext) -> Result<&'a Message, FaultSpec> {
         match self.source.as_str() {
-            "request" | "response" | "message" => MessageRef::parse_exact(&self.source)
-                .read(ctx, ResponseFrom::ResponseFlow)
+            "request" | "response" | "message" => MessageRef::parse(&self.source)
+                .get(ctx)
                 .ok_or(SOURCE_UNAVAILABLE),
             other if ctx.messages.contains_key(other) => Err(SOURCE_UNAVAILABLE),
             other if ctx.get(other).is_some() => Err(NON_MESSAGE_VARIABLE),

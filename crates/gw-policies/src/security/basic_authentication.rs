@@ -6,7 +6,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use gw_core::Value;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{set_variable, strip_scheme, variable_text, ElementReader, MessageReach};
+use gw_kit::{set_variable, strip_scheme, variable_text, ElementReader};
 use std::sync::Arc;
 
 gw_kit::fault_catalog! { "steps.basicauthentication", failed = "BasicAuthentication" =>
@@ -95,7 +95,7 @@ impl BasicAuthentication {
             let value = Value::from(format!("Basic {encoded}"));
             // A read-only variable is left as it is: the page names no
             // fault for it.
-            set_variable(ctx, assign_to, value, MessageReach::FlowMessages);
+            set_variable(ctx, assign_to, value);
         }
         Ok(())
     }
@@ -112,9 +112,8 @@ impl BasicAuthentication {
             return Err(INVALID_SOURCE.raise(ctx, &self.name, &[source]));
         };
         // A read-only variable is left as it is: the page names no fault.
-        let flow = MessageReach::FlowMessages;
-        set_variable(ctx, &self.user, user.into(), flow);
-        set_variable(ctx, &self.password, password.into(), flow);
+        set_variable(ctx, &self.user, user.into());
+        set_variable(ctx, &self.password, password.into());
         Ok(())
     }
 }

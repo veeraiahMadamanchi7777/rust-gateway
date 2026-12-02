@@ -1265,10 +1265,22 @@ Signed JWTs are pinned by unit tests in `crates/gw-policies/tests/security/jwt_*
 | `crit` header names of an encrypted JWT checked against `<CriticalHeaders>`; fault `UnhandledCriticalHeader` | not-supported: every name in `crit` is accepted (`CriticalHeaders` is not acted on, see `STATUS.md`) |
 | Nested signed-then-encrypted JWTs | not-supported (GenerateJWT has no element for an inner JWS payload) |
 
+## Variable writes and message sources
+
+One rule for every policy that writes a variable a bundle names (AssignMessage's
+`<AssignVariable>`, JavaScript, BasicAuthentication, KVM `assignTo`), and one for every
+`<Source>` (`gw_kit::set_variable`, `gw_kit::MessageRef`).
+
+| Behaviour | Status |
+|---|---|
+| BasicAuthentication `<AssignTo>` naming `request.formparam.*` sets the form parameter (variables reference: Read/Write) | covered: `message_variables.feature` |
+| A `<Source>` with spaces around the name names that message | covered: `message_variables.feature` (`@assumed`) |
+| `response.*` written before the response exists is a plain variable (scope "Target response") | covered: `gw-kit/tests/request.rs` |
+
 ## Not yet tabled
 
-No scenario and no table yet; the session that touches one adds it: BasicAuthentication,
-AccessControl, CORS, HMAC,
+No scenario and no table yet; the session that touches one adds it: BasicAuthentication
+(beyond the row above), AccessControl, CORS, HMAC,
 JSONThreatProtection, AssertCondition, the management API resources without a section above.
 
 ## Apigee Maven plugins (their READMEs and samples on GitHub, not `docs.cloud.google.com`)

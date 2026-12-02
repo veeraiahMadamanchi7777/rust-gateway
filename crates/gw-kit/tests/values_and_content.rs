@@ -1,5 +1,5 @@
 use gw_core::{Element, Message, MessageContext, Value, Variables};
-use gw_kit::{inner_content, set_variable, MessageReach, RefOrValue};
+use gw_kit::{inner_content, set_variable, RefOrValue};
 
 fn element(name: &str, text: &str, attrs: &[(&str, &str)]) -> Element {
     Element {
@@ -47,9 +47,7 @@ fn a_string_variable_keeps_its_spaces_and_a_number_is_trimmed() {
 fn setting_a_message_variable_changes_the_message() {
     let mut ctx = MessageContext::new(Message::request("GET", "/a"));
     ctx.in_response = true;
-    let set = |ctx: &mut MessageContext, name: &str, value: Value| {
-        set_variable(ctx, name, value, MessageReach::AllMessages)
-    };
+    let set = |ctx: &mut MessageContext, name: &str, value: Value| set_variable(ctx, name, value);
     set(&mut ctx, "request.header.X-Id", Value::from("7"));
     set(&mut ctx, "request.queryparam.q", Value::from("x"));
     set(&mut ctx, "request.formparam.f", Value::from("a b"));

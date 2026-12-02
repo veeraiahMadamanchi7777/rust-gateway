@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
-use gw_kit::{ElementReader, FaultSpec, MessageRef, ResponseFrom};
+use gw_kit::{ElementReader, FaultSpec, MessageRef};
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -91,9 +91,7 @@ impl JsonThreatProtection {
 #[async_trait]
 impl Policy for JsonThreatProtection {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
-        let Some(message) =
-            MessageRef::parse_exact(&self.source).read(ctx, ResponseFrom::ResponseFlow)
-        else {
+        let Some(message) = MessageRef::parse(&self.source).get(ctx) else {
             let spec = match ctx.get(&self.source) {
                 Some(_) => NON_MESSAGE_VARIABLE,
                 None => SOURCE_UNAVAILABLE,

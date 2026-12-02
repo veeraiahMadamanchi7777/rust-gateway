@@ -3,13 +3,12 @@
 
 use gw_core::{Element, Message, MessageContext, Value, Variables};
 use gw_kit::{
-    form_param, set_variable, CacheKeyBuilder, CredentialSource, ElementReader, MessageReach,
-    MessageRef, ResponseFrom,
+    form_param, set_variable, CacheKeyBuilder, CredentialSource, ElementReader, MessageRef,
 };
 
 /// A threat protection policy's `<Source>`.
 fn source<'a>(ctx: &'a MessageContext, name: &str) -> Option<&'a Message> {
-    MessageRef::parse_exact(name).read(ctx, ResponseFrom::ResponseFlow)
+    MessageRef::parse(name).get(ctx)
 }
 
 fn ctx() -> MessageContext {
@@ -89,7 +88,7 @@ fn cache_keys_join_prefix_or_scope_with_the_fragments() {
 fn assigning_a_message_variable_changes_the_message() {
     let mut ctx = ctx();
     let set = |ctx: &mut MessageContext, name: &str, value: &str| {
-        set_variable(ctx, name, Value::from(value), MessageReach::FlowMessages)
+        set_variable(ctx, name, Value::from(value))
     };
     set(&mut ctx, "request.header.X-Trace", "t-1");
     set(&mut ctx, "request.queryparam.apikey", "k-2");
@@ -97,7 +96,11 @@ fn assigning_a_message_variable_changes_the_message() {
     set(&mut ctx, "custom.value", "v");
     assert_eq!(ctx.request.headers.get("x-trace"), Some("t-1"));
     assert_eq!(ctx.request.query_param("apikey"), Some("k-2"));
-    assert_eq!(ctx.response.status, 202);
+    // Apigee: reference/variables-reference, response.status.code has the
+    // scope "Target response": before the response exists the name is a
+    // plain variable and no response is made up.
+    assert_eq!(ctx.response.status, 0);
+    assert_eq!(ctx.get("response.status.code"), Some(Value::from("202")));
     assert_eq!(ctx.get("custom.value"), Some(Value::from("v")));
 }
 

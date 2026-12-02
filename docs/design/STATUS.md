@@ -301,6 +301,9 @@ Runtime (tagged `@assumed` in the scenarios)
   `<OutputVariable>`, FlowCallout parameters, ...) leave it unchanged without a fault
   (`MessageContext::set_named`). The pages mark the variables read only but say nothing of what a write does.
   `gateway.*` is reserved the same way.
+- A `<Source>` with spaces around the message name names that message (the text is
+  trimmed, as for every element); every policy that writes a variable a bundle names follows
+  one rule (`gw_kit::set_variable`), BasicAuthentication included.
 
 Policies
 

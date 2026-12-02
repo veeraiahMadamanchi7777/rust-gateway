@@ -15,9 +15,7 @@ pub(crate) mod variable_writer;
 pub use conversion_io::{ConversionIo, IoError};
 pub use json_path::JsonPath;
 pub use message_mutator::{MessageMutator, MutateError};
-pub use message_ref::{MessageRef, ResponseFrom};
+pub use message_ref::MessageRef;
 pub use pattern_extractor::{PatternExtractor, PatternStyle};
 pub use text_encoding::{decode_bytes, encode_bytes, normalize_name};
-pub use variable_writer::{
-    remove_variable, set_variable, try_set_variable, variable_text, MessageReach,
-};
+pub use variable_writer::{remove_variable, set_variable, try_set_variable, variable_text};

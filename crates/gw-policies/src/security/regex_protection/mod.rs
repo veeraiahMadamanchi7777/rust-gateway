@@ -18,7 +18,7 @@ use async_trait::async_trait;
 use config::{Check, RegexConfig};
 use faults::{Failure, NON_MESSAGE_VARIABLE, SOURCE_NOT_AVAILABLE, THREAT_DETECTED};
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef};
-use gw_kit::{variable_text, MessageRef, ResponseFrom};
+use gw_kit::{variable_text, MessageRef};
 use std::sync::Arc;
 
 struct RegexProtection(RegexConfig);
@@ -50,7 +50,7 @@ impl Policy for RegexProtection {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         let config = &self.0;
         let source = config.source.as_str();
-        let found = match MessageRef::parse_exact(source).read(ctx, ResponseFrom::ResponseFlow) {
+        let found = match MessageRef::parse(source).get(ctx) {
             Some(message) => {
                 let mut checks = config.checks.iter();
                 checks.try_for_each(|check| self.screen(ctx, message, check))
