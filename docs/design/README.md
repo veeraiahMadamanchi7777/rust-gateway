@@ -9,6 +9,7 @@
 | [DESIGN.md](DESIGN.md) | The design as built: rules for file size and reuse, design patterns, the kit, crate layout, scaling, Apigee compatibility. |
 | [HISTORY.md](HISTORY.md) | The original build plan, kept as written. |
 | [walkthrough.mp4](walkthrough.mp4) | Two-minute video of the design (1080p, on-screen captions, no audio). |
+| [MIGRATION-KITS.md](MIGRATION-KITS.md) | Plan (not built): kits that translate Kong, MuleSoft and AWS API Gateway exports into Apigee bundles and config for this gateway. |
 | [walkthrough.html](walkthrough.html) | The same walkthrough as an animated page with play, seek and chapter controls. Open it in a browser. |
 | [walkthrough-scenes.png](walkthrough-scenes.png) | One still from each part of the walkthrough. |
 | [how-apigee-works.mp4](how-apigee-works.mp4) | Video of how Apigee itself works, from its published documentation, ending with how each part maps to this gateway (2 min 47 s, captions, no audio). |
