@@ -3,6 +3,8 @@
 | File | What it is |
 |---|---|
 | [STATUS.md](STATUS.md) | What is built, what was verified against Apigee and what was assumed, and the known gaps. |
+| [TOUR.md](TOUR.md) | Read this first: how the code is organised, and which file to open to follow a request, a deployment or a policy. |
+| [REVIEW.md](REVIEW.md) | An independent, critical review of the design as built (a snapshot). |
 | [PLAN.md](PLAN.md) | What is left to build, phase by phase, with a prompt to hand each phase to a session. |
 | [DESIGN.md](DESIGN.md) | The design and build plan: rules for file size and reuse, design patterns, the reusable kit, crate layout, order of work. |
 | [walkthrough.mp4](walkthrough.mp4) | Two-minute video of the design (1080p, on-screen captions, no audio). |

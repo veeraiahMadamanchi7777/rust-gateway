@@ -1,6 +1,10 @@
 # Parallel work: who owns what
 
-Five sessions build on the contracts in `gw-core`, `gw-expr`, `gw-bundle::model`
+This page describes how the parallel build was run. Since then the contracts are no
+longer frozen (a change to `gw-core` is made by its owner and reported, see PLAN.md); the
+single-owner rule for shared crates below still holds.
+
+Five sessions built on the contracts in `gw-core`, `gw-expr`, `gw-bundle::model`
 and `gw-kit::ElementReader`. Those are frozen: do not rename or remove anything in
 them. If a contract is missing something, propose the addition (new method with a
 default, new field, new file) to the crate's owner, as described below, and say so

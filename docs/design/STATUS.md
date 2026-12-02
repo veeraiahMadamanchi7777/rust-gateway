@@ -145,6 +145,11 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 Runtime
 
+- Per-record reload does not run in the shipped binary: the metrics wrapper around the
+  loader (`CountedLoader`) does not forward `apply_scoped`, so every change rebuilds every
+  proxy. The reload timings in this file were measured without that wrapper. PLAN.md, R1.
+- A SIGTERM or SIGINT that arrives just after start-up, before the handlers are installed,
+  kills the process instead of stopping it gracefully. PLAN.md, R1.
 - Transport properties not applied (listed in `CONFORMANCE.md`): `supports.http11`,
   `compression.algorithm`, `allow.*.without.content.length`,
   `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset property.
