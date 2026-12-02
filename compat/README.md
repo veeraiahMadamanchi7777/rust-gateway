@@ -18,6 +18,7 @@ the gap means removing the tag, not changing the bundle.
 | `data-manager` | a plain pass-through proxy, the target of ServiceCallout's `LocalTargetConnection` samples (`service_callout.feature`) |
 | `soap-orders` | ExtractVariables `XMLPayload` with namespaces and XPath |
 | `maven-mock` | a Maven deploy plugin project: `apiproxy/` with the plugin's sample `config.json` beside it (per-environment token replacement at packaging) |
+| `petstore-oas` | OASValidation with a `resources/oas` YAML specification (`ValidateMessageBody`, `AllowUnspecifiedParameters`), a FaultRule on `OASValidation.{policy}.failed` |
 
 Add a bundle when a session meets Apigee configuration that is not
 covered here; see `docs/design/MIGRATION.md`.

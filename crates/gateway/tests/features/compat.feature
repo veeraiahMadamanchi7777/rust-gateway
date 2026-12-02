@@ -186,3 +186,42 @@ Feature: Apigee-style bundles deploy and run unchanged
       When I run migrate-check on "compat/soap-orders"
       Then the migration report lists "EV-SoapAction" as "supported"
       And the migrate-check exit code is 0
+
+  Rule: petstore-oas (OASValidation against the Swagger Petstore specification)
+
+    Background:
+      Given the Apigee bundle "compat/petstore-oas" is deployed to "test"
+
+    # Apigee: reference/policies/oas-validation-policy#what-validated
+    Scenario: A request the specification allows reaches the backend
+      When I send GET /petstore/v1/pets?limit=10
+      Then the response status is 200
+      And the backend received a request with path "/api/v3/pets"
+      And the backend received a request with query parameter "limit" equal to "10"
+
+    # Apigee: reference/policies/oas-validation-policy#validate-request-message
+    # Apigee: reference/policies/oas-validation-policy#fault-variables
+    Scenario: A body that does not match the specification gets the bundle's fault rule response
+      Given the request header "Content-Type" is "application/json"
+      When I send POST /petstore/v1/pets with body:
+        """
+        {"name": "Rex"}
+        """
+      Then the response status is 400
+      And the response body is:
+        """
+        {"code": 400, "message": "The request does not match the Petstore API specification"}
+        """
+      And the backend received 0 requests
+
+    # Apigee: reference/policies/oas-validation-policy#validate-parameters
+    Scenario: A query parameter the specification does not define is refused
+      When I send GET /petstore/v1/pets?color=brown
+      Then the response status is 400
+      And the backend received 0 requests
+
+    @gateway-only
+    Scenario: petstore-oas is supported in full
+      When I run migrate-check on "compat/petstore-oas"
+      Then the migration report lists "OAS-ValidateRequest" as "supported"
+      And the migrate-check exit code is 0
