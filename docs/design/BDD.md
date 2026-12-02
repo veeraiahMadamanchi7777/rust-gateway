@@ -339,7 +339,6 @@ temporary output directory)
 
 - `Given this Kong export:` + docstring (a decK file, YAML or JSON); also `this generic export:`
 - `Given the Kong export "<path in the repository>"` (also `the generic export ...`)
-- `Given the Kong export "<path in the repository>"` (also `the generic export ...`)
 - `When I import it`
 - `Then the import report lists "<object>" as "<translated | approximated | not translated>"`
   (the object as the report names it, without backquotes: `plugin cors (global)`)

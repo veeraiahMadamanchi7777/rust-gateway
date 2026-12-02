@@ -35,6 +35,7 @@ Each crate may only use the ones above it in this list.
 | `gw-runtime` | The data plane: listener, router, flow engine, targets, observers, the feed follower. | `src/engine/exchange.rs` |
 | `gw-control` | The loader that turns stored records into a deployment spec. | `src/loader/mod.rs` |
 | `gw-mgmt` | The management REST API (Apigee's paths), one file per resource, in folders by area (`developer_apps/`, `tls/`, `proxies/`, ...). | `src/resources/mod.rs` |
+| `gw-import` | `rust-gateway import`: another gateway's export to Apigee bundles and config files. A reader per source, small jumps per plugin, one emitter. | `src/lib.rs`, then one jump in `src/kong/jumps/` |
 | `gateway` | The binary and the wiring: which adapters, which observers, which commands. | `src/instance.rs`, `src/main.rs` |
 | `gw-testkit`, `gw-bdd` | Test helpers; the Cucumber harness and step library. | `gw-bdd/src/world.rs` |
 

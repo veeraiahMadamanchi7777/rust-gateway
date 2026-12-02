@@ -19,7 +19,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 | `gw-runtime` | Listener, router, flow engine, fault rules, targets, shared flows, flow hooks, observers, `FeedSubscriber`. |
 | `gw-control` | `StoreLoader` (the store-backed `SnapshotLoader`), `BuildCheck`, `VersionCheck`. |
 | `gw-mgmt` | The management REST API (axum). |
-| `gateway` | `rust-gateway validate / convert / run / deploy / apply / migrate-check`; wiring; the end-to-end tests and most behaviour scenarios. |
+| `gw-import` | `import`: another gateway's export (Kong decK, or the generic form) to Apigee bundles, config files and `REPORT.md`; the neutral model, the jump mechanism, the emitter. |
+| `gateway` | `rust-gateway validate / convert / run / deploy / apply / migrate-check / import`; wiring; the end-to-end tests and most behaviour scenarios. |
 | `gw-bdd` | Dev-only: the Cucumber harness (`GatewayWorld`) and the shared step library. See `BDD.md`. |
 | `gw-testkit` | Dev-only: mock backend, test CA, fake clock, in-memory services. |
 
@@ -159,6 +160,12 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   KVMs, target servers, flow hooks, keystores, aliases, references, resource files,
   AppGroups and their apps and keys. `--options` is the plugin's `apigee.config.options`:
   `create`, `update` (the default here), `delete`, `sync`, `none`.
+- `import kong|generic <export> --out <dir>` translates a Kong decK dump (services, routes,
+  upstreams, consumers and their keys; the `cors`, `key-auth`, `rate-limiting` plugins;
+  `pre-function` and `post-function` copied into the report) or the generic form into
+  bundles, config files and `REPORT.md`, and exits 1 when something was not translated.
+  Not yet: regular-expression route paths, Kong's other plugins, MuleSoft and AWS
+  (`MIGRATION-KITS.md`).
 - Release profile (fat LTO, one codegen unit, unwinding panics) and a distroless
   `Dockerfile` (about 57 MB). Benchmarks and their results: `benches/README.md`.
 - Behaviour scenarios (`BDD.md`) with the shared harness in `gw-bdd`; `@known-gap`

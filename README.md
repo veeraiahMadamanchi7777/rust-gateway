@@ -101,6 +101,22 @@ rust-gateway apply examples/config/apigee --url http://127.0.0.1:9080 --org acme
 (PEM files), references, resource files and AppGroups in either form. What it
 has no resource for (caches, reports, ...) is listed as not applied.
 
+## Import from another gateway
+
+```sh
+rust-gateway import kong kong.yaml --out out/       # a decK dump (deck gateway dump)
+rust-gateway import generic apis.yaml --out out/    # name, base_path, upstream
+```
+
+writes one Apigee bundle per API (`out/<api>/apiproxy/`), shared flows for global
+plugins, the config files `apply` reads (`out/config/`) and `out/REPORT.md`, which lists
+every object of the export as translated, approximated (with the difference) or not
+translated (with the reason). It exits 1 when anything is not translated. Then:
+`migrate-check` each bundle, `deploy` the shared flows, `apply out/config`, `deploy` the
+proxies. Key values go to `out/config/org/importKeys.json` only. Kong today: services,
+routes, upstreams, consumers with key-auth keys, and the `cors`, `key-auth` and
+`rate-limiting` plugins (`docs/design/MIGRATION-KITS.md`).
+
 ## Management API
 
 Under `/v1/organizations/{org}`, with `Authorization: Bearer <admin token>`:
@@ -157,4 +173,5 @@ crates/gw-kit       shared building blocks      crates/gateway      the binary, 
 crates/gw-store     memory, file, Redis         examples/           bundles and config
 crates/gw-testkit   test helpers                compat/             Apigee-style bundles
 crates/gw-bdd       Cucumber harness and steps
+crates/gw-import    import from other gateways
 ```

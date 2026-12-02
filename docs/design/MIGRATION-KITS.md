@@ -1,8 +1,16 @@
 # Migration kits: Kong, MuleSoft and AWS API Gateway
 
 A plan for moving configuration from three other gateways onto this one. It follows
-[PLAN.md](PLAN.md)'s form: phases that one session can run, each with a prompt. Nothing
-here is built yet except the seed in `tools/migration/migrate.py`.
+[PLAN.md](PLAN.md)'s form: phases that one session can run, each with a prompt.
+
+**Where it stands.** K0, the shared core, is built (crate `gw-import`, command
+`rust-gateway import`), with the generic form and a first slice of K1a for Kong: services,
+routes, upstreams, consumers and their key-auth keys, and the `cors`, `key-auth` and
+`rate-limiting` jumps (`pre-function` and `post-function` copy their Lua into the report).
+Scenarios: `crates/gateway/tests/features/import_*.feature`, all Kong ones `@assumed`
+because docs.konghq.com was not reachable from the build environment; re-check them
+against the Kong documentation. A realistic export is in `compat/kong/`. See "Writing a
+jump" below before adding a plugin.
 
 ## The idea
 
@@ -60,7 +68,7 @@ to Apigee itself.
 | One reader per source | `gw-import/src/{kong,mulesoft,aws}/` | Export to neutral model. One file per plugin or policy family. |
 | One writer | `gw-import/src/emit/` | Neutral model to bundle directories, config files and the report. Shared by all three. |
 | The command | `crates/gateway/src/import/` | `rust-gateway import kong|mulesoft|aws <path> --out <dir> [--env <name>]`. |
-| The seed | `tools/migration/migrate.py` | Handles one plain Kong 3.0 service, one Flex `ApiInstance`, and a generic form. Its cases become the first scenarios; the script is deleted when phase K1 covers them. |
+| The seed | `tools/migration/migrate.py` | Handles one plain Kong 3.0 service, one Flex `ApiInstance`, and a generic form. The Kong and generic cases are now scenarios (`import_kong_routing.feature`, `import_generic.feature`); the Flex `ApiInstance` and the Apigee zip pass-through are not, so the script stays until K3a. |
 
 The reader-and-writer split keeps the three kits from each inventing its own Apigee XML:
 a rate limit is written one way whichever gateway it came from.
@@ -82,7 +90,7 @@ G1 is worth doing first: all three kits need it.
 
 ---
 
-## Phase K0: the shared core (4 to 6 hours)
+## Phase K0: the shared core (done)
 
 1. Crate `gw-import` with the neutral model and the emitter: one API in, one valid bundle
    out (proxy endpoint, base path, conditional flows per route, target endpoint or target
@@ -94,8 +102,80 @@ G1 is worth doing first: all three kits need it.
 4. `rust-gateway import generic`, covering what `migrate.py generic` does, with scenarios:
    import, `migrate-check` reports supported, deploy, call.
 
-Prompt: `Phase K0 of docs/design/MIGRATION-KITS.md, steps 1 to 4. Read MIGRATION.md and
-BDD.md first. The emitted bundles must pass migrate-check with nothing unsupported.`
+Built as described, with these choices:
+
+- A Kong service becomes one proxy; each distinct route path becomes a proxy endpoint
+  (its base path) holding one conditional flow per route, by method and host, followed by
+  the routes of shorter paths that are prefixes of it, as Kong's router falls back to
+  them. `strip_path` picks a target endpoint that keeps the unstripped part of the path.
+  A call no route takes gets Kong's 404.
+- Placement by scope: global plugins in the shared flows `global-request` (pre-proxy
+  flow hook) and `global-response` (post-proxy); service plugins in the PreFlow and
+  PostFlow; route plugins in the route's flow; consumer plugins in every proxy's PreFlow
+  with the step condition `developer.app.name = "<consumer>"`. Steps are sorted by stage,
+  then by Kong's priority. Known limit: the order holds within a scope only; a route's
+  plugin runs after the service's whatever their priorities (a route `cors` after a
+  service `key-auth`, for example).
+- Consumers: a developer each (address `<name>@consumers.invalid`), one app each with
+  every API product (one product per API), keys imported with their values and a random
+  consumer secret, which Apigee requires.
+- Regular-expression route paths are not translated yet.
+
+## Writing a jump
+
+A **jump** translates one source plugin (or policy, or authorizer) into Apigee policies.
+It is one file of a few dozen lines, one registry line and one scenario; the core does
+the rest.
+
+```rust
+// crates/gw-import/src/kong/jumps/key_auth.rs (abridged)
+use crate::prelude::*;
+
+pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
+    cfg.defaults(&[("key_in_body", "false"), ("run_on_preflight", "true")]);
+    let names = cfg.strings("key_names").unwrap_or(vec!["apikey".into()]);
+    let name = names.first().ok_or(Skip::because("key_names is empty"))?;
+    if names.len() > 1 {
+        out.approximated("only the first of key_names is checked");
+    }
+    out.policy(Stage::Auth, "VerifyAPIKey", |p| {
+        p.child("APIKey").attr("ref", format!("request.header.{name}"));
+    });
+    Ok(())
+}
+```
+
+1. **The file**: `crates/gw-import/src/<kit>/jumps/<plugin>.rs` with
+   `pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip>`.
+2. **The registry line**: `"<plugin>" => <module>,` in that kit's `jumps!` list
+   (`jumps/mod.rs`); it declares the module too.
+3. **The scenario**: tagged `@jump-<kit>-<plugin>`, citing the source's documentation:
+   import, `every imported bundle passes migrate-check`, deploy, call.
+   `crates/gw-import/tests/jumps.rs` fails while a registered jump has none.
+
+What the jump uses:
+
+- `Fields` reads the plugin's configuration: `string`, `strings`, `int`, `bool`,
+  `object`, `value`. Every field the jump does not read, and that is not null or at a
+  value declared with `cfg.defaults(&[("field", "value")])`, is reported as "approximated:
+  `field` was not translated". `cfg.covered(&[..])` marks fields deliberately left out
+  (metadata, or settings replaced as a whole and reported by the jump). A field of the
+  wrong type makes the plugin "not translated".
+- `out.policy(stage, kind, |p| ...)` adds a policy. The core names it
+  (`<Kind>-<service>[-<route>][-<consumer>]`, made unique), writes the root element and
+  `DisplayName`, and places it. `p` is a `Node`: `child(name)`, `path("A/B/C")` (parents
+  shared, the last element new), `attr`, `text`. The result gives the policy's `name()`
+  and can add a step condition with `.when("...")`.
+- `Stage`: `Auth`, `Traffic`, `Request` before the target, `Response`, `Log` after. Never
+  say where: the plugin's scope decides that.
+- `out.approximated("one sentence")` for each difference; `Err(Skip::because("why"))`
+  when the configuration cannot be honoured (nothing the jump added is kept);
+  `out.config(Record::..)` for a key value map or an API product.
+
+A jump sees one plugin at a time. Where two plugins interact, the dependency goes through
+the stage order and flow variables (`developer.app.name` after `key-auth`), not through
+jumps calling each other. A jump never writes XML strings, file names, step lists or
+report lines.
 
 ## Phase K1: Kong (8 to 12 hours, two sessions)
 
@@ -135,7 +215,9 @@ plugins become a condition on the verified app. This mapping is the first thing 
 with scenarios.
 
 - **K1a** (routing and identity): services, routes, upstreams, consumers, `key-auth`,
-  `acl`, `cors`, `ip-restriction`, scopes.
+  `acl`, `cors`, `ip-restriction`, scopes. Done with K0: services, routes (not regex
+  paths), upstreams, consumers, `key-auth`, `cors`, `rate-limiting`, scopes. Left:
+  `acl`, `ip-restriction`, regex paths, health checks (reported today).
 - **K1b** (the rest of the table), in the order the corpus shows them used.
 
 Prompt: `Phase K1a of docs/design/MIGRATION-KITS.md. For each row: a scenario from Kong's
@@ -241,7 +323,7 @@ and turn each into a scenario.`
 
 | Order | Phase | Effort | Why here |
 |---|---|---|---|
-| 1 | K0 shared core | 4 to 6 h | everything depends on it |
+| 1 | K0 shared core (done) | 4 to 6 h | everything depends on it |
 | 2 | G1 OASValidation | 4 to 6 h | all three kits need it |
 | 3 | K1a, K1b Kong | 8 to 12 h | declarative input, closest plugin-to-policy match, can be verified side by side |
 | 4 | K2a AWS routing, keys, JWT | 4 to 6 h | OpenAPI input, mostly mechanical |
