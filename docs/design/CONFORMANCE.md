@@ -64,11 +64,12 @@ Scenarios are in `quota_policy.feature` unless another file is named.
 | `<SyncIntervalInSeconds>`, `<SyncMessageCount>` | covered: `quota_distributed.feature` |
 | "`SyncMessageCount` or 10 seconds, whichever comes first"; both elements together | not-covered |
 | Flow variables `allowed.count`, `used.count`, `available.count`, `exceed.count`, `total.exceed.count`, `expiry.time`, `identifier`, `class`, `class.allowed/used/available/exceed.count`, `failed` | covered |
-| `class.total.exceed.count` summed over all intervals | not-supported (it equals `class.exceed.count`) |
+| `class.total.exceed.count` summed over all intervals | covered: `quota_units.feature` (kept in a counter next to the quota's that no interval resets) |
 | Faults `InvalidMessageWeight`, `FailedToResolveQuotaIntervalReference`, `FailedToResolveQuotaIntervalTimeUnitReference` (500) | covered |
 | Deployment errors `InvalidQuotaInterval`, `InvalidQuotaTimeUnit`, `InvalidQuotaType`, `InvalidStartTime`, `StartTimeNotSupported`, `InvalidSynchronizeIntervalForAsyncConfiguration`, `InvalidAsynchronizeConfigurationForSynchronousQuota` | covered |
 | Product `quotaCounterScope` (`PROXY` / per-operation counters) | not-covered |
-| `second` only for non-distributed quotas; sync interval at least 10 seconds (Limits page) | not-covered (not enforced) |
+| `<TimeUnit>second</TimeUnit>` on a non-distributed quota | covered: `quota_units.feature` |
+| `second` on a distributed quota refused with `InvalidQuotaTimeUnit`; a `SyncIntervalInSeconds` under 10 used as 10 | covered: `quota_units.feature`, `quota_distributed.feature` (`@assumed`: the page names no error for either) |
 
 ## ResetQuota (`reference/policies/reset-quota-policy`)
 

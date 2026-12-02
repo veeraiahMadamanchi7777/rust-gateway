@@ -10,6 +10,7 @@ pub mod limits;
 mod registry;
 pub mod sync;
 mod time_unit;
+mod totals;
 
 pub use registry::is_built;
 
@@ -101,6 +102,24 @@ impl Quota {
         Node::of(services).register(proxy, &self.0.name, info);
     }
 
+    /// `class.total.exceed.count` of a quota with classes, counting this
+    /// request when it is rejected.
+    async fn class_total(
+        &self,
+        ctx: &mut MessageContext,
+        services: &Arc<gw_core::Services>,
+        limits: &Limits,
+        key: &str,
+        exceeded: bool,
+    ) {
+        if limits.allowed.class.is_none() {
+            return;
+        }
+        let total = totals::class_total(self.0.distribution, services, key, exceeded).await;
+        let name = format!("{FAMILY}.{}.class.total.exceed.count", self.0.name);
+        ctx.set(&name, total.unwrap_or(exceeded as u64) as i64);
+    }
+
     fn exceeded(&self, limits: &Limits, count: &WindowCount) -> bool {
         match (limits.allowed.count, self.0.mode) {
             (None, _) => true,
@@ -125,8 +144,9 @@ impl Policy for Quota {
         let scope = format!("{proxy}|{}", limits.counter_scope);
         let class = limits.allowed.class.as_deref().unwrap_or_default();
         let now = services.clock.now();
+        let key = counter_key(&scope, &config.counter, class, &identifier);
         let request = counting::Request {
-            key: &counter_key(&scope, &config.counter, class, &identifier),
+            key: &key,
             window: self.window(&limits, now),
             now,
             weight: match config.mode {
@@ -145,7 +165,10 @@ impl Policy for Quota {
             return Ok(());
         };
         self.set_variables(ctx, &limits, &count);
-        if self.exceeded(&limits, &count) && config.mode != Mode::CountOnly {
+        let exceeded = self.exceeded(&limits, &count);
+        self.class_total(ctx, &services, &limits, &key, exceeded)
+            .await;
+        if exceeded && config.mode != Mode::CountOnly {
             let fault = faults::QUOTA_VIOLATION;
             return Err(fault.fail(ctx, FAMILY, &config.name, &[&identifier]));
         }

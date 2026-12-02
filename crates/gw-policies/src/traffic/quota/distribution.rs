@@ -5,7 +5,9 @@ use gw_core::ConfigError;
 use gw_kit::ElementReader;
 use std::time::Duration;
 
-/// Apigee's default interval between asynchronous updates.
+/// Apigee's default interval between asynchronous updates, and the
+/// shortest it allows ("The sync interval must be >= 10 seconds"); a
+/// shorter one is used as 10 (@assumed: only a negative one is refused).
 const DEFAULT_SYNC: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +46,7 @@ pub fn read(reader: &ElementReader) -> Result<Distribution, ConfigError> {
         }
         let error = "InvalidSynchronizeIntervalForAsyncConfiguration";
         if let Some(seconds) = whole(config, "SyncIntervalInSeconds", error)? {
-            interval = Duration::from_secs(seconds);
+            interval = Duration::from_secs(seconds).max(DEFAULT_SYNC);
         }
         messages = whole(config, "SyncMessageCount", "SyncMessageCount")?.filter(|m| *m > 0);
     }

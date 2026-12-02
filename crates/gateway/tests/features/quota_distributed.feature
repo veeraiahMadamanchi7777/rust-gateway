@@ -117,3 +117,34 @@ Feature: Quota across gateway instances
     And I send GET /q to the second gateway 3 times
     And I send GET /q 2 times
     Then the response statuses were "200, 200, 200, 200, 200, 200, 200, 429"
+
+  # Apigee: reference/policies/quota-policy#syncintervalinseconds ("The sync interval must be
+  # >= 10 seconds")
+  @assumed
+  # Assumed: the page sets the floor but refuses only negative values; a value under 10 is used as 10.
+  Scenario: A SyncIntervalInSeconds under 10 is used as 10
+    Given this policy XML:
+      """
+      <Quota name="Q-1">
+        <Interval>1</Interval>
+        <TimeUnit>hour</TimeUnit>
+        <Allow count="2"/>
+        <Distributed>true</Distributed>
+        <AsynchronousConfiguration>
+          <SyncIntervalInSeconds>5</SyncIntervalInSeconds>
+        </AsynchronousConfiguration>
+      </Quota>
+      """
+    And a proxy "floored" with base path "/q" that runs "Q-1" on the request
+    And the inline bundle is deployed to "test"
+    And the clock is set to "2021-07-08 07:00:00"
+    When I send GET /q 2 times
+    And I send GET /q to the second gateway
+    And the clock advances 5 seconds
+    And I send GET /q
+    And I send GET /q to the second gateway
+    Then the response statuses were "200, 200, 200, 429, 200"
+    When the clock advances 5 seconds
+    And I send GET /q
+    And I send GET /q to the second gateway
+    Then the response statuses were "200, 200, 200, 429, 200, 429, 429"

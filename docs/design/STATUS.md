@@ -190,9 +190,7 @@ Runtime
 
 Policies
 
-- Quota: `class.total.exceed.count` across intervals, the product's `quotaCounterScope`
-  per-operation counters, the `second` unit and the 10-second floor for sync intervals are
-  not enforced. ResetQuota raises `InvalidRLPolicy` for a name no Quota policy built in the
+- Quota: the product's `quotaCounterScope` per-operation counters are not enforced. ResetQuota raises `InvalidRLPolicy` for a name no Quota policy built in the
   process has (not checked per proxy).
 - SpikeArrest: the rate is not divided per node.
 - ResponseCache: attachment and size limits, `InvalidCacheResourceReference` and
@@ -320,6 +318,8 @@ Policies
   as 180.
 - OAuthV2: InvalidateToken on a refresh token issued with a JWT access token fails with
   `invalid_refresh_token` (401); the page says only "a runtime error will occur".
+- Quota: `second` on a distributed quota is refused with `InvalidQuotaTimeUnit`; a
+  `SyncIntervalInSeconds` under 10 is used as 10 (the page sets both limits, names no error).
 - VerifyJWT: a future `iat` fails with `TokenNotYetValid`; a `MaxLifespan` breach or a
   missing `exp` / `nbf` fails with `InvalidToken` (the page names no fault for either).
 - OAuthV2: a token none of whose scopes the app still recognizes fails VerifyAccessToken with
