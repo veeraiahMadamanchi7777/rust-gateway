@@ -43,22 +43,19 @@ pub struct Summary {
 
 #[derive(Default)]
 pub struct Flights {
-    shards: [Mutex<HashMap<String, Flight>>; SHARDS],
+    shards: [Mutex<HashMap<u64, Flight>>; SHARDS],
 }
 
 impl Flights {
-    fn shard(&self, id: &str) -> &Mutex<HashMap<String, Flight>> {
-        let sum = id
-            .bytes()
-            .fold(0usize, |sum, b| sum.wrapping_add(b as usize));
-        &self.shards[sum % SHARDS]
+    fn shard(&self, id: u64) -> &Mutex<HashMap<u64, Flight>> {
+        &self.shards[id as usize % SHARDS]
     }
 
     /// Note an event of the request `ctx` belongs to.
     pub fn tick(&self, ctx: &MessageContext) -> Tick {
-        let (id, now) = (text(ctx, "messageid"), Instant::now());
+        let (id, now) = (ctx.id(), Instant::now());
         let stage = text(ctx, "gateway.flow.stage");
-        let mut flights = self.shard(&id).lock().unwrap_or_else(|e| e.into_inner());
+        let mut flights = self.shard(id).lock().unwrap_or_else(|e| e.into_inner());
         let first = !flights.contains_key(&id);
         let flight = flights.entry(id).or_insert(Flight {
             started: now,
@@ -83,8 +80,8 @@ impl Flights {
     /// Forget the request and return its times; `None` when no event of
     /// it was ever seen.
     pub fn finish(&self, ctx: &MessageContext) -> Option<Summary> {
-        let (id, now) = (text(ctx, "messageid"), Instant::now());
-        let mut flights = self.shard(&id).lock().unwrap_or_else(|e| e.into_inner());
+        let (id, now) = (ctx.id(), Instant::now());
+        let mut flights = self.shard(id).lock().unwrap_or_else(|e| e.into_inner());
         let flight = flights.remove(&id)?;
         let total = now.duration_since(flight.started);
         Some(match flight.target {
@@ -100,5 +97,26 @@ impl Flights {
                 response_processing: now.duration_since(answered),
             },
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn in_flight(flights: &Flights) -> usize {
+        flights.shards.iter().map(|s| s.lock().unwrap().len()).sum()
+    }
+
+    #[test]
+    fn a_request_that_overwrites_messageid_is_still_forgotten() {
+        let flights = Flights::default();
+        let mut ctx = MessageContext::new(gw_core::Message::default());
+        ctx.set("messageid", "runtime-id");
+        flights.tick(&ctx);
+        ctx.set("messageid", "bundle-id");
+        flights.tick(&ctx);
+        assert!(flights.finish(&ctx).is_some());
+        assert_eq!(in_flight(&flights), 0, "an entry leaked");
     }
 }

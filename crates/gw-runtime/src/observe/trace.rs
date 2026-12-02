@@ -48,7 +48,9 @@ pub struct TraceObserver {
     active: AtomicUsize,
     sessions: Mutex<HashMap<String, Session>>,
     /// Events of requests in flight, by message id.
-    open: Mutex<HashMap<String, Vec<TraceEvent>>>,
+    /// Events of the requests in flight, by context id (`messageid` can be
+    /// overwritten by a bundle).
+    open: Mutex<HashMap<u64, Vec<TraceEvent>>>,
 }
 
 impl TraceObserver {
@@ -90,7 +92,7 @@ impl TraceObserver {
             fault: fault.map(|f| f.name.clone()),
         };
         let mut open = self.open.lock().unwrap();
-        open.entry(text(ctx, "messageid")).or_default().push(event);
+        open.entry(ctx.id()).or_default().push(event);
     }
 }
 
@@ -111,10 +113,10 @@ impl FlowObserver for TraceObserver {
     }
 
     fn request_finished(&self, ctx: &MessageContext) {
-        let message_id = text(ctx, "messageid");
-        let Some(events) = self.open.lock().unwrap().remove(&message_id) else {
+        let Some(events) = self.open.lock().unwrap().remove(&ctx.id()) else {
             return;
         };
+        let message_id = text(ctx, "messageid");
         let transaction = Transaction {
             message_id,
             proxy: text(ctx, "apiproxy.name"),

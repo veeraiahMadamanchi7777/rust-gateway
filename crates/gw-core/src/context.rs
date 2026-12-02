@@ -20,7 +20,11 @@ pub struct MessageContext {
     pub in_response: bool,
     variables: HashMap<String, Value>,
     services: Option<Arc<Services>>,
+    id: u64,
 }
+
+/// Hands every context a different id.
+static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 impl MessageContext {
     /// A context with no services wired in; enough for policies that only
@@ -34,6 +38,7 @@ impl MessageContext {
             in_response: false,
             variables: HashMap::new(),
             services: None,
+            id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         }
     }
 
@@ -42,6 +47,12 @@ impl MessageContext {
             services: Some(services),
             ..MessageContext::new(request)
         }
+    }
+
+    /// This context's id, unique in the process. Unlike `messageid`, no
+    /// policy can change it, so observers key their state on it.
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     /// The stores, clock and HTTP client. A policy that needs them fails
