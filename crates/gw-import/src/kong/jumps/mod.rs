@@ -21,6 +21,7 @@ macro_rules! jumps {
 
 jumps! {
     "acl" => acl,
+    "correlation-id" => correlation_id,
     "cors" => cors,
     "ip-restriction" => ip_restriction,
     "key-auth" => key_auth,
