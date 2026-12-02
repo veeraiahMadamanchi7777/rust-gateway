@@ -1,57 +1,20 @@
-//! AppGroups as stored: one `EntityKind::AppGroup` record per group,
-//! named by the group, holding its apps and their keys. AppGroup apps
-//! are not in the consumer key index, so VerifyAPIKey does not find
-//! their keys (see `STATUS.md`).
+//! AppGroups as stored (`gw_domain::entities::AppGroup`): one record per
+//! group holding its apps and their keys; every write also brings the
+//! apps' mirrored `App` records and their key index in step.
 
 use super::view;
 use crate::error::{ApiError, ApiResult};
 use crate::records::{self, Versioned};
 use crate::state::MgmtState;
 use gw_core::ports::{EntityKey, EntityKind};
-use gw_domain::entities::{key, Attribute, Credential};
-use serde::{Deserialize, Serialize};
+use gw_domain::entities::{key, sync_group_apps};
+pub use gw_domain::entities::{AppGroup, GroupApp};
 use serde_json::{json, Value};
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct GroupApp {
-    pub app_id: String,
-    pub name: String,
-    pub app_group: String,
-    /// `approved` or `revoked`.
-    pub status: String,
-    pub callback_url: String,
-    pub attributes: Vec<Attribute>,
-    pub scopes: Vec<String>,
-    pub credentials: Vec<Credential>,
-    pub created_at: i64,
-    pub last_modified_at: i64,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct AppGroup {
-    pub app_group_id: String,
-    pub name: String,
-    pub display_name: String,
-    pub channel_id: String,
-    pub channel_uri: String,
-    pub organization: String,
-    /// `active` or `inactive`.
-    pub status: String,
-    pub email: String,
-    pub attributes: Vec<Attribute>,
-    pub created_at: i64,
-    pub last_modified_at: i64,
-    /// Kept in the record, not shown with the group.
-    pub apps: Vec<GroupApp>,
-}
-
-impl AppGroup {
-    pub fn app_mut(&mut self, name: &str) -> ApiResult<&mut GroupApp> {
-        let found = self.apps.iter_mut().find(|a| a.name == name);
-        found.ok_or_else(|| ApiError::not_found(format!("app {name}")))
-    }
+/// The app of a group with that name.
+pub fn app_mut<'a>(group: &'a mut AppGroup, name: &str) -> ApiResult<&'a mut GroupApp> {
+    let found = group.apps.iter_mut().find(|a| a.name == name);
+    found.ok_or_else(|| ApiError::not_found(format!("app {name}")))
 }
 
 pub fn record_key(s: &MgmtState, name: &str) -> EntityKey {
@@ -70,6 +33,7 @@ pub async fn edit<R>(
     change: impl FnOnce(&mut AppGroup) -> ApiResult<R>,
 ) -> ApiResult<R> {
     let mut found = load(s, name).await?;
+    let before = found.body.apps.clone();
     let result = change(&mut found.body)?;
     records::update(
         s.entities.as_ref(),
@@ -78,6 +42,8 @@ pub async fn edit<R>(
         found.version,
     )
     .await?;
+    let (store, org) = (s.entities.as_ref(), &s.organization);
+    sync_group_apps(store, org, &before, &found.body.apps).await?;
     Ok(result)
 }
 

@@ -3,7 +3,7 @@
 //! appended, `appGroupAppKey.scopes` and `.attributes` replaced), delete;
 //! and `.../apiproducts/{product}`: approve or revoke (`{}`), remove.
 
-use super::app_group_store::edit;
+use super::app_group_store::{app_mut, edit};
 use super::{consumers, new_key, view};
 use crate::error::{ApiError, ApiResult};
 use crate::path::{check_org, org};
@@ -25,7 +25,7 @@ async fn edit_key(
 ) -> ApiResult<Credential> {
     check_org(s, o)?;
     edit(s, g, |group| {
-        let app = group.app_mut(a)?;
+        let app = app_mut(group, a)?;
         let key = app.credentials.iter_mut().find(|c| &c.consumer_key == k);
         let key = key.ok_or_else(|| ApiError::not_found(format!("key {k}")))?;
         change(key)?;
@@ -67,7 +67,7 @@ async fn create(
         if taken {
             return Err(ApiError::exists(format!("key {}", key.consumer_key)));
         }
-        group.app_mut(&a)?.credentials.push(key);
+        app_mut(group, &a)?.credentials.push(key);
         Ok(())
     })
     .await?;
@@ -126,7 +126,7 @@ async fn update(
 async fn delete(State(s): State<MgmtState>, Path((o, g, a, k)): OneKey) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let removed = edit(&s, &g, |group| {
-        let app = group.app_mut(&a)?;
+        let app = app_mut(group, &a)?;
         let index = app.credentials.iter().position(|c| c.consumer_key == k);
         Ok(app
             .credentials

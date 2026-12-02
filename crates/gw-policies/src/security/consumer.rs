@@ -4,7 +4,7 @@
 use super::faults;
 use gw_core::ports::{EntityKind, StoreResult};
 use gw_core::Services;
-use gw_domain::entities::{self, App, Credential, Developer};
+use gw_domain::entities::{self, App, AppGroup, Credential, Developer};
 use gw_kit::FaultSpec;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -50,16 +50,7 @@ impl Consumer {
         if !app.status.eq_ignore_ascii_case("approved") {
             return Ok(Err(faults::APP_NOT_APPROVED));
         }
-        let developer = entities::load_within::<Developer>(
-            services,
-            EntityKind::Developer,
-            &app.developer_id,
-            max_age,
-        );
-        let Some(developer) = developer
-            .await?
-            .filter(|d| d.status.eq_ignore_ascii_case("active"))
-        else {
+        let Some(developer) = owner(services, &app, max_age).await? else {
             return Ok(Err(faults::DEVELOPER_NOT_ACTIVE));
         };
         Ok(Ok(Consumer {
@@ -68,4 +59,28 @@ impl Consumer {
             developer,
         }))
     }
+}
+
+/// The active developer of an app; an AppGroup app has none, and stands
+/// for its group, which must be active. `None` when the owner is missing
+/// or not active.
+async fn owner(
+    services: &Services,
+    app: &App,
+    max_age: Option<Duration>,
+) -> StoreResult<Option<Developer>> {
+    let active = |status: &str| status.eq_ignore_ascii_case("active");
+    if !app.app_group.is_empty() {
+        let kind = EntityKind::AppGroup;
+        let group = entities::load_within::<AppGroup>(services, kind, &app.app_group, max_age);
+        let group = group.await?.filter(|g| active(&g.status));
+        return Ok(group.map(|_| Developer::default()));
+    }
+    let developer = entities::load_within::<Developer>(
+        services,
+        EntityKind::Developer,
+        &app.developer_id,
+        max_age,
+    );
+    Ok(developer.await?.filter(|d| active(&d.status)))
 }

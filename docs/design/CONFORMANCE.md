@@ -1243,7 +1243,9 @@ Scenarios are in `management_app_groups.feature` and `management_app_group_apps.
 | `keys.create` (approved, no API products), `get`, `delete` | covered |
 | `keys.updateAppGroupAppKey`: `action`, `apiProducts` appended, `appGroupAppKey.scopes` / `.attributes` replaced | covered |
 | `keys.apiproducts.updateAppGroupAppKeyApiProduct` (`{}`), `keys.apiproducts.delete` (the key) | covered |
-| AppGroup app keys accepted by VerifyAPIKey | not-supported: they are not in the consumer key index, and the policy needs a developer |
+| AppGroup app keys accepted by VerifyAPIKey (each app mirrored as an `App` record with `appGroup` set, so its keys are in the key index) | covered: `app_group_keys.feature` |
+| A revoked AppGroup app, a deleted one, an inactive AppGroup: the key is refused | covered, @assumed: `app_group_keys.feature` |
+| AppGroup app keys as OAuthV2 client ids | same lookup as VerifyAPIKey (`Consumer`); no scenario of its own |
 
 ## GenerateJWT, VerifyJWT, DecodeJWT (`reference/policies/generate-jwt-policy`, `verify-jwt-policy`, `decode-jwt-policy`, `jwt-policies-overview`)
 

@@ -3,7 +3,7 @@
 //! the attributes are replaced, new API products get a new key;
 //! `action=approve|revoke`) and delete.
 
-use super::app_group_store::{app_view, edit, load, GroupApp};
+use super::app_group_store::{app_mut, app_view, edit, load, GroupApp};
 use super::{apps::attributes, consumers, new_key};
 use crate::error::{ApiError, ApiResult};
 use crate::ids;
@@ -70,7 +70,7 @@ async fn create(
 async fn one(State(s): State<MgmtState>, Path((o, g, a)): OneApp) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let mut group = load(&s, &g).await?.body;
-    Ok(Json(app_view(group.app_mut(&a)?)))
+    Ok(Json(app_view(app_mut(&mut group, &a)?)))
 }
 
 async fn list(
@@ -101,7 +101,7 @@ async fn key_for_new(
     body: &Value,
 ) -> ApiResult<Option<gw_domain::entities::Credential>> {
     let mut group = load(s, g).await?.body;
-    let app = group.app_mut(a)?;
+    let app = app_mut(&mut group, a)?;
     let held = app.credentials.iter().flat_map(|c| c.api_products.iter());
     let held: Vec<String> = held.map(|p| p.apiproduct.clone()).collect();
     let asked = new_key::names(&body["apiProducts"]).into_iter();
@@ -115,7 +115,7 @@ async fn key_for_new(
 async fn set_status(s: &MgmtState, g: &str, a: &str, action: &str) -> ApiResult<Value> {
     let status = consumers::status_for(action)?;
     edit(s, g, |group| {
-        let app = group.app_mut(a)?;
+        let app = app_mut(group, a)?;
         app.status = status.to_string();
         Ok(app_view(app))
     })
@@ -139,7 +139,7 @@ async fn update(
     }
     let added = key_for_new(&s, &g, &a, &body).await?;
     let shown = edit(&s, &g, |group| {
-        let app = group.app_mut(&a)?;
+        let app = app_mut(group, &a)?;
         app.attributes = attributes(&body);
         if let Some(url) = body["callbackUrl"].as_str() {
             app.callback_url = url.to_string();

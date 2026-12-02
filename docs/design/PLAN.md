@@ -157,7 +157,7 @@ Run it as two sessions, traffic first.
 
 | # | Item | Where | Apigee page |
 |---|---|---|---|
-| C6 | AppGroup app keys in VerifyAPIKey and OAuthV2; AppGroup in AccessEntity | `security/{consumer,product_match,verify_api_key}.rs`, `gw-domain/src/entities`, `mediation/access_entity` | `api-platform/publish/organizing-client-app-ownership` |
+| C6 | AppGroup in AccessEntity (`appgroup` entity, `appgroupname` identifier); the keys are done (VerifyAPIKey, OAuthV2) | `mediation/access_entity`, `gw_domain::entities::AppGroup` | `api-platform/publish/organizing-client-app-ownership` |
 | C8 | AccessControl `IgnoreTrueClientIPHeader`; AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets) | `security/access_control.rs`, `gw-kit/src/message/message_mutator/assign_variable.rs` | the two policy pages |
 | C9 | MessageLogging: Syslog `KeyStore` / `TrustStore` from the environment's keystores; `BufferMessage`; file rotation | `extension/message_logging/` | `reference/policies/message-logging-policy` |
 | C10 | JavaScript: `apigee.edge.flowhook.name`, the policy's `<SSLInfo>` for `httpClient`, IANA time zones in `crypto.dateFormat` | `extension/javascript/`, `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |

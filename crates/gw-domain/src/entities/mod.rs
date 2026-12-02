@@ -12,6 +12,7 @@
 //! | `App`         | the app id             | [`App`]          |
 //! | `Credential`  | the consumer key       | [`KeyIndex`]     |
 //! | `ApiProduct`  | the product name       | [`ApiProduct`]   |
+//! | `AppGroup`    | the group name         | [`AppGroup`]     |
 //!
 //! The OAuth token records ([`AccessToken`], [`RefreshToken`],
 //! [`AuthorizationCode`]) are not entities: they live in the
@@ -24,6 +25,7 @@
 //! then each approved product of the credential is matched against the
 //! request. Write apps with [`save_app`] so the index stays in step.
 
+mod app_group;
 mod consumer;
 mod keys;
 mod keystore;
@@ -33,6 +35,7 @@ mod token;
 pub mod tokens;
 mod within;
 
+pub use app_group::{sync_group_apps, AppGroup, GroupApp};
 pub use consumer::{App, Attribute, Credential, Developer, KeyIndex, ProductRef};
 pub use keys::{delete_app, find_key, save_app, save_app_with};
 pub use keystore::{Keystore, KeystoreAlias, Reference, TlsStores};

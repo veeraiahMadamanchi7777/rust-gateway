@@ -62,9 +62,9 @@ impl EntityKind {
             Deployment | TargetServer | FlowHook | Reference | Keystore | EnvGroup
             | EnvGroupAttachment | Environment => Feeds::Snapshot,
             ApiProxy | ProxyRevision | SharedFlow | SharedFlowRevision => Feeds::SnapshotBundle,
-            Credential | App | Developer | ApiProduct => Feeds::ConsumerCache,
+            Credential | App | Developer | ApiProduct | AppGroup => Feeds::ConsumerCache,
             KeyValueMap => Feeds::KvmCache,
-            AccessToken | AppGroup | ResourceFile | MgmtToken => Feeds::Nothing,
+            AccessToken | ResourceFile | MgmtToken => Feeds::Nothing,
         }
     }
 }

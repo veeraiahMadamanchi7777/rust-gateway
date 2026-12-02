@@ -47,6 +47,9 @@ pub struct App {
     /// `approved` or `revoked`.
     pub status: String,
     pub developer_id: String,
+    /// Set on the mirror of an AppGroup app, which has no developer.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub app_group: String,
     pub callback_url: String,
     pub app_family: String,
     pub attributes: Vec<Attribute>,

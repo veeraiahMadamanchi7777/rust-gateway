@@ -176,6 +176,8 @@ async fn delete(
     check_org(&s, &o)?;
     let found = load(&s, &g).await?;
     records::delete(s.entities.as_ref(), &record_key(&s, &g)).await?;
+    let (store, org) = (s.entities.as_ref(), &s.organization);
+    gw_domain::entities::sync_group_apps(store, org, &found.body.apps, &[]).await?;
     Ok(Json(group_view(&found.body)))
 }
 

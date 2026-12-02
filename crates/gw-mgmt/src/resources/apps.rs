@@ -47,6 +47,7 @@ async fn create(
         credentials: vec![credential],
         created_at: now,
         last_modified_at: now,
+        ..App::default()
     };
     consumers::save_app(&s, &app, None).await?;
     developer.body.apps.push(app.name.clone());
