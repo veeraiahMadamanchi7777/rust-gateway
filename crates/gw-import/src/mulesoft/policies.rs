@@ -63,12 +63,10 @@ fn scopes(instance: &mut Instance, rules: &[Rule]) -> Result<Vec<Scope>, String>
     let mut found = Vec::new();
     for rule in rules {
         for api in proxies(instance, rule)? {
-            let scope = match rule.methods.is_empty() && rule.hosts.is_empty() {
+            let every = rule.methods.is_empty() && rule.hosts.is_empty();
+            let scope = match every && rule.headers.is_empty() {
                 true => Scope::Api(api),
-                false => Scope::Route(
-                    api.clone(),
-                    instance.route_for(&api, &rule.methods, &rule.hosts)?,
-                ),
+                false => Scope::Route(api.clone(), instance.route_for(&api, rule)?),
             };
             if !found.contains(&scope) {
                 found.push(scope);

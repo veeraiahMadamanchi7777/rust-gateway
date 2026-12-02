@@ -36,6 +36,9 @@ pub struct Route {
     /// Upper-case HTTP verbs; empty means every verb.
     pub methods: Vec<String>,
     pub hosts: Vec<String>,
+    /// Request headers the route requires: the name, and a regular
+    /// expression the whole value must match.
+    pub headers: Vec<(String, String)>,
     /// Whether the matched path prefix is removed before the upstream call.
     pub strip_path: bool,
     /// An Apigee path pattern the path after the base path must match

@@ -367,3 +367,95 @@ Feature: import mulesoft translates the route and route-weighted policies
     Then the import exit code is 1
     And the import report lists "policy route (binding lost-route)" as "not translated"
     And the import report mentions "the Service `nowhere` it names is not in the export"
+
+  # MuleSoft: policies-included-traffic-management.adoc (rules.headers: only requests that meet all of the header requirements are sent to this route)
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (spec.rules[#].headers: header names and value regular expressions)
+  Scenario: A route rule on headers takes only the calls whose headers match
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: json-http}
+      spec:
+        address: http://0.0.0.0:8080/json
+      ---
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: PolicyBinding
+      metadata: {name: beta-route}
+      spec:
+        targetRef: {name: json-http}
+        policyRef: {name: route}
+        config:
+          destinationPath: /posts/
+          destinationRef: {name: products-api}
+        rules:
+        - path: (.*)
+          methods: GET|POST
+          headers:
+            x-test: true
+            x-tenant: acme|globex
+      ---
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: Service
+      metadata: {name: products-api}
+      spec:
+        address: https://products.internal.example.com:443/
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "policy route (binding beta-route)" as "translated"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /json/7 with headers:
+      | name     | value |
+      | x-test   | true  |
+      | x-tenant | acme  |
+    Then the response status is 200
+    And the backend received a request with path "/posts/7"
+    When I send GET /json/7 with headers:
+      | name     | value  |
+      | x-test   | false  |
+      | x-tenant | acme   |
+    Then the response status is 404
+    When I send GET /json/7 with headers:
+      | name   | value |
+      | x-test | true  |
+    Then the response status is 404
+
+  # MuleSoft: flex-local-configuration-reference-guide.adoc (spec.rules: the attributes of a rule apply in an AND fashion; headers)
+  Scenario: A policy binding rule on a header applies the policy to those calls only
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+      ---
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: PolicyBinding
+      metadata: {name: debug-headers}
+      spec:
+        targetRef: {name: orders}
+        policyRef: {name: header-injection-flex}
+        rules:
+        - headers: {x-debug: "on"}
+        config:
+          outboundHeaders:
+          - {key: x-debugged, value: "yes"}
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "policy header-injection (binding debug-headers)" as "translated"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /orders/1 with headers:
+      | name    | value |
+      | x-debug | on    |
+    Then the response status is 200
+    And the response header "x-debugged" is "yes"
+    When I send GET /orders/1
+    Then the response status is 200
+    And the response header "x-debugged" is absent

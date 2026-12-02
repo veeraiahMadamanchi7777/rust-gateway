@@ -7,6 +7,7 @@
 //! own, with the same routes and the matching upstream path.
 
 use super::paths::join;
+use super::rules::Rule;
 use super::upstreams::{extended, same, slug, under};
 use crate::model::{Api, Route, Upstream};
 
@@ -25,6 +26,7 @@ pub struct Way {
     pub upstream: Upstream,
     pub methods: Vec<String>,
     pub hosts: Vec<String>,
+    pub headers: Vec<(String, String)>,
     /// Only the path itself, nothing under it (`/checkout()`).
     pub exact: bool,
 }
@@ -95,6 +97,7 @@ impl Instance {
             paths: vec![path],
             methods: way.methods,
             hosts: way.hosts,
+            headers: way.headers,
             strip_path: true,
             pattern: way.exact.then(|| "/".to_string()),
             ..Route::default()
@@ -127,44 +130,35 @@ impl Instance {
         Some(name)
     }
 
-    /// The route of proxy `api` that takes the calls with these verbs
-    /// and hosts: an existing one, or one added beside its route that
-    /// takes every call.
-    pub fn route_for(
-        &mut self,
-        api: &str,
-        methods: &[String],
-        hosts: &[String],
-    ) -> Result<String, String> {
-        let api = self
-            .apis
-            .iter_mut()
-            .find(|a| a.name == api)
-            .expect("a proxy of the instance");
+    /// The route of proxy `api` that takes the calls the rule's verbs,
+    /// hosts and headers select: an existing one, or one added beside its
+    /// route that takes every call.
+    pub fn route_for(&mut self, api: &str, rule: &Rule) -> Result<String, String> {
+        let api = self.apis.iter_mut().find(|a| a.name == api);
+        let api = api.expect("a proxy of the instance");
+        let selects = |r: &Route, m: &[String], h: &[String], x: &[(String, String)]| {
+            r.methods == m && r.hosts == h && r.headers == x
+        };
         let same = api
             .routes
             .iter()
-            .find(|r| r.methods == methods && r.hosts == hosts);
+            .find(|r| selects(r, &rule.methods, &rule.hosts, &rule.headers));
         if let Some(route) = same {
             return Ok(route.name.clone());
         }
-        let every = api
-            .routes
-            .iter()
-            .find(|r| r.methods.is_empty() && r.hosts.is_empty());
-        let every =
-            every.ok_or("the rule narrows a route that already selects by method or host")?;
+        let every = api.routes.iter().find(|r| selects(r, &[], &[], &[]));
+        let reason = "the rule narrows a route that already selects by method, host or header";
+        let every = every.ok_or(reason)?;
         let mut words = vec![every.name.clone()];
-        words.extend(methods.iter().map(|m| m.to_lowercase()));
-        words.extend(hosts.iter().map(|_| "host".to_string()));
+        words.extend(rule.methods.iter().map(|m| m.to_lowercase()));
+        words.extend(rule.hosts.iter().map(|_| "host".to_string()));
+        words.extend(rule.headers.iter().map(|(h, _)| h.clone()));
         let route = Route {
             name: words.join("-"),
-            paths: every.paths.clone(),
-            pattern: every.pattern.clone(),
-            methods: methods.to_vec(),
-            hosts: hosts.to_vec(),
-            strip_path: true,
-            ..Route::default()
+            methods: rule.methods.clone(),
+            hosts: rule.hosts.clone(),
+            headers: rule.headers.clone(),
+            ..every.clone()
         };
         let name = route.name.clone();
         api.routes.push(route);

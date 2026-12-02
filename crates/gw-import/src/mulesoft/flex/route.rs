@@ -41,6 +41,7 @@ pub fn way(rule: Rule, service: &str, base: &Upstream) -> Result<Way, String> {
         upstream: extended(base, &found.kept),
         methods: rule.methods,
         hosts: rule.hosts,
+        headers: rule.headers,
         exact: found.exact,
     })
 }

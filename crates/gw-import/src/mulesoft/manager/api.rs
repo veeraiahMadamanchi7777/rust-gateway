@@ -88,6 +88,7 @@ fn instance(fields: &mut Fields, name: &str, notes: &mut Vec<String>) -> Result<
         upstream: Upstream::Url(format!("{origin}{path}")),
         methods: Vec::new(),
         hosts: Vec::new(),
+        headers: Vec::new(),
         exact: false,
     };
     instance.add(way)?;

@@ -134,7 +134,9 @@ pub fn endpoints(api: &Api) -> Vec<Endpoint<'_>> {
 }
 
 fn specificity(route: &Route) -> (Vec<u8>, usize) {
-    let rest = usize::from(!route.methods.is_empty()) + usize::from(!route.hosts.is_empty());
+    let rest = usize::from(!route.methods.is_empty())
+        + usize::from(!route.hosts.is_empty())
+        + route.headers.len();
     (pattern_rank(route), rest)
 }
 
@@ -153,8 +155,9 @@ fn host_pattern(host: &str) -> String {
     format!("{escaped}(:[0-9]+)?")
 }
 
-/// The flow condition of a route: its path pattern, verbs and hosts. `None` when the
-/// route takes every call that reaches its endpoint.
+/// The flow condition of a route: its path pattern, verbs, hosts and
+/// headers. `None` when the route takes every call that reaches its
+/// endpoint.
 pub fn condition(route: &Route) -> Option<String> {
     let mut parts = Vec::new();
     if let Some(pattern) = &route.pattern {
@@ -166,6 +169,9 @@ pub fn condition(route: &Route) -> Option<String> {
     if !route.hosts.is_empty() {
         let patterns: Vec<String> = route.hosts.iter().map(|h| host_pattern(h)).collect();
         parts.push(any_of("request.header.host", &patterns, "~~"));
+    }
+    for (name, regex) in &route.headers {
+        parts.push(format!("(request.header.{name} ~~ \"{regex}\")"));
     }
     (!parts.is_empty()).then(|| parts.join(" and "))
 }
