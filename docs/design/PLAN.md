@@ -148,7 +148,7 @@ Run it as two sessions, traffic first.
 | C7 | XPath `$variable` references (ExtractVariables, RegularExpressionProtection) | `crates/gw-kit/src/xml/xpath/` (shared crate) | `reference/policies/extract-variables-policy` |
 | C8 | AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets and `gw-kit`; AccessControl `IgnoreTrueClientIPHeader` is done) | `gw-kit/src/message/message_mutator/assign_variable.rs` | `reference/policies/assign-message-policy` |
 | C10 | JavaScript: IANA time zones in `crypto.dateFormat` (needs `gw-kit`; `<SSLInfo>` for `httpClient` and `apigee.edge.flowhook.name` are done) | `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |
-| C11 | The `supported` tables match by full element path, not name | `crates/gw-policies/src/supported/`, `crates/gateway/src/migrate/` | MIGRATION.md |
+| C11 | The remaining `supported` tables written as paths (the matching takes path entries; MessageLogging and JavaScript are converted) | `crates/gw-policies/src/supported/` | MIGRATION.md |
 
 Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and
 `Phase C-rest of docs/design/PLAN.md, items C6 to C11 in order.`

@@ -221,7 +221,8 @@ Policies
   per request against the environment's records.
 - Not acted on and reported by `migrate-check`: AssignMessage
   `AssignVariable/PropertySetRef` (needs `gw-kit`), a disabled Syslog `SSLInfo` block.
-- The `supported` tables match by element name, not full path (see `MIGRATION.md`).
+- The `supported` tables accept path entries; MessageLogging and JavaScript use them, the
+  other tables still match by element name (see `MIGRATION.md`).
 
 Management API
 

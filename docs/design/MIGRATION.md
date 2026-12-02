@@ -81,6 +81,8 @@ PolicySupport {
 `"Name"` is an element the policy reads (matched by name anywhere under the
 policy), `"Name@attr"` an attribute on it, `"@attr"` an attribute on the policy
 root, `"Name/*"` an element whose content belongs to the user (a `Payload`).
+An entry written as a path from the policy root (`"Syslog/SSLInfo/KeyStore"`,
+`"Syslog/Message@contentType"`) matches only at that path.
 
 **Policy authors:** when a policy starts reading an element or attribute, add it
 to its entry in the same change; when you add a policy, add its entry (a test
@@ -89,9 +91,11 @@ code acts on. An element that is parsed and then ignored stays out, so that it
 keeps being reported. The same goes for the endpoint tables when the loader or
 the runtime learns something new.
 
-Matching is by element name, not by full path, so an element read in one place
-is not reported where it appears elsewhere in the same policy. That is the
-table's known limit; the factory's own errors cover the cases that matter.
+Write an entry as a path when the element is read in one place only: an
+element written elsewhere in the policy is then reported. MessageLogging and
+JavaScript are written as paths; the other tables still match by name, so for
+them an element read in one place is not reported where it appears elsewhere in
+the same policy. Convert a table when you next change its policy.
 
 ## The `compat/` bundles
 
