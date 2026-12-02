@@ -4,6 +4,7 @@ pub mod alias_cert;
 pub mod alias_form;
 pub mod alias_info;
 pub mod alias_pem;
+pub mod alias_pkcs12;
 pub mod alias_self_signed;
 pub mod api_products;
 pub mod app_group_apps;

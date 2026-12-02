@@ -33,6 +33,7 @@ pub mod mgmt_tokens;
 pub mod migration;
 pub mod oauth_consumers;
 pub mod oversized;
+pub mod pkcs12_upload;
 pub mod redirects;
 pub mod reload;
 pub mod requests;

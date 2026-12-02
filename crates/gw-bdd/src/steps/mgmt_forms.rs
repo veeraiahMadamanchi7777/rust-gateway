@@ -35,7 +35,7 @@ fn keep_ca(world: &mut GatewayWorld, name: String) {
     world.vars.insert(format!("{name}.cert"), pem);
 }
 
-async fn send(world: &mut GatewayWorld, verb: &str, path: &str, body: Body) {
+pub(crate) async fn send(world: &mut GatewayWorld, verb: &str, path: &str, body: Body) {
     let target = world.gw().await.target();
     let method = reqwest::Method::from_bytes(verb.as_bytes()).expect("an HTTP verb");
     let url = format!(
@@ -55,9 +55,11 @@ async fn send(world: &mut GatewayWorld, verb: &str, path: &str, body: Body) {
     world.management = Some((status, json));
 }
 
-enum Body {
+pub(crate) enum Body {
     Form(Vec<(String, String)>),
     Text(String),
+    /// A `multipart/form-data` body of named binary parts.
+    Parts(Vec<(String, Vec<u8>)>),
 }
 
 impl Body {
@@ -65,6 +67,11 @@ impl Body {
         match self {
             Body::Text(text) => request.header("content-type", "text/plain").body(text),
             Body::Form(fields) => request.multipart(form(fields)),
+            Body::Parts(parts) => {
+                request.multipart(parts.into_iter().fold(Form::new(), |form, (name, bytes)| {
+                    form.part(name.clone(), Part::bytes(bytes).file_name(name))
+                }))
+            }
         }
     }
 }

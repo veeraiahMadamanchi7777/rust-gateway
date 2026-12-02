@@ -33,7 +33,7 @@ async fn create(
     check_org(&s, &o)?;
     let format = query.format()?;
     let name = match format {
-        Format::KeyCertFile => Some(query.alias_name()?),
+        Format::KeyCertFile | Format::Pkcs12 => Some(query.alias_name()?),
         Format::SelfSigned => None,
     };
     let mut keystore = load(&s, &e, &k).await?;
@@ -42,9 +42,7 @@ async fn create(
         return Err(taken(name));
     }
     let alias = match name {
-        Some(name) => {
-            alias_form::read(name, request, query.checks()?, query.password.as_deref()).await?
-        }
+        Some(name) => alias_form::read(name, request, &query).await?,
         None => alias_self_signed::make(&body(request).await?, query.alias.clone())?,
     };
     if keystore.body.alias(&alias.alias).is_some() {

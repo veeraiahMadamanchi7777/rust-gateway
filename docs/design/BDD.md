@@ -255,6 +255,10 @@ the management API)
   `${name.key}`); `Given an expired certificate from the test CA is kept as "<name>"`;
   `Given the test CA certificate is kept as "<name>"` (`${name.cert}` only)
 - `Given the chain of "<a>" and "<b>" without a newline between them is kept as "<name>"`
+- `Given the key of "<name>" encrypted with the password "<password>" is kept as "<other>"`
+  (`steps/encrypted_keys.rs`: PKCS #8, PBES2; `${other.key}`, `${other.cert}`)
+- `When I call the management API POST <path> with the PKCS #12 file of "<name>" protected by
+  "<password>"` (`steps/pkcs12_upload.rs`: `file` and `password` fields)
 - `When I call the management API <POST|PUT> <path> with the form:` + table `| field | value |`
   (`multipart/form-data`, each field a file part)
 - `When I call the management API <POST|PUT> <path> with the text:` + docstring
