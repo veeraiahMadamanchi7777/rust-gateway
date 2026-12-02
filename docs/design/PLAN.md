@@ -108,7 +108,6 @@ which matters only if the management API should run without the data plane.
 | B1 | Indexed and multi-valued header variables: `request.header.h.2`, `.values`, `.values.count`, `.values.string`; the same for `queryparam` and `formparam` counts | `crates/gw-core/src/variables.rs` (shared crate) | `reference/variables-reference` |
 | B2 | Query parameter values decoded before policies read them | `crates/gw-runtime/src/listener/convert.rs` | Touches every policy that reads `request.queryparam.*`; RegularExpressionProtection decodes them itself today and must stop. Expect existing scenarios to move: report each before changing anything. |
 | B5 | Transport properties, one commit each: `compression.algorithm`, `supports.http11`, `allow.*.without.content.length`, `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset | `gw-runtime/src/target/properties.rs` and the listener | `reference/endpoint-properties-reference`; the table in CONFORMANCE.md lists them |
-| B6 | The client IP seen by a chained proxy call | `gw-runtime/src/target/local.rs` | `api-platform/fundamentals/connecting-proxies-other-proxies` |
 | B7 | Version check covers consumer records (or the consumer cache has a shorter safety TTL); R5.4 may already have done this | `gw-control/src/version_check.rs`, `gw-domain/src/entity_cache` | gateway-only; decide the cost first: listing every key record every 30 s is expensive |
 
 Prompt: `Phase B of docs/design/PLAN.md, items B1 to B6 in order. B2: first list every

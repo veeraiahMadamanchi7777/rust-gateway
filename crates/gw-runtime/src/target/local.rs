@@ -4,6 +4,9 @@
 use super::Bodies;
 use crate::deployment::Environment;
 use crate::engine::{exchange, ClientInfo, Handled};
+
+/// The client address a chained proxy sees.
+const LOCAL_IP: &str = "127.0.0.1";
 use crate::router::Matched;
 use gw_core::ports::read_all;
 use gw_core::{Element, Fault, MessageContext, Variables};
@@ -89,8 +92,9 @@ impl LocalTarget {
             let read = read_all(body, usize::MAX).await;
             request.body = read.map_err(super::faults::of_io)?;
         }
+        // Apigee: a chained call comes from a local address.
         let client = ClientInfo {
-            ip: text("client.ip"),
+            ip: LOCAL_IP.to_string(),
             port: 0,
             host: text("request.header.host"),
             scheme: text("client.scheme"),
@@ -120,7 +124,7 @@ impl LocalTarget {
         let (matched, path) = resolved.ok_or_else(|| not_found("proxy"))?;
         request.path = path;
         let client = ClientInfo {
-            ip: "127.0.0.1".to_string(),
+            ip: LOCAL_IP.to_string(),
             scheme: "http".to_string(),
             ..ClientInfo::default()
         };

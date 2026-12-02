@@ -362,7 +362,8 @@ Scenarios are in `crates/gw-runtime/tests/features/`, against a TLS backend with
 | Verb, headers and body reach the chained proxy | covered: `local_target.feature` |
 | Path suffix and query passed on; a proxy that is not deployed gives 404 | covered (`@assumed`): `local_target.feature` |
 | Neither `<APIProxy>` nor `<Path>` | covered (`@gateway-only`, refused at deployment) |
-| The client IP of a chained call is local; chained calls counted separately; no Debug for the name form | not-covered |
+| The client IP of a chained call is local | covered: `gw-runtime/tests/chained_client_ip.rs` |
+| Chained calls counted separately; no Debug for the name form | not-covered |
 
 ## Graceful shutdown (gateway-only)
 

@@ -175,7 +175,6 @@ Runtime
   `HTTPHeader.*`, the query charset property.
 - A connect timeout behind a load balancer answers 503, never the 504 Apigee's page says
   it "may" return.
-- The client IP of a chained call is the original client's.
 - Query parameter values reach policies percent-encoded (`request.queryparam.*`, in
   `gw-runtime/src/listener/convert.rs`); RegularExpressionProtection decodes them itself.
 - Indexed and multi-valued header variables (`request.header.h.2`, `.values`,
