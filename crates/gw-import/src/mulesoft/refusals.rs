@@ -23,9 +23,6 @@ const SCHEMA: &str = "schema validation waits for the OASValidation policy (gap 
                       docs/design/MIGRATION-KITS.md); validate the body in the backend or by \
                       hand until then";
 
-const CACHING: &str = "not translated yet: by hand, a ResponseCache with the same key and time \
-                       to live (the cache key is composed differently)";
-
 const NOT_TRANSLATED: &[(&str, &str)] = &[
     ("ldap-authentication", LDAP),
     ("ldap-security-manager", LDAP),
@@ -37,7 +34,6 @@ const NOT_TRANSLATED: &[(&str, &str)] = &[
     ("schema-validation", SCHEMA),
     ("json-schema-validation", SCHEMA),
     ("xml-schema-validation", SCHEMA),
-    ("http-caching", CACHING),
 ];
 
 /// Why the policy is not translated, if it is not.

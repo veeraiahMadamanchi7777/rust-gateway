@@ -65,23 +65,41 @@ pub fn template(value: &str) -> Result<String, String> {
     ))
 }
 
-/// One part of a `++` concatenation: a quoted text, or one value.
-fn part(text: &str) -> Option<String> {
+/// One part of a `++` concatenation: a quoted text or one value.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Piece {
+    Text(String),
+    /// A flow variable (`request.verb`); `prefix` comes before it.
+    Value {
+        prefix: &'static str,
+        variable: String,
+    },
+}
+
+fn piece(text: &str) -> Option<Piece> {
     let text = text.trim();
     let quoted = |q: char| text.strip_prefix(q).and_then(|t| t.strip_suffix(q));
     if let Some(inner) = quoted('\'').or_else(|| quoted('"')) {
         let plain = !inner.contains(['\'', '"', '{', '}', '\\']);
-        return plain.then(|| inner.to_string());
+        return plain.then(|| Piece::Text(inner.to_string()));
     }
     if text == "attributes.version" {
-        return Some("HTTP/{request.version}".into());
+        let variable = "request.version".to_string();
+        return Some(Piece::Value {
+            prefix: "HTTP/",
+            variable,
+        });
     }
-    variable(&format!("#[{text}]")).map(|v| format!("{{{v}}}"))
+    let variable = variable(&format!("#[{text}]"))?;
+    Some(Piece::Value {
+        prefix: "",
+        variable,
+    })
 }
 
-/// `#['> ' ++ attributes.method ++ attributes.requestUri]`: quoted texts
-/// and single values joined with `++`, as one message template.
-fn joined(value: &str) -> Option<String> {
+/// `#['> ' ++ attributes.method ++ attributes.requestUri]`: the quoted
+/// texts and single values joined with `++`, in order.
+pub fn pieces(value: &str) -> Option<Vec<Piece>> {
     let inner = value.trim().strip_prefix("#[")?.strip_suffix(']')?;
     let mut parts = Vec::new();
     let (mut start, mut quote) = (0, None);
@@ -97,8 +115,16 @@ fn joined(value: &str) -> Option<String> {
         }
     }
     parts.push(&inner[start..]);
-    let found: Option<Vec<String>> = parts.into_iter().map(part).collect();
-    found.map(|p| p.concat())
+    parts.into_iter().map(piece).collect()
+}
+
+/// The pieces as one message template.
+fn joined(value: &str) -> Option<String> {
+    let each = |p: Piece| match p {
+        Piece::Text(text) => text,
+        Piece::Value { prefix, variable } => format!("{prefix}{{{variable}}}"),
+    };
+    pieces(value).map(|all| all.into_iter().map(each).collect())
 }
 
 #[cfg(test)]

@@ -40,4 +40,5 @@ jumps! {
     "message-logging" => message_logging,
     "rate-limiting-sla-based" => rate_limiting_sla_based,
     "http-basic-authentication" => http_basic_authentication,
+    "http-caching" => http_caching,
 }
