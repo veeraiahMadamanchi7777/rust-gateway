@@ -9,9 +9,12 @@ mod domains;
 mod files;
 mod integration;
 pub mod jumps;
+mod keys;
 mod methods;
 mod openapi;
 mod pattern;
+mod plans;
+mod security;
 mod server;
 mod stage_vars;
 mod stages;
@@ -30,6 +33,8 @@ pub(crate) struct Reading {
     pub apis: Vec<server::ApiSeen>,
     /// The custom domain names.
     pub domains: Vec<String>,
+    /// The usage plans.
+    pub plans: Vec<plans::PlanSeen>,
 }
 
 /// An AWS name as a proxy, flow or policy name: letters, digits, `-`
@@ -58,6 +63,19 @@ fn others(sorted: &files::Sorted, cx: &mut Reading) {
     }
 }
 
+/// Usage plans, then which keys they hold, then the keys.
+fn keys_and_plans(sorted: &files::Sorted, cx: &mut Reading) {
+    for (_, doc) in &sorted.plans {
+        plans::read(doc, cx);
+    }
+    for (file, doc) in &sorted.plan_keys {
+        plans::read_keys(file, doc, cx);
+    }
+    for (_, doc) in &sorted.keys {
+        keys::read(doc, cx);
+    }
+}
+
 /// The files of one import, read: each recognised by its content. The
 /// AWS CLI output comes first, as it changes how the APIs are read.
 pub fn read(files: &[(String, Value)]) -> Result<(Export, Report), String> {
@@ -80,6 +98,7 @@ pub fn read(files: &[(String, Value)]) -> Result<(Export, Report), String> {
     for (file, doc) in &sorted.stages {
         stages::read(file, doc, &mut cx);
     }
+    keys_and_plans(&sorted, &mut cx);
     for (index, (_, doc)) in sorted.apis.iter().enumerate() {
         openapi::read(index, doc, &mut cx);
     }

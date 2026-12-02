@@ -24,4 +24,5 @@ jumps! {
     "http_proxy" => http_proxy,
     "http" => http,
     "mock" => mock,
+    "api-key" => api_key,
 }

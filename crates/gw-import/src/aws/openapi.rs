@@ -27,7 +27,15 @@ const NO_ROUTE: &str = "a call no method matches gets 404 `no Route matched with
 /// Read the export of `cx.apis[index]` into an API of the export.
 pub fn read(index: usize, doc: &Value, cx: &mut Reading) {
     let mut fields = Fields::new(doc);
-    fields.covered(&["openapi", "tags", "info", "servers"]);
+    fields.covered(&[
+        "openapi",
+        "tags",
+        "info",
+        "servers",
+        "security",
+        "components",
+    ]);
+    fields.defaults(&[("x-amazon-apigateway-api-key-source", "HEADER")]);
     fields.covered(&["x-amazon-apigateway-importexport-version"]);
     let seen = cx.apis[index].clone();
     let name = seen.name.clone();

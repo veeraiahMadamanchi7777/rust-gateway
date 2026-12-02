@@ -20,6 +20,10 @@ pub(crate) struct ApiSeen {
     pub base_path: String,
     /// The variables of the export's stage, once the stages are read.
     pub variables: BTreeMap<String, String>,
+    /// The API's own `security`, for methods without one.
+    pub security: Value,
+    /// `components.securitySchemes`.
+    pub schemes: Value,
 }
 
 impl ApiSeen {
@@ -72,6 +76,8 @@ pub fn seen(file: &str, doc: &Value) -> ApiSeen {
         stage,
         base_path,
         variables: BTreeMap::new(),
+        security: doc["security"].clone(),
+        schemes: doc["components"]["securitySchemes"].clone(),
     }
 }
 

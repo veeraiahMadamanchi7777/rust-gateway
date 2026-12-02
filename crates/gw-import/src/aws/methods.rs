@@ -62,20 +62,39 @@ impl Method<'_> {
     }
 }
 
+/// The method's integration and its plugins (authorization first);
+/// why not when either cannot be translated.
+fn read_method(
+    method: &Method,
+    fields: &mut Fields,
+    cx: &Reading,
+) -> Result<(integration::Read, Vec<Plugin>), String> {
+    let mut read = integration_of(method, fields)?;
+    let security = fields.value("security");
+    let security = security.unwrap_or(method.api.security.clone());
+    let checks = super::security::plugins(&security, method.api, cx)?;
+    let mut plugins: Vec<Plugin> = checks
+        .into_iter()
+        .map(|(name, config)| method.plugin(&name, "authorization", config))
+        .collect();
+    let config = std::mem::take(&mut read.config);
+    plugins.push(method.plugin(&read.kind, "integration", config));
+    Ok((read, plugins))
+}
+
 /// The route of a method, and its integration as a plugin.
 fn route(method: &Method, value: &Value, cx: &mut Reading) -> Option<Route> {
     let label = format!("method `{}`", method.label());
     let mut fields = Fields::new(value);
     defaults(&mut fields);
-    let read = match integration_of(method, &mut fields) {
-        Ok(read) => read,
+    let (read, plugins) = match read_method(method, &mut fields, cx) {
+        Ok(found) => found,
         Err(reason) => {
             cx.report.add(Entry::not_translated(label, reason));
             return None;
         }
     };
-    let plugin = method.plugin(&read.kind, "integration", read.config);
-    cx.export.plugins.push(plugin);
+    cx.export.plugins.extend(plugins);
     let mut notes = read.notes;
     notes.extend(fields.unread_notes());
     cx.report.add(Entry::with_notes(label, notes));
