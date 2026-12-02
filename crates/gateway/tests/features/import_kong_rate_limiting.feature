@@ -1,14 +1,13 @@
 # Kong `rate-limiting`: `second` becomes SpikeArrest, `minute` to `year`
 # become Quota; `limit_by` becomes the Identifier, `policy: redis` the
-# Distributed counter. The Kong documentation could not be read from the
-# build environment (docs.konghq.com is not on its network allowlist), so
-# the scenarios are tagged @assumed.
+# Distributed counter. Expected values are from Kong's code (Kong/kong: the plugin's schema.lua and handler.lua,
+# kong/db/schema/entities/) and its documentation source (Kong/developer.konghq.com), cited
+# above each scenario.
 Feature: import kong translates rate-limiting
 
-  # Kong: docs.konghq.com/hub/kong-inc/rate-limiting/ (minute, limit_by ip, 429 once the limit is reached)
-  # Apigee: reference/policies/quota-policy#quota-policy-types
-  @assumed @jump-kong-rate-limiting
-  # Assumed: Kong docs not reachable from the build environment; Kong counts per minute in fixed windows and answers 429 past the limit
+  # Kong: kong/plugins/rate-limiting/handler.lua (counts per window and answers error_code, 429 by default, past the limit)
+  # Kong: kong/plugins/rate-limiting/schema.lua (limit_by ip; policy local)
+  @jump-kong-rate-limiting
   Scenario: A per-minute limit by IP lets the allowed calls through and refuses the next
     Given this Kong export:
       """
@@ -31,9 +30,8 @@ Feature: import kong translates rate-limiting
     And I send GET /orders/1 3 times
     Then the response statuses were "200, 200, 429"
 
-  # Kong: docs.konghq.com/hub/kong-inc/rate-limiting/ (second; response headers X-RateLimit-*)
-  @assumed @jump-kong-rate-limiting
-  # Assumed: Kong docs not reachable from the build environment; Kong allows the limit anywhere within each second, where SpikeArrest spreads it evenly
+  # Kong: kong/plugins/rate-limiting/handler.lua (X-RateLimit-Limit-Second and RateLimit-* response headers; a fixed window per second)
+  @jump-kong-rate-limiting
   Scenario: A per-second limit becomes a spike arrest, and the differences are stated
     Given this Kong export:
       """
@@ -56,10 +54,8 @@ Feature: import kong translates rate-limiting
     And I send GET /orders/1 2 times
     Then the response statuses were "200, 429"
 
-  # Kong: docs.konghq.com/hub/kong-inc/rate-limiting/ (limit_by consumer; a plugin on a consumer)
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/plugins/ (consumer scope)
-  @assumed @jump-kong-rate-limiting
-  # Assumed: Kong docs not reachable from the build environment; a plugin on a consumer applies to that consumer's calls only
+  # Kong: app/_gateway_entities/plugin.md (Scoping plugins: a plugin scoped to a Consumer applies to that consumer's requests)
+  @jump-kong-rate-limiting
   Scenario: A consumer's limit applies to that consumer only
     Given this Kong export:
       """
@@ -98,9 +94,8 @@ Feature: import kong translates rate-limiting
       | apikey | bob-key |
     Then the response statuses were "200, 429, 200, 200"
 
-  # Kong: docs.konghq.com/hub/kong-inc/rate-limiting/ (policy: redis shares the counters between nodes)
-  @assumed @jump-kong-rate-limiting
-  # Assumed: Kong docs not reachable from the build environment; with policy redis every Kong node shares one counter
+  # Kong: kong/plugins/rate-limiting/schema.lua (policy redis with redis_host, redis_port, redis_password; limit_by header with header_name)
+  @jump-kong-rate-limiting
   Scenario: A Redis-backed limit becomes a distributed quota on the gateway's own store
     Given this Kong export:
       """
@@ -123,9 +118,8 @@ Feature: import kong translates rate-limiting
     And the imported file "orders/apiproxy/policies/Quota-orders.xml" contains 'ref="request.header.X-Tenant"'
     And every imported bundle passes migrate-check
 
-  # Kong: docs.konghq.com/hub/kong-inc/rate-limiting/ (limit_by path)
-  @assumed @jump-kong-rate-limiting
-  # Assumed: Kong docs not reachable from the build environment; limit_by path counts only calls to one path
+  # Kong: kong/plugins/rate-limiting/schema.lua (limit_by path with path: one counter for calls to that path)
+  @jump-kong-rate-limiting
   Scenario: A limit by path is not translated
     Given this Kong export:
       """
@@ -143,3 +137,27 @@ Feature: import kong translates rate-limiting
     Then the import report lists "plugin rate-limiting (service orders)" as "not translated"
     And the import exit code is 1
     And no imported bundle contains "Quota"
+
+  # Kong: kong/plugins/rate-limiting/handler.lua (get_identifier: `return identifier or kong.client.get_forwarded_ip()`: with no consumer the caller's address is counted)
+  @jump-kong-rate-limiting
+  Scenario: A limit by consumer counts a call with no consumer by the caller's address
+    Given this Kong export:
+      """
+      _format_version: "3.0"
+      services:
+      - name: orders
+        url: https://orders.internal.example.com
+        routes:
+        - {name: orders-route, paths: [/orders]}
+        plugins:
+        - name: rate-limiting
+          config: {minute: 1, limit_by: consumer, hide_client_headers: true}
+      """
+    When I import it
+    Then the import report lists "plugin rate-limiting (service orders)" as "translated"
+    And every imported bundle passes migrate-check
+    And the imported file "orders/apiproxy/policies/Quota-orders.xml" contains 'ref="kong.ratelimit.identifier"'
+    And the imported file "orders/apiproxy/policies/AssignMessage-orders-2.xml" contains "<Ref>client.ip</Ref>"
+    When I deploy the import to "test"
+    And I send GET /orders/1 2 times
+    Then the response statuses were "200, 429"

@@ -1,14 +1,13 @@
 # Kong plugins are translated by jumps (docs/design/MIGRATION-KITS.md):
 # the core places each plugin's policies by the plugin's scope. These
-# pin the scopes with `cors`, the first jump. The Kong documentation could
-# not be read from the build environment (docs.konghq.com is not on its
-# network allowlist), so the scenarios are tagged @assumed.
+# pin the scopes with `cors`, the first jump. Expected values are from Kong's code (Kong/kong: the plugin's schema.lua and handler.lua,
+# kong/db/schema/entities/) and its documentation source (Kong/developer.konghq.com), cited
+# above each scenario.
 Feature: import kong translates the cors plugin at every scope
 
-  # Kong: docs.konghq.com/hub/kong-inc/cors/configuration/ (origins, methods, headers, max_age)
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/plugins/ (global plugins run for every service)
-  @assumed @jump-kong-cors
-  # Assumed: Kong docs not reachable from the build environment; Kong answers a preflight itself with 200 and the configured lists joined by commas
+  # Kong: kong/plugins/cors/handler.lua (a preflight is answered with 200; a single origin is sent as configured; methods and headers joined by ","; Access-Control-Max-Age from max_age)
+  # Kong: app/_gateway_entities/plugin.md (Global scope: a global plugin "will be run on every request")
+  @jump-kong-cors
   Scenario: A global cors plugin answers preflight requests for every service
     Given this Kong export:
       """
@@ -48,9 +47,8 @@ Feature: import kong translates the cors plugin at every scope
     Then the response status is 200
     And the response header "Access-Control-Allow-Origin" is "https://shop.example.com"
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/plugins/ (scopes: a service's plugin runs for its routes only)
-  @assumed @jump-kong-cors
-  # Assumed: Kong docs not reachable from the build environment; a plugin on a service applies to that service only
+  # Kong: app/_gateway_entities/plugin.md (Scoping plugins: a plugin scoped to a Gateway Service runs for that service only)
+  @jump-kong-cors
   Scenario: A service's cors plugin applies to that service only
     Given this Kong export:
       """
@@ -82,9 +80,8 @@ Feature: import kong translates the cors plugin at every scope
     Then the response status is 200
     And the response header "Access-Control-Allow-Origin" is absent
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/plugins/ (scopes: a route's plugin runs for that route only)
-  @assumed @jump-kong-cors
-  # Assumed: Kong docs not reachable from the build environment; a plugin on a route applies to calls that route takes
+  # Kong: app/_gateway_entities/plugin.md (Scoping plugins: "if you apply a plugin to a single Route, that plugin will only trigger when a request matches the Route's specific path")
+  @jump-kong-cors
   Scenario: A route's cors plugin applies to that route only
     Given this Kong export:
       """
@@ -115,9 +112,9 @@ Feature: import kong translates the cors plugin at every scope
     Then the response status is 200
     And the response header "Access-Control-Allow-Origin" is absent
 
-  # Kong: docs.konghq.com/hub/kong-inc/cors/configuration/ (origins: * allows every origin; max_age unset sends no header)
-  @assumed @jump-kong-cors
-  # Assumed: Kong docs not reachable from the build environment; Kong answers `*` for an origin list of `*` and sends no max age by default
+  # Kong: kong/plugins/cors/handler.lua (origins empty or `*`: Access-Control-Allow-Origin `*`; no Access-Control-Max-Age without max_age)
+  # Kong: kong/plugins/cors/schema.lua (max_age has no default)
+  @jump-kong-cors
   Scenario: The differences of a default cors plugin are stated
     Given this Kong export:
       """
@@ -138,8 +135,8 @@ Feature: import kong translates the cors plugin at every scope
     And the import exit code is 0
     And every imported bundle passes migrate-check
 
-  @assumed
-  # Assumed: configuration a jump does not read is named, never dropped (docs/design/MIGRATION-KITS.md, rule 1)
+  # The kit's rule: configuration a jump does not read is named, never dropped (docs/design/MIGRATION-KITS.md, rule 1); private_network is a field of kong/plugins/cors/schema.lua
+  @gateway-only
   Scenario: A field the jump does not translate is named in the report
     Given this Kong export:
       """
@@ -157,8 +154,8 @@ Feature: import kong translates the cors plugin at every scope
     Then the import report lists "plugin cors (global)" as "approximated"
     And the import report mentions "`private_network` was not translated"
 
-  @assumed
-  # Assumed: a plugin with no translation is named with its scope and makes the import exit 1 (docs/design/MIGRATION-KITS.md, rule 1)
+  # The kit's rule: a plugin with no translation is named with its scope and makes the import exit 1 (docs/design/MIGRATION-KITS.md, rule 1)
+  @gateway-only
   Scenario: A plugin with no translation is listed as not translated with its scope
     Given this Kong export:
       """

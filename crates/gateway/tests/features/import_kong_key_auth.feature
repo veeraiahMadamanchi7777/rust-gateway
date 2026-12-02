@@ -1,8 +1,8 @@
 # Kong consumers and their key-auth credentials become developers, apps
 # and imported keys with the same values; the key-auth plugin becomes
-# VerifyAPIKey. The Kong documentation could not be read from the build
-# environment (docs.konghq.com is not on its network allowlist), so the
-# scenarios are tagged @assumed.
+# VerifyAPIKey. Expected values are from Kong's code (Kong/kong: the plugin's schema.lua and handler.lua,
+# kong/db/schema/entities/) and its documentation source (Kong/developer.konghq.com), cited
+# above each scenario.
 Feature: import kong translates consumers and key-auth
 
   Background:
@@ -36,9 +36,9 @@ Feature: import kong translates consumers and key-auth
       """
     When I import it
 
-  # Kong: docs.konghq.com/hub/kong-inc/key-auth/ (a consumer's key in the `apikey` header; 401 without one)
-  @assumed @jump-kong-key-auth
-  # Assumed: Kong docs not reachable from the build environment; a call with a consumer's key is proxied, a call without a key or with an unknown key gets 401
+  # Kong: kong/plugins/key-auth/handler.lua (401 "No API key found in request" without a key, 401 "Unauthorized" for an unknown one)
+  # Kong: kong/plugins/key-auth/schema.lua (key_names defaults to apikey; key_in_header and key_in_query default to true)
+  @jump-kong-key-auth
   Scenario: The key that worked on Kong works here, and a call without a key gets 401
     Then the import exit code is 0
     And the import report lists "plugin key-auth (service orders)" as "translated"
@@ -56,18 +56,16 @@ Feature: import kong translates consumers and key-auth
       | apikey | not-a-key |
     Then the response status is 401
 
-  # Kong: docs.konghq.com/hub/kong-inc/key-auth/ (key_in_query: the key may be a query parameter)
-  @assumed @jump-kong-key-auth
-  # Assumed: Kong docs not reachable from the build environment; with key_in_query the key is also read from the query string
+  # Kong: kong/plugins/key-auth/handler.lua (with key_in_query the key is read from the query string; hide_credentials clears the query argument)
+  @jump-kong-key-auth
   Scenario: The key may also be sent as a query parameter
     When I deploy the import to "test"
     And I send GET /orders/1?apikey=bob-key-2
     Then the response status is 200
     And the backend received a request without the query parameter "apikey"
 
-  # Kong: docs.konghq.com/hub/kong-inc/key-auth/ (hide_credentials: the key is not sent upstream)
-  @assumed @jump-kong-key-auth
-  # Assumed: Kong docs not reachable from the build environment; hide_credentials removes the key before the upstream call
+  # Kong: kong/plugins/key-auth/handler.lua (hide_credentials: kong.service.request.clear_header(name))
+  @jump-kong-key-auth
   Scenario: With hide_credentials the key is not sent to the upstream
     When I deploy the import to "test"
     And I send GET /orders/1 with headers:
@@ -76,16 +74,15 @@ Feature: import kong translates consumers and key-auth
     Then the response status is 200
     And the backend received a request without the header "apikey"
 
-  @assumed
-  # Assumed: credentials are secrets and stay in the config files apply reads (docs/design/MIGRATION-KITS.md, rule 5)
+  # The kit's rule: credentials are secrets and stay in the config files apply reads (docs/design/MIGRATION-KITS.md, rule 5)
+  @gateway-only
   Scenario: Key values are written to the config files only
     Then the imported file "config/org/importKeys.json" contains "abc123"
     And no imported bundle contains "abc123"
     And the import report does not mention "abc123"
     And the import report mentions "3 credential(s)"
 
-  @assumed
-  # Assumed: what a consumer holds that this kit does not translate is named, never dropped (docs/design/MIGRATION-KITS.md, rule 1)
+  # Apigee: docs.cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.developers.apps.keys/create ("Consumer keys and secrets can contain letters, numbers, underscores, and hyphens. No other special characters are allowed.")
   Scenario: A key the management API cannot hold, and other credentials, are named
     Given this Kong export:
       """

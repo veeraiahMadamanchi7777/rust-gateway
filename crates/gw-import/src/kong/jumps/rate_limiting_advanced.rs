@@ -77,7 +77,7 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     cfg.defaults(&[("consumer_groups", "null"), ("path", "null"), ("missing_identifier_behavior", "ip")]);
     let shm = ["dictionary_name", "lock_dictionary_name", "namespace", "redis", "partials"];
     cfg.covered(&shm);
-    let id = identifier(cfg, "identifier")?;
+    let id = identifier(cfg, out, "identifier")?;
     let pairs = limits(cfg)?;
     let sliding = cfg.string("window_type").as_deref() != Some("fixed");
     let (shared, sync) = sharing(cfg, out);
