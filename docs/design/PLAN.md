@@ -82,7 +82,6 @@ None of these changes behaviour unless the row says so. One commit each.
 
 | # | Item | REVIEW.md | Behaviour |
 |---|---|---|---|
-| R5.2 | Finish `gw-domain`: one `TargetServer` record (delete the runtime's copy), the KVM record shape, the control-plane records from `gw-control/src/records`, one typed repository instead of three helper sets | 6 | none |
 | R5.3 | Faults: the `.failed` family declared in the catalog, one `raise`, one shared "fault with its detail" type instead of eight private ones | 7 | none if each family string is carried over |
 | R5.4 | One list of what a change of each `EntityKind` feeds, matched exhaustively; remove `EntityKind::KeystoreAlias`; a `Rebuild::SharedFlows` variant instead of an empty-name sentinel | 9 | caches gain the safety net |
 | R5.5 | Duplicates: one JSONPath engine, load-balancing algorithms shared by targets and ServiceCallout, one `Environment` constructor, fake stores folded into `gw-testkit`, `gw_bundle::XPath` renamed, `roxmltree` on one version | 10 | JSONPath: RegularExpressionProtection accepts more expressions |

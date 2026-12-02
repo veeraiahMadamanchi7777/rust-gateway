@@ -1,48 +1,16 @@
 //! Key value maps live at three scopes; the path says which. The record
-//! is the one the KeyValueMapOperations policy reads:
-//! `{"name", "encrypted", "entry": [{"name", "value", "values"}]}`.
+//! is the one the KeyValueMapOperations policy reads
+//! (`gw_domain::kvm_record`).
 
 use crate::error::{ApiError, ApiResult};
 use crate::path::check_org;
 use crate::state::MgmtState;
 use gw_core::ports::{EntityKey, EntityKind, Scope};
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 pub type Params = HashMap<String, String>;
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Entry {
-    pub name: String,
-    pub value: String,
-    /// The policy's form: one item per value, so a value may hold commas.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub values: Vec<String>,
-}
-
-impl Entry {
-    pub fn new(name: &str, value: &str) -> Self {
-        Entry {
-            name: name.into(),
-            value: value.into(),
-            values: vec![value.into()],
-        }
-    }
-
-    /// The entry as the management API shows it.
-    pub fn shown(&self) -> serde_json::Value {
-        serde_json::json!({ "name": self.name, "value": self.value })
-    }
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Map {
-    pub name: String,
-    pub encrypted: bool,
-    pub entry: Vec<Entry>,
-}
+pub use gw_domain::kvm_record::{KvmEntry as Entry, KvmRecord as Map};
 
 /// The scope named by the path parameters, after checking the org.
 pub fn scope(state: &MgmtState, params: &Params) -> ApiResult<Scope> {

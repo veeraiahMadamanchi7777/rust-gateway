@@ -13,7 +13,7 @@
 //! | `SharedFlowRevision` | proxy (its name) | the revision number     | [`Revision`]    |
 //! | `Deployment`         | environment      | `apis.N`/`sharedflows.N`| [`Deployment`]  |
 //! | `FlowHook`           | environment      | the hook point          | [`FlowHook`]    |
-//! | `TargetServer`       | environment      | the server              | Apigee `TargetServer` |
+//! | `TargetServer`       | environment      | the server              | [`crate::TargetServer`] |
 //!
 //! A revision's bundle zip is in the `BlobStore` under [`Revision::bundle`].
 
@@ -32,9 +32,8 @@ pub use flow_hook::{FlowHook, HOOK_POINTS};
 use gw_core::ports::{EntityKey, EntityKind, Scope};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub fn org_key(org: &str, kind: EntityKind, name: &str) -> EntityKey {
-    EntityKey::new(org, Scope::Organization, kind, name)
-}
+/// An organization-level record's key (the same as [`crate::entities::key`]).
+pub use crate::entities::key as org_key;
 
 pub fn env_key(org: &str, env: &str, kind: EntityKind, name: &str) -> EntityKey {
     EntityKey::new(org, Scope::Environment(env.to_string()), kind, name)

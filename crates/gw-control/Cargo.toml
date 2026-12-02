@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+gw-domain.workspace = true
 gw-core.workspace = true
 gw-bundle.workspace = true
 gw-runtime = { path = "../gw-runtime" }

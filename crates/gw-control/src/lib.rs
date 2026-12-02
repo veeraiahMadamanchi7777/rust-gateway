@@ -3,7 +3,9 @@
 //! instance reads them through [`StoreLoader`] and rebuilds its snapshot
 //! when the change feed reports one changed.
 
-pub mod records;
+/// The control-plane records; they live in `gw-domain` with the other
+/// shared record shapes.
+pub use gw_domain::records;
 
 mod check;
 mod loader;

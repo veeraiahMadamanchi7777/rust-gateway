@@ -17,6 +17,7 @@ pub(crate) use bundles::put_in;
 use crate::records::Environment;
 use async_trait::async_trait;
 use gw_core::ports::{BlobStore, Change, EntityKey, EntityKind, EntityStore, Scope, StoreError};
+use gw_domain::repo;
 use gw_runtime::{DeploymentSpec, EnvironmentSpec, LoadError, Rebuild, SnapshotLoader};
 use serde::de::DeserializeOwned;
 use std::sync::Arc;
@@ -30,6 +31,14 @@ pub struct StoreLoader {
 
 pub(crate) fn store_error(e: StoreError) -> LoadError {
     LoadError(format!("could not read the store: {e}"))
+}
+
+/// A record that does not decode: the message names it.
+fn decode_error(e: StoreError) -> LoadError {
+    match e {
+        StoreError::Invalid(message) => LoadError(message),
+        other => store_error(other),
+    }
 }
 
 impl StoreLoader {
@@ -48,19 +57,17 @@ impl StoreLoader {
     }
 
     /// Every record of a kind in a scope, decoded; `(name, body)` pairs.
+    /// A record that does not decode fails the load.
     pub(crate) async fn list<T: DeserializeOwned>(
         &self,
         scope: &Scope,
         kind: EntityKind,
     ) -> Result<Vec<(String, T)>, LoadError> {
-        let records = self.entities.list(&self.org, scope, kind).await;
-        let mut out = Vec::new();
-        for record in records.map_err(store_error)? {
-            let decoded = serde_json::from_value(record.body)
-                .map_err(|e| LoadError(format!("{kind:?} {}: {e}", record.key.name)))?;
-            out.push((record.key.name, decoded));
-        }
-        Ok(out)
+        let records = repo::list(self.entities.as_ref(), &self.org, scope, kind).await;
+        let decoded = records.map_err(store_error)?.into_iter();
+        decoded
+            .map(|(name, body)| Ok((name, body.map_err(decode_error)?)))
+            .collect()
     }
 
     /// One record, decoded; `None` when it does not exist.
@@ -68,12 +75,10 @@ impl StoreLoader {
         &self,
         key: &EntityKey,
     ) -> Result<Option<T>, LoadError> {
-        let Some(record) = self.entities.get(key).await.map_err(store_error)? else {
-            return Ok(None);
-        };
-        let decoded = serde_json::from_value(record.body);
-        let decoded = decoded.map_err(|e| LoadError(format!("{:?} {}: {e}", key.kind, key.name)));
-        decoded.map(Some)
+        match repo::find(self.entities.as_ref(), key).await {
+            Ok(found) => Ok(found.map(|record| record.body)),
+            Err(e) => Err(decode_error(e)),
+        }
     }
 
     async fn environment_names(&self) -> Result<Vec<String>, LoadError> {

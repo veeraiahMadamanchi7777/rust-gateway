@@ -40,9 +40,7 @@ pub use product::{ApiProduct, Operation, OperationConfig, OperationGroup, Operat
 pub use token::{AccessToken, AuthorizationCode, RefreshToken};
 pub use within::{find_key_within, load_from_within, load_within};
 
-use gw_core::ports::{
-    EntityKey, EntityKind, EntityStore, Expected, Scope, StoreError, StoreResult,
-};
+use gw_core::ports::{EntityKey, EntityKind, EntityStore, Expected, Scope, StoreResult};
 use gw_core::Services;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -52,10 +50,7 @@ pub fn key(org: &str, kind: EntityKind, name: &str) -> EntityKey {
     EntityKey::new(org, Scope::Organization, kind, name)
 }
 
-/// Decode a record body, naming the record in the error.
-pub fn decode<T: DeserializeOwned>(body: serde_json::Value, what: &str) -> StoreResult<T> {
-    serde_json::from_value(body).map_err(|e| StoreError::Invalid(format!("{what}: {e}")))
-}
+pub use crate::repo::decode;
 
 /// Load and decode one record; `None` when it does not exist.
 pub async fn load_from<T: DeserializeOwned>(
@@ -64,10 +59,8 @@ pub async fn load_from<T: DeserializeOwned>(
     kind: EntityKind,
     name: &str,
 ) -> StoreResult<Option<T>> {
-    let Some(record) = store.get(&key(org, kind, name)).await? else {
-        return Ok(None);
-    };
-    decode(record.body, &format!("{kind:?} {name}")).map(Some)
+    let found = crate::repo::find(store, &key(org, kind, name)).await?;
+    Ok(found.map(|record| record.body))
 }
 
 /// Every record of a kind, decoded; records that do not decode are skipped.
@@ -76,9 +69,8 @@ pub async fn list_from<T: DeserializeOwned>(
     org: &str,
     kind: EntityKind,
 ) -> StoreResult<Vec<T>> {
-    let records = store.list(org, &Scope::Organization, kind).await?;
-    let decoded = records.into_iter().map(|r| serde_json::from_value(r.body));
-    Ok(decoded.filter_map(Result::ok).collect())
+    let records = crate::repo::list(store, org, &Scope::Organization, kind).await?;
+    Ok(records.into_iter().filter_map(|(_, r)| r.ok()).collect())
 }
 
 pub async fn save_to<T: Serialize>(
@@ -88,9 +80,10 @@ pub async fn save_to<T: Serialize>(
     name: &str,
     record: &T,
 ) -> StoreResult<()> {
-    let body = serde_json::to_value(record).map_err(|e| StoreError::Invalid(e.to_string()))?;
     let key = key(org, kind, name);
-    store.put(&key, body, Expected::Any).await.map(|_| ())
+    crate::repo::put(store, &key, record, Expected::Any)
+        .await
+        .map(|_| ())
 }
 
 pub async fn delete_from(

@@ -12,12 +12,12 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 | `gw-core` | Contracts: values, elements, messages, faults, context (with `RequestInfo` and the read-only variables), `Policy`, registry and `DeployContext`, ports, `LocalState` (per-instance state in `Services.local`). |
 | `gw-expr` | Conditions, message templates, path and glob patterns. |
 | `gw-bundle` | Bundle model, XML/YAML loading, directory/zip sources, zip packing, validation, conversion, deploy-time token replacement. |
-| `gw-domain` | The records several crates agree on: developers, apps, API products, keys, OAuth tokens (kept in the `TokenStore`), keystores, aliases, references, TLS stores, target servers; `SslInfo` (TLS settings of targets and ServiceCallout); the consumer record cache and the KVM read cache keys (`kvm_cache`). |
+| `gw-domain` | The records several crates agree on: developers, apps, API products, keys, OAuth tokens (kept in the `TokenStore`), keystores, aliases, references, TLS stores, target servers (`TargetServer`, used by the runtime and ServiceCallout), the key value map record (`kvm_record`), the control-plane records (`records`: environments, groups, bundles, revisions, deployments, flow hooks); one typed repository over the entity store (`repo`) that the management API, the loader and the policies share; `SslInfo` (TLS settings of targets and ServiceCallout); the consumer record cache and the KVM read cache keys (`kvm_cache`). |
 | `gw-kit` | Shared building blocks, grouped by job: `config`, `message`, `faults`, `traffic`, `crypto`, `time`, `xml`. |
 | `gw-store` | Memory, file and Redis adapters behind the ports. |
 | `gw-policies` | The policies; `register_all` registers them; `supported` lists what each one reads. |
 | `gw-runtime` | Listener, router, flow engine, fault rules, targets, shared flows, flow hooks, observers, `FeedSubscriber`. |
-| `gw-control` | Control-plane records, `StoreLoader` (the store-backed `SnapshotLoader`), `BuildCheck`, `VersionCheck`. |
+| `gw-control` | `StoreLoader` (the store-backed `SnapshotLoader`), `BuildCheck`, `VersionCheck`. |
 | `gw-mgmt` | The management REST API (axum). |
 | `gateway` | `rust-gateway validate / convert / run / deploy / apply / migrate-check`; wiring; the end-to-end tests and most behaviour scenarios. |
 | `gw-bdd` | Dev-only: the Cucumber harness (`GatewayWorld`) and the shared step library. See `BDD.md`. |

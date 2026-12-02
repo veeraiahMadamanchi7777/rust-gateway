@@ -1,21 +1,26 @@
-//! An environment's target server, read from the entity store by a
-//! policy that balances over named servers (ServiceCallout).
+//! An environment's target server: the runtime balances target endpoints
+//! over them and ServiceCallout balances its calls over them.
 
+use crate::SslInfo;
 use gw_core::ports::{EntityKey, EntityKind, Scope};
 use gw_core::Services;
 use serde_json::Value;
+use std::sync::Arc;
 
-/// Apigee's target server resource: `name`, `host`, `port`, `isEnabled`
-/// and `sSLInfo.enabled`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TargetServerRecord {
+/// Apigee's target server resource: `name`, `host`, `port`, `isEnabled`,
+/// `protocol`, `sSLInfo`.
+#[derive(Clone)]
+pub struct TargetServer {
     pub name: String,
     pub host: String,
     pub port: u16,
     pub enabled: bool,
+    pub protocol: String,
+    /// From `sSLInfo.enabled`.
     pub tls: bool,
-    /// The record's `sSLInfo` as written, for `crate::SslInfo::from_json`.
-    pub ssl: Option<Value>,
+    /// The whole `sSLInfo`, when the record has one. It then takes
+    /// precedence over the target endpoint's `<SSLInfo>`.
+    pub ssl: Option<Arc<SslInfo>>,
 }
 
 /// Apigee tooling writes booleans and numbers both bare and as strings.
@@ -35,25 +40,34 @@ fn port(value: Option<&Value>) -> Option<u16> {
     }
 }
 
-impl TargetServerRecord {
+impl TargetServer {
     pub fn from_json(body: &Value) -> Result<Self, String> {
         let text = |field: &str| body.get(field).and_then(Value::as_str).map(str::to_string);
-        let ssl = body.get("sSLInfo").and_then(|ssl| ssl.get("enabled"));
-        let tls = flag(ssl, false);
-        Ok(TargetServerRecord {
+        let info = body.get("sSLInfo").filter(|ssl| ssl.is_object());
+        let tls = flag(info.and_then(|ssl| ssl.get("enabled")), false);
+        let ssl = info.map(SslInfo::from_json).transpose()?.map(Arc::new);
+        Ok(TargetServer {
             name: text("name").ok_or("target server has no `name`")?,
             host: text("host").ok_or("target server has no `host`")?,
             port: port(body.get("port")).unwrap_or(if tls { 443 } else { 80 }),
             enabled: flag(body.get("isEnabled"), true),
+            protocol: text("protocol").unwrap_or_else(|| "HTTP".to_string()),
             tls,
-            ssl: body.get("sSLInfo").cloned(),
+            ssl,
         })
+    }
+
+    pub fn scheme(&self) -> &'static str {
+        if self.tls {
+            "https"
+        } else {
+            "http"
+        }
     }
 
     /// `scheme://host:port`, with no path.
     pub fn base_url(&self) -> String {
-        let scheme = if self.tls { "https" } else { "http" };
-        format!("{scheme}://{}:{}", self.host, self.port)
+        format!("{}://{}:{}", self.scheme(), self.host, self.port)
     }
 
     /// The target server `name` of the services' environment.
@@ -64,6 +78,6 @@ impl TargetServerRecord {
         let record = services.entities.get(&key).await;
         let record = record.map_err(|e| format!("target server `{name}`: {e}"))?;
         let record = record.ok_or_else(|| format!("target server `{name}` is not defined"))?;
-        TargetServerRecord::from_json(&record.body)
+        TargetServer::from_json(&record.body)
     }
 }

@@ -7,12 +7,12 @@ use gw_core::ports::TlsOptions;
 use gw_core::{MessageContext, Services};
 use gw_domain::entities::TlsStores;
 use gw_domain::SslInfo;
-use gw_domain::TargetServerRecord;
+use gw_domain::TargetServer;
 
 /// What decides TLS for one attempt.
 pub enum TlsSource<'a> {
     Element(Option<&'a SslInfo>),
-    Server(&'a TargetServerRecord),
+    Server(&'a TargetServer),
 }
 
 /// The host of an absolute URL, without the port.
@@ -32,13 +32,9 @@ pub async fn options(
     ctx: &MessageContext,
     services: &Services,
 ) -> Result<Option<TlsOptions>, String> {
-    let parsed;
     let (info, default_on) = match source {
         TlsSource::Element(info) => (info, url.starts_with("https://")),
-        TlsSource::Server(server) => {
-            parsed = server.ssl.as_ref().map(SslInfo::from_json).transpose()?;
-            (parsed.as_ref(), server.tls)
-        }
+        TlsSource::Server(server) => (server.ssl.as_deref(), server.tls),
     };
     let Some(info) = info.filter(|info| info.enabled(ctx, default_on)) else {
         return Ok(None);

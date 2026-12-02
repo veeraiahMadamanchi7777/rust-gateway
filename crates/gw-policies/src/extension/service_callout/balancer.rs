@@ -3,7 +3,7 @@
 
 use gw_core::ConfigError;
 use gw_core::Services;
-use gw_domain::TargetServerRecord;
+use gw_domain::TargetServer;
 use gw_kit::ElementReader;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use tokio::sync::OnceCell;
@@ -33,7 +33,7 @@ pub struct Balancer {
     turn: AtomicUsize,
     /// The servers' records, read from the store on the first call. A
     /// change to a target server rebuilds the deployment and this policy.
-    records: OnceCell<Vec<TargetServerRecord>>,
+    records: OnceCell<Vec<TargetServer>>,
 }
 
 fn algorithm(load_balancer: ElementReader<'_>) -> Result<Algorithm, ConfigError> {
@@ -80,18 +80,18 @@ impl Balancer {
         })
     }
 
-    async fn records(&self, services: &Services) -> Result<&[TargetServerRecord], String> {
+    async fn records(&self, services: &Services) -> Result<&[TargetServer], String> {
         let load = || async {
             let mut records = Vec::new();
             for member in &self.members {
-                records.push(TargetServerRecord::load(services, &member.name).await?);
+                records.push(TargetServer::load(services, &member.name).await?);
             }
             Ok::<_, String>(records)
         };
         self.records.get_or_try_init(load).await.map(Vec::as_slice)
     }
 
-    fn in_rotation(&self, index: usize, records: &[TargetServerRecord]) -> bool {
+    fn in_rotation(&self, index: usize, records: &[TargetServer]) -> bool {
         let member = &self.members[index];
         let failed_out =
             self.max_failures > 0 && member.failures.load(Ordering::Relaxed) >= self.max_failures;
@@ -128,7 +128,7 @@ impl Balancer {
     pub async fn attempts<'a>(
         &'a self,
         services: &Services,
-    ) -> Result<Vec<(usize, &'a TargetServerRecord)>, String> {
+    ) -> Result<Vec<(usize, &'a TargetServer)>, String> {
         let records = self.records(services).await?;
         let usable = |fallback: bool| -> Vec<usize> {
             let all = 0..self.members.len();
