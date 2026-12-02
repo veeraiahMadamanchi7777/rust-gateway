@@ -19,26 +19,47 @@ const REDIS: [&str; 13] = [
     "redis_connect_timeout", "redis_read_timeout", "redis_send_timeout",
 ];
 
-fn identifier(cfg: &mut Fields) -> Result<String, Skip> {
-    match cfg.string("limit_by").as_deref().unwrap_or("consumer") {
-        "consumer" => Ok("developer.app.name".into()),
-        "credential" => Ok("client_id".into()),
-        "ip" => Ok("client.ip".into()),
-        "service" => Ok("apiproxy.name".into()),
+/// The Quota identifier for Kong's `limit_by` (or `identifier`, read from `field`).
+pub(super) fn identifier(cfg: &mut Fields, out: &mut Out, field: &str) -> Result<String, Skip> {
+    let by = match cfg.string(field).as_deref().unwrap_or("consumer") {
+        "consumer" => "developer.app.name".to_string(),
+        "credential" => "client_id".into(),
+        "ip" => return Ok("client.ip".into()),
+        "service" => return Ok("apiproxy.name".into()),
         "header" => match cfg.string("header_name") {
-            Some(header) => Ok(format!("request.header.{header}")),
-            None => Err(Skip::because("limit_by header names no header_name")),
+            Some(header) => {
+                out.approximated("calls without the header share one counter, where Kong counts each by the caller's address");
+                return Ok(format!("request.header.{header}"));
+            }
+            None => return Err(Skip::because(format!("{field} header names no header_name"))),
         },
-        other => Err(Skip::because(format!("limit_by `{other}` is not translated"))),
+        other => return Err(Skip::because(format!("{field} `{other}` is not translated"))),
+    };
+    Ok(or_ip(out, &by))
+}
+
+/// Kong counts by the caller's address when there is no consumer or
+/// credential (handler.lua: `identifier or get_forwarded_ip()`):
+/// a variable that holds `by`, or else `client.ip`.
+fn or_ip(out: &mut Out, by: &str) -> String {
+    const ID: &str = "kong.ratelimit.identifier";
+    for (condition, source) in [(format!("{by} != null"), by), (format!("{by} = null"), "client.ip")] {
+        out.policy_if(Stage::Traffic, "AssignMessage", condition, |p| {
+            let assign = p.child("AssignVariable");
+            assign.child("Name").text(ID);
+            assign.child("Ref").text(source);
+        });
     }
+    ID.into()
 }
 
 pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     cfg.defaults(&[("fault_tolerant", "true"), ("sync_rate", "-1"), ("error_code", "429")]);
     cfg.defaults(&[("error_message", "API rate limit exceeded"), ("path", "null")]);
-    let id = identifier(cfg)?;
+    let id = identifier(cfg, out, "limit_by")?;
     let shared = cfg.string("policy").is_some_and(|p| p != "local");
     cfg.covered(&REDIS);
+    cfg.covered(&["partials"]); // a linked partial holds Redis settings
     if cfg.string("policy").as_deref() == Some("redis") {
         out.approximated("the counters are in the gateway's own store; Kong's Redis settings are not used");
     }

@@ -4,10 +4,13 @@
 //! the jumps in `jumps/`.
 
 mod consumers;
+mod credentials;
 mod entities;
 pub mod jumps;
+mod meta;
 mod plugins;
 mod routes;
+mod service_target;
 mod services;
 mod upstreams;
 mod url;
@@ -33,6 +36,8 @@ pub(crate) struct Reading {
     pub service_refs: BTreeMap<String, String>,
     /// Consumer names and ids to names.
     pub consumer_refs: BTreeMap<String, String>,
+    /// `_plugin_configs`: configurations plugins name with `_config`.
+    pub plugin_configs: serde_json::Map<String, Value>,
 }
 
 impl Reading {
@@ -41,6 +46,10 @@ impl Reading {
         self.raw_plugins.extend(found);
     }
 }
+
+/// The key value map of the consumers' groups: app name to its groups as
+/// Kong sends them in X-Consumer-Groups (`admin, anon`).
+pub const ACL_GROUPS: &str = "kong-acl-groups";
 
 /// A Kong name that can name an API proxy.
 pub(crate) fn valid_name(name: &str) -> bool {
@@ -103,16 +112,14 @@ fn report_upstreams(cx: &mut Reading) {
 pub fn read(doc: &Value) -> Result<(Export, Report), String> {
     let mut fields = Fields::new(doc);
     format(&mut fields)?;
-    fields.covered(&["_info", "_workspace", "_transform", "_konnect"]);
     let mut cx = Reading::default();
+    meta::root(&mut fields, &mut cx);
     read_upstreams(&mut fields, &mut cx);
     let services = list(&mut fields, "services");
     let routes = list(&mut fields, "routes");
     entities::services(&services, routes, &mut cx);
     report_upstreams(&mut cx);
-    for consumer in list(&mut fields, "consumers") {
-        consumers::read(&consumer, &mut cx);
-    }
+    consumers::read_all(&mut fields, &mut cx);
     let top = list(&mut fields, "plugins");
     entities::top_level_plugins(&top, &mut cx);
     entities::plugins(&mut cx);

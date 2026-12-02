@@ -1,7 +1,6 @@
 //! Kong upstreams and their targets: target servers behind a load
 //! balancer. A service uses one when its host is the upstream's name.
 
-use crate::fields::Fields;
 use crate::model::{Algorithm, Server, Servers};
 use crate::report::Entry;
 use serde_json::Value;
@@ -13,7 +12,7 @@ pub struct Upstream {
 }
 
 fn server(target: &Value, notes: &mut Vec<String>) -> Option<Server> {
-    let mut fields = Fields::new(target);
+    let mut fields = super::meta::entity(target);
     fields.covered(&["id", "tags", "upstream", "created_at"]);
     let text = fields.string("target")?;
     let weight = fields.int("weight").unwrap_or(100);
@@ -60,7 +59,7 @@ fn health_notes(checks: &Value, notes: &mut Vec<String>) {
 
 /// One upstream; `None`, with the reason, when it cannot be translated.
 pub fn read(value: &Value) -> Result<(String, Upstream), Entry> {
-    let mut fields = Fields::new(value);
+    let mut fields = super::meta::entity(value);
     fields.covered(&["id", "tags", "created_at", "slots"]);
     fields.defaults(&[("hash_on", "none"), ("hash_fallback", "none")]);
     fields.defaults(&[("hash_on_cookie_path", "/"), ("use_srv_name", "false")]);

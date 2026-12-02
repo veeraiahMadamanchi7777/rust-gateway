@@ -49,3 +49,11 @@ fn a_source_gateway_citation_is_a_source_for_a_kit_scenario() {
     let feature = "Feature: K\n  # MuleSoft: policies-included-cors.adoc\n  Scenario: a\n\n  # Kong: plugins/cors\n  Scenario: b\n\n  # MuleSoft:\n  Scenario: c\n";
     assert_eq!(unsourced_in("f", feature), ["f: Scenario: c"]);
 }
+
+#[test]
+fn an_import_scenario_may_cite_the_source_gateways_documentation() {
+    let kong = "Feature: K\n  # Kong: app/_kong_plugins/cors/index.md\n  Scenario: a\n";
+    assert!(unsourced_in("f", kong).is_empty());
+    let other = "Feature: K\n  # Nginx: somewhere\n  Scenario: a\n";
+    assert_eq!(unsourced_in("f", other), ["f: Scenario: a"]);
+}

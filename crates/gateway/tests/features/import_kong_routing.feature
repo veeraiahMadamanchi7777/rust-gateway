@@ -1,14 +1,11 @@
 # `rust-gateway import kong` reads a decK declarative file (format 3.0).
-# Each scenario names the Kong page its expected values come from. The
-# Kong documentation could not be read from the build environment
-# (docs.konghq.com is not on its network allowlist), so every scenario
-# is written from Kong's documented behaviour as known, and tagged.
+# Expected values are from Kong's code (Kong/kong: the plugin's schema.lua and handler.lua,
+# kong/db/schema/entities/) and its documentation source (Kong/developer.konghq.com), cited
+# above each scenario.
 Feature: import kong translates services, routes and upstreams
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/ (strip_path)
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/services/ (url)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; strip_path defaults to true and removes the matched prefix
+  # Kong: app/_gateway_entities/route.md (strip_path: "it should **not** include the matched part of the URL path in the upstream request's URL")
+  # Kong: kong/db/schema/entities/routes.lua (strip_path defaults to true)
   Scenario: A route's path prefix is removed before the call to the service's URL
     Given this Kong export:
       """
@@ -30,9 +27,7 @@ Feature: import kong translates services, routes and upstreams
     Then the response status is 200
     And the gateway called the URL "https://orders.internal.example.com/v1/42"
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/ (strip_path)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; with strip_path false the whole request path follows the service path
+  # Kong: app/_gateway_entities/route.md (path_handling v0: service path /s, route path /fv0, strip_path false, request /fv0/req: upstream path /s/fv0/req)
   Scenario: With strip_path false the route's path is kept
     Given this Kong export:
       """
@@ -56,9 +51,8 @@ Feature: import kong translates services, routes and upstreams
     Then the response status is 200
     And the gateway called the URL "https://orders.internal.example.com:443/v1/orders/42"
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/ (methods)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; a call no route matches gets 404 "no Route matched with those values"
+  # Kong: app/gateway/routing/traditional.md (HTTP method: a route with methods takes only those)
+  # Kong: kong/runloop/handler.lua (404 "no Route matched with those values")
   Scenario: A route limited to some methods does not take the others
     Given this Kong export:
       """
@@ -82,9 +76,7 @@ Feature: import kong translates services, routes and upstreams
     And the response body contains "no Route matched with those values"
     And the backend received 1 request
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/ (paths, priority)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; routes of one service on different paths all reach it, the longest prefix first
+  # Kong: app/gateway/routing/traditional.md (Path: "the longest paths get evaluated first")
   Scenario: Routes on different paths become one proxy
     Given this Kong export:
       """
@@ -109,9 +101,7 @@ Feature: import kong translates services, routes and upstreams
     Then the response status is 200
     And the gateway called the URL "https://orders.internal.example.com/8"
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/ (top-level routes naming their service)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; decK writes routes at the top level with `service`
+  # Kong: kong/db/schema/entities/routes.lua (service: "The Service this Route is associated to")
   Scenario: A route declared at the top level belongs to the service it names
     Given this Kong export:
       """
@@ -125,9 +115,7 @@ Feature: import kong translates services, routes and upstreams
     And I send GET /orders
     Then the response status is 200
 
-  # Kong: docs.konghq.com/gateway/latest/how-kong-works/load-balancing/ (upstreams, targets, weights)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; a service whose host names an upstream is balanced over its targets by weight
+  # Kong: app/_gateway_entities/upstream.md (Round-robin: "The round-robin algorithm is done in a weighted manner")
   Scenario: An upstream with weighted targets becomes target servers and a load balancer
     Given this Kong export:
       """
@@ -157,9 +145,7 @@ Feature: import kong translates services, routes and upstreams
     Then the response status is 200
     And the backend received a request with path "/api/3"
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/expressions/ (regex paths start with ~)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; a path starting with ~ is a regular expression
+  # Kong: app/gateway/routing/traditional.md (Using regex in paths: "For a path to be considered a regular expression, it must be prefixed with a `~`")
   Scenario: A route with a regular expression path is not translated
     Given this Kong export:
       """
@@ -179,9 +165,7 @@ Feature: import kong translates services, routes and upstreams
     And the import exit code is 1
     And every imported bundle passes migrate-check
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/services/ (retries, timeouts)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; timeouts are in milliseconds and retries has no Apigee equivalent
+  # Kong: kong/db/schema/entities/services.lua (connect_timeout, read_timeout in milliseconds, 60000 by default; retries, 5 by default)
   Scenario: Timeouts become target properties and retries is named as approximated
     Given this Kong export:
       """
@@ -202,9 +186,7 @@ Feature: import kong translates services, routes and upstreams
     And the imported file "orders/apiproxy/targets/default.xml" contains '<Property name="connect.timeout.millis">5000</Property>'
     And every imported bundle passes migrate-check
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/ (hosts)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; a route with hosts takes only calls whose Host header is one of them
+  # Kong: app/gateway/routing/traditional.md (Host header: a route with hosts takes the calls whose Host header is one of them)
   Scenario: A route's hosts become a condition, and the report asks for the hostnames
     Given this Kong export:
       """
@@ -225,8 +207,8 @@ Feature: import kong translates services, routes and upstreams
     And I send GET /orders/1
     Then the response status is 404
 
-  @assumed
-  # Assumed: an export with a format this kit does not read is refused rather than guessed at
+  # The kit's rule: an export with a format this kit does not read is refused rather than guessed at
+  @gateway-only
   Scenario: An export that is not a decK file is refused
     Given this Kong export:
       """
@@ -235,9 +217,7 @@ Feature: import kong translates services, routes and upstreams
     When I import it
     Then the import fails
 
-  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/ (matching priorities: the longest path first, then the other routes)
-  @assumed
-  # Assumed: Kong docs not reachable from the build environment; a call the longest-path route does not take may still match a route with a shorter path
+  # Kong: app/gateway/routing/traditional.md (Route priority: routes are tried in order; "`A`'s longest path is longer than `B`'s longest path" breaks ties, so a call the longer route does not match is matched by the next)
   Scenario: A call the longer route does not take falls back to the shorter one
     Given this Kong export:
       """

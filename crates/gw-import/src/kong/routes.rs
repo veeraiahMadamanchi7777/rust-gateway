@@ -21,13 +21,56 @@ fn literal(path: &str) -> bool {
 fn defaults(fields: &mut Fields) {
     fields.covered(&["tags", "created_at", "updated_at", "service"]);
     fields.defaults(&[("strip_path", "true"), ("preserve_host", "false")]);
-    fields.defaults(&[("regex_priority", "0"), ("path_handling", "v0")]);
-    fields.defaults(&[("https_redirect_status_code", "426")]);
+    fields.defaults(&[("path_handling", "v0")]);
+    // It orders routes with regular expression paths, which are not translated.
+    fields.covered(&["regex_priority"]);
+    fields.defaults(&[("priority", "0")]);
     fields.defaults(&[
         ("request_buffering", "true"),
         ("response_buffering", "true"),
     ]);
-    fields.defaults(&[("protocols", r#"["http","https"]"#)]);
+}
+
+/// The route's protocols: refused without HTTP and HTTPS, a difference
+/// with one of them only. `https_redirect_status_code` is what Kong
+/// answers when only the protocol does not match, so it matters then only.
+fn protocols(fields: &mut Fields, label: &str) -> Result<Option<String>, Entry> {
+    let list = fields.strings("protocols").unwrap_or_default();
+    let status = fields.int("https_redirect_status_code").unwrap_or(426);
+    let has = |p: &str| list.is_empty() || list.iter().any(|l| l == p);
+    match (has("http"), has("https")) {
+        (true, true) => Ok(None),
+        (false, true) => Ok(Some(format!(
+            "Kong takes HTTPS calls only on this route and answers a plain HTTP call with \
+             {status}; here it takes both: serve the environment over HTTPS only"
+        ))),
+        (true, false) => Ok(Some(
+            "Kong takes plain HTTP calls only on this route; here it takes HTTPS calls too".into(),
+        )),
+        (false, false) => {
+            let quoted: Vec<String> = list.iter().map(|p| format!("`{p}`")).collect();
+            let reason = format!(
+                "it takes {} calls only, which this gateway does not serve",
+                quoted.join(", ")
+            );
+            Err(Entry::not_translated(label, reason))
+        }
+    }
+}
+
+/// A route of the expressions router matches by its expression alone.
+fn expression(fields: &mut Fields, label: &str) -> Result<(), Entry> {
+    match fields.string("expression") {
+        Some(expression) => Err(Entry::not_translated(
+            label,
+            format!(
+                "it is a route of Kong's expressions router (`{expression}`), which is not \
+                 translated: add a conditional flow for it by hand; until then, its calls go \
+                 to whichever translated route takes them, with that route's plugins"
+            ),
+        )),
+        None => Ok(()),
+    }
 }
 
 fn paths(fields: &mut Fields, label: &str) -> Result<Vec<String>, Entry> {
@@ -52,13 +95,21 @@ fn name(fields: &mut Fields, service: &str, index: usize) -> String {
     own.unwrap_or_else(|| format!("{service}-route-{}", index + 1))
 }
 
+/// The name a route has or is given, before it is read.
+pub fn name_of(value: &Value, service: &str, index: usize) -> String {
+    let own = value["name"].as_str().map(str::to_string);
+    own.unwrap_or_else(|| format!("{service}-route-{}", index + 1))
+}
+
 /// One route of `service`; the `index` names it when it has no name.
 pub fn read(value: &Value, service: &str, index: usize) -> Result<RouteRead, Entry> {
-    let mut fields = Fields::new(value);
+    let mut fields = super::meta::entity(value);
     defaults(&mut fields);
     let id = fields.string("id");
     let name = name(&mut fields, service, index);
     let label = format!("route `{name}`");
+    expression(&mut fields, &label)?;
+    let protocol_note = protocols(&mut fields, &label)?;
     let paths = paths(&mut fields, &label)?;
     let mut methods = fields.strings("methods").unwrap_or_default();
     methods.iter_mut().for_each(|m| *m = m.to_uppercase());
@@ -67,6 +118,7 @@ pub fn read(value: &Value, service: &str, index: usize) -> Result<RouteRead, Ent
         .iter()
         .map(|h| format!("add `{h}` to the environment group's hostnames"))
         .collect();
+    notes.extend(protocol_note);
     let plugins = fields.value("plugins").unwrap_or_default();
     let route = Route {
         name,
