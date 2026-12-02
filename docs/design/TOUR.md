@@ -34,7 +34,7 @@ Each crate may only use the ones above it in this list.
 | `gw-policies` | The policies, by family: `traffic/`, `security/`, `mediation/`, `extension/`. `supported/` lists what each one reads. | `src/lib.rs` (`register_all`), then one small policy |
 | `gw-runtime` | The data plane: listener, router, flow engine, targets, observers, the feed follower. | `src/engine/exchange.rs` |
 | `gw-control` | The loader that turns stored records into a deployment spec. | `src/loader/mod.rs` |
-| `gw-mgmt` | The management REST API (Apigee's paths), one file per resource. | `src/resources/mod.rs` |
+| `gw-mgmt` | The management REST API (Apigee's paths), one file per resource, in folders by area (`developer_apps/`, `tls/`, `proxies/`, ...). | `src/resources/mod.rs` |
 | `gateway` | The binary and the wiring: which adapters, which observers, which commands. | `src/instance.rs`, `src/main.rs` |
 | `gw-testkit`, `gw-bdd` | Test helpers; the Cucumber harness and step library. | `gw-bdd/src/world.rs` |
 
@@ -62,7 +62,7 @@ the response, named messages, flow variables, and `services()` for the ports.
 ## Follow a deployment
 
 1. `rust-gateway deploy` or any Apigee tool calls the management API
-   (`gw-mgmt/src/resources/bundles.rs`, `deployments.rs`), which writes records to the
+   (`gw-mgmt/src/resources/proxies/bundles.rs`, `deployments.rs`), which writes records to the
    `EntityStore` and the bundle zip to the `BlobStore`.
 2. Every store write is announced on the `ChangeFeed`.
 3. In each instance, `gw-runtime/src/feed.rs` (`FeedSubscriber`) receives the change and
