@@ -71,7 +71,7 @@ impl Moment {
             second_of_day: local.rem_euclid(86_400),
             millis: epoch_millis.rem_euclid(1000),
             offset,
-            zone: zone.abbreviation(epoch_seconds).to_string(),
+            zone: zone.abbreviation(epoch_seconds),
         }
     }
 

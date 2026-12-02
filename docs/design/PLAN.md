@@ -82,9 +82,7 @@ None of these changes behaviour unless the row says so. One commit each.
 
 | # | Item | REVIEW.md | Behaviour |
 |---|---|---|---|
-| R5.7 | Layout, the rest (the conventions are in TOUR.md; `jwt/jwe/`, `jwt/generate/` and `deployment/builder/` are done; `StoreLoader`'s impls are all in `gw-control/src/loader/`): split `gw-mgmt/src/resources/` into `apps/` and `keystores/` | 12 | none |
 | R5.9 | The rest (`MessageReach`, `ResponseFrom` and `parse_exact` are collapsed to one rule each): make `MessageContext.response` an `Option`, so "the response exists" is no longer guessed from a default message. It touches about 140 uses, many in files `claude/phase-a` edits: do it after that merge | 8 | only an all-default response written early |
-| R5.10 | The rest (`HttpError::Tls` / `TooBig` and `AssignVariable` sharing the resource `Arc` are done): the management API using the `Clock` port (`gw_domain::records::now_millis`, `gw-mgmt/src/ids.rs`, `alias_info.rs`, `alias_pem.rs`, `debug_store.rs`) so scenario time moves `createdAt` and certificate checks; after merging `claude/phase-a`, which edits the alias and debug files | 14 | none |
 
 Prompt: `Phase R5 of docs/design/PLAN.md, items <numbers>. Read the REVIEW.md finding
 named in each row and confirm it in the code first. R5.9: list every behaviour difference
@@ -125,16 +123,11 @@ B7: report the options and their cost only; build nothing.`
 
 C-traffic is done (C4's two faults are documented as not applicable).
 
-**C-rest**
-
-| # | Item | Where | Apigee page |
-|---|---|---|---|
-| C8 | AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets and `gw-kit`; AccessControl `IgnoreTrueClientIPHeader` is done) | `gw-kit/src/message/message_mutator/assign_variable.rs` | `reference/policies/assign-message-policy` |
-| C10 | JavaScript: IANA time zones in `crypto.dateFormat` (needs `gw-kit`; `<SSLInfo>` for `httpClient` and `apigee.edge.flowhook.name` are done) | `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |
-| C11 | The remaining `supported` tables written as paths (the matching takes path entries; MessageLogging and JavaScript are converted) | `crates/gw-policies/src/supported/` | MIGRATION.md |
+**C-rest**: done (C6 AppGroup keys and AccessEntity, C7, C8 `PropertySetRef`, C9, C10
+time zones, C11 supported tables as element paths).
 
 Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and
-`Phase C-rest of docs/design/PLAN.md, items C6 to C11 in order.`
+(C-rest is done.)
 
 ## Phase D: analytics and the deployment branch (about 1 hour)
 

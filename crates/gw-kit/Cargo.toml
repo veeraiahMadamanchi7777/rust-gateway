@@ -27,6 +27,8 @@ josekit = { version = "0.11", default-features = false, features = [
 pkcs8 = { version = "0.11", features = ["encryption", "pem", "std"] }
 spki = { version = "0.8", features = ["std"] }
 x509-cert = "0.3"
+# IANA time zones (crypto.dateFormat), with the tz database built in.
+jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-bundle-always"] }
 
 [dev-dependencies]
 gw-testkit.workspace = true

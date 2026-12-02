@@ -11,10 +11,7 @@ use std::sync::Arc;
 /// Elements Apigee documents that this gateway cannot honour, refused by
 /// name so a bundle using them is not deployed to behave differently:
 /// `(parent, child)`.
-const NOT_SUPPORTED: [(&str, &str); 2] = [
-    ("AssignVariable", "PropertySetRef"),
-    ("Set", "Authentication"),
-];
+const NOT_SUPPORTED: [(&str, &str); 1] = [("Set", "Authentication")];
 
 /// The action an element describes, or `None` when it is not an action.
 pub fn action(

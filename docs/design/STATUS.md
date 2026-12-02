@@ -103,6 +103,10 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 ## Management API
 
+- Timestamps (`createdAt`, `lastModifiedAt`, key `issuedAt`, deployment start), certificate
+  expiry checks, self-signed `notBefore` and debug session timeouts read the gateway's
+  `Clock` port, like the data plane.
+
 - Apigee's paths and shapes (verified against the Apigee REST reference): proxy and shared
   flow import, revisions, deploy and undeploy, deployment lists; environments (update,
   properties, `Operation` answers); environment groups and attachments; flow hooks; target
@@ -212,14 +216,16 @@ Policies
   `message_logging::trust_also`. `BufferMessage` and file rotation are Apigee Edge
   elements the current page does not document; they are not acted on. Lines are dropped
   when the buffer of 2500 is full.
-- JavaScript: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, E4X syntax, and time zones
-  beyond UTC, fixed offsets and the US zones in `crypto.dateFormat` (needs `gw-kit`).
+- JavaScript: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, E4X syntax. `crypto.dateFormat`
+  takes UTC, GMT offsets, the short US IDs and every region ID of the built-in tz database;
+  an unknown ID is an error, where Java falls back to GMT.
   The policy's `<SSLInfo>` applies to every `httpClient` call to an `https` URL, resolved
   per request against the environment's records.
-- Not acted on and reported by `migrate-check`: AssignMessage
-  `AssignVariable/PropertySetRef` (needs `gw-kit`), a disabled Syslog `SSLInfo` block.
-- The `supported` tables accept path entries; MessageLogging and JavaScript use them, the
-  other tables still match by element name (see `MIGRATION.md`).
+- Not acted on and reported by `migrate-check`: a disabled Syslog `SSLInfo` block.
+- Property sets are read by AssignMessage `<PropertySetRef>` only; `propertyset.{name}.{key}`
+  flow variables are not resolved.
+- Every `supported` table is written as element paths from the policy root, so an element
+  read in one place is reported where it appears anywhere else (see `MIGRATION.md`).
 
 Management API
 

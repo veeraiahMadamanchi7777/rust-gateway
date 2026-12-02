@@ -783,7 +783,7 @@ Feature: RaiseFault
       And the response body is "kept"
 
     @gateway-only
-    Scenario: A fault response with PropertySetRef is refused at deployment
+    Scenario: A fault response with PropertySetRef is deployed
       Given this policy XML:
         """
         <RaiseFault name="RF-PropSet">
@@ -796,9 +796,7 @@ Feature: RaiseFault
         </RaiseFault>
         """
       And a proxy "rf" with base path "/rf" that runs "RF-PropSet" on the request
-      When I deploy the inline bundle to "test"
-      Then the deployment is refused
-      And the deployment error mentions "PropertySetRef"
+      Given the inline bundle is deployed to "test"
 
     @gateway-only
     Scenario: migrate-check reports the policy of the element reference as supported

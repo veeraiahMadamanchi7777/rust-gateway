@@ -9,6 +9,7 @@ mod fields;
 mod parse;
 mod payload;
 mod picks;
+mod property_set;
 mod remove;
 mod selection;
 mod set;

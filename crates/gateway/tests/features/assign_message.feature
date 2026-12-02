@@ -637,7 +637,7 @@ Feature: AssignMessage: the documented samples, unresolved variables and errors
   Rule: What this gateway does not do is refused by name
 
     @gateway-only
-    Scenario: AssignVariable with PropertySetRef is refused at deployment
+    Scenario: AssignVariable with PropertySetRef is deployed
       Given this policy XML:
         """
         <AssignMessage async="false" continueOnError="false" enabled="true" name="assignMessage">
@@ -650,13 +650,10 @@ Feature: AssignMessage: the documented samples, unresolved variables and errors
         </AssignMessage>
         """
       And a proxy "am" with base path "/am" that runs "assignMessage" on the request
-      When I deploy the inline bundle to "test"
-      Then the deployment is refused
-      And the deployment error mentions "PropertySetRef"
-      And the deployment error mentions "assignMessage"
+      Given the inline bundle is deployed to "test"
 
     @gateway-only
-    Scenario: migrate-check lists a policy with PropertySetRef as unsupported
+    Scenario: migrate-check lists a policy with PropertySetRef as supported
       Given this policy XML:
         """
         <AssignMessage name="AM-PropSet">
@@ -668,9 +665,7 @@ Feature: AssignMessage: the documented samples, unresolved variables and errors
         """
       And a proxy "am" with base path "/am" that runs "AM-PropSet" on the request
       When I run migrate-check on the inline bundle
-      Then the migration report lists "AM-PropSet" as "unsupported"
-      And the migration report mentions "PropertySetRef"
-      And the migrate-check exit code is 1
+      Then the migration report lists "AM-PropSet" as "supported"
 
     @gateway-only
     Scenario: Set with Authentication is refused at deployment

@@ -190,7 +190,8 @@ Files: `javascript_policy.feature`, `javascript_object_model.feature`, `javascri
 | `properties` (the JS-1 and JS-2 examples), read-only between requests | covered (read-only `@assumed`): `javascript_object_model.feature` |
 | `print()` (the debug example) | covered (output kept in `javascript.{policy}.print`, `@assumed`: no Debug tool) |
 | `crypto.getSHA1`, `getSHA256`, `getSHA512`, `getMD5`, `getHash`, `update`, `digest`, `digest64`; the crypto sample | covered: `javascript_object_model.feature` |
-| `crypto.dateFormat(format, [timezone], [time])` with the page's patterns | covered: `javascript_object_model.feature` (zones: UTC, GMT offsets, US zones) |
+| `crypto.dateFormat(format, [timezone], [time])` with the page's patterns | covered: `javascript_object_model.feature` (zones: UTC, GMT offsets, US zones, every tz database region ID) |
+| `crypto.dateFormat` with a tz database region ID (`Europe/London`, `Asia/Kolkata`) | covered: `javascript_object_model.feature` |
 | `httpClient.get`, `send`, `Request`, the exchange (`isComplete`, `waitForComplete`, `isSuccess`, `isError`, `getResponse`, `getError`), callbacks, parallel requests | covered: `javascript_httpclient.feature` |
 | 4xx/5xx is not an `isError()`; a refused connection is | covered: `javascript_httpclient.feature` |
 | `Request(url, verb, headers, body)`; waiting counts towards `timeLimit` | covered (`@assumed`): `javascript_httpclient.feature` |
@@ -511,8 +512,12 @@ Generated from the scenarios: one row per scenario, titled by the behaviour it p
 | An AssignVariable without a Name is refused with InvalidVariableName | covered: `assign_message.feature` |
 | An AssignVariable with an empty Name is refused with InvalidVariableName | covered: `assign_message.feature` |
 | A payload that cannot be read as a message template is refused with InvalidPayload | covered (assumed): `assign_message.feature` |
-| AssignVariable with PropertySetRef is refused at deployment | covered (gateway-only): `assign_message.feature` |
-| migrate-check lists a policy with PropertySetRef as unsupported | covered (gateway-only): `assign_message.feature` |
+| AssignVariable with PropertySetRef is deployed | covered (gateway-only): `assign_message.feature` |
+| migrate-check lists a policy with PropertySetRef as supported | covered (gateway-only): `assign_message.feature` |
+| PropertySetRef reads the set and key named by request headers (Example 1) | covered: `property_set_ref.feature` |
+| PropertySetRef reads a property set stored in the environment | covered: `property_set_ref.feature` |
+| Value takes precedence over PropertySetRef | covered: `property_set_ref.feature` |
+| A missing key assigns nothing when unresolved variables are ignored | covered (assumed): `property_set_ref.feature` |
 | Set with Authentication is refused at deployment | covered (gateway-only): `assign_message.feature` |
 | A policy that uses only what the gateway reads is reported as supported | covered (gateway-only): `assign_message.feature` |
 | Add/Headers adds a header to the request sent to the target | covered: `assign_message_add_set.feature` |
@@ -645,7 +650,7 @@ Generated from the scenarios: one row per scenario, titled by the behaviour it p
 | A RaiseFault XML payload is sent as written | covered (assumed): `payload_content.feature` |
 | The payload is the same from the YAML form of the bundle | covered (gateway-only): `payload_content.feature` |
 | The payload is the same after YAML and back to XML | covered (gateway-only): `payload_content.feature` |
-| `<AssignVariable><PropertySetRef>` | not-supported: refused at deployment by name (scenario above) |
+| `<AssignVariable><PropertySetRef>` | supported: `properties/{name}.properties` from the proxy, then the environment (Java properties syntax) |
 | `<Set><Authentication>` (Google access / ID tokens) | not-supported: refused at deployment by name (scenario above) |
 | `<Set><Version>` / `<Copy><Version>` change the HTTP version spoken to the backend | not-supported: the version is kept as the `<message>.version` flow variable only |
 | `request.header.NAME.N`, `.values`, `.values.count` read in templates | not-covered: read by `gw-core` built-in variables, outside this branch |
@@ -681,7 +686,7 @@ Generated from the scenarios: one row per scenario, titled by the behaviour it p
 | Set/Payload inserts variables with variablePrefix and variableSuffix, or with curly braces | covered: `raise_fault.feature` |
 | Set/ReasonPhrase sets the reason phrase of the fault response | covered (assumed): `raise_fault.feature` |
 | Query parameters and a verb mean nothing on a fault response | covered: `raise_fault.feature` |
-| A fault response with PropertySetRef is refused at deployment | covered (gateway-only): `raise_fault.feature` |
+| A fault response with PropertySetRef is deployed | covered (gateway-only): `raise_fault.feature` |
 | migrate-check reports the policy of the element reference as supported | covered (gateway-only): `raise_fault.feature` |
 
 ## JSONToXML (`reference/policies/json-xml-policy`)
@@ -1371,3 +1376,10 @@ JSONThreatProtection, AssertCondition, the management API resources without a se
 | A Redis in cluster mode is refused | not-covered by a scenario: `crates/gw-store/tests/redis_cluster.rs` |
 | Named management tokens with roles | covered: `management_tokens.feature` |
 | `validate` fails what a deployment refuses; `convert` leaves no stale files | covered: `cli_tools.feature` |
+
+## Management API timestamps (`management_clock.feature`)
+
+| Behaviour | Status |
+|---|---|
+| A developer's createdAt and lastModifiedAt are the time it was written, by the gateway's clock | covered: `management_clock.feature` |
+| An API product's createdAt is the time it was created | covered: `management_clock.feature` |

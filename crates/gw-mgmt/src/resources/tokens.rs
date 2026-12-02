@@ -11,7 +11,7 @@ use crate::{ids, token_hash};
 use axum::extract::{Path, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use gw_control::records::{now_millis, org_key};
+use gw_control::records::org_key;
 use gw_core::ports::{EntityKind, Scope};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -57,7 +57,7 @@ async fn create(
     let token = ids::random(40);
     let record = TokenRecord {
         token_hash: token_hash::of(&token),
-        created_at: now_millis(),
+        created_at: s.now_text(),
         ..body
     };
     let key = org_key(&o, EntityKind::MgmtToken, &record.name);

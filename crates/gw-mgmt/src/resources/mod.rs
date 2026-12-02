@@ -1,50 +1,31 @@
-//! One file per management API resource.
+//! The management API resources, one file per resource, grouped by area. Every
+//! resource module is re-exported here, so `crate::resources::<module>` names it.
 
-pub mod alias_cert;
-pub mod alias_form;
-pub mod alias_info;
-pub mod alias_pem;
-pub mod alias_pkcs12;
-pub mod alias_self_signed;
-pub mod api_products;
-pub mod app_group_apps;
-pub mod app_group_keys;
-pub mod app_group_store;
-pub mod app_groups;
-pub mod app_key_update;
-pub mod app_keys;
-pub mod app_list;
-pub mod app_update;
-pub mod apps;
-pub mod attachments;
-pub mod attribute_owner;
-pub mod attributes;
-pub mod bundle_routes;
-pub mod bundles;
-pub mod caches;
-pub mod consumers;
-pub mod debug_data;
-pub mod debug_points;
-pub mod debug_sessions;
-pub mod debug_store;
-pub mod deployment_lists;
-pub mod deployment_reports;
-pub mod deployments;
-pub mod developer_list;
-pub mod developers;
-pub mod env_groups;
-pub mod environment_update;
-pub mod environments;
-pub mod flow_hooks;
-pub mod import_body;
-pub mod keystore_aliases;
-pub mod keystores;
-pub mod kvm_entries;
-pub mod kvm_scope;
-pub mod kvms;
-pub mod new_key;
-pub mod references;
-pub mod resource_files;
-pub mod target_servers;
+pub mod app_groups_api;
+pub mod catalog;
+pub mod debugging;
+pub mod developer_apps;
+pub mod environment;
+pub mod kvm;
+pub mod proxies;
+pub mod tls;
 pub mod tokens;
-pub mod view;
+
+pub use app_groups_api::{app_group_apps, app_group_keys, app_group_store, app_groups};
+pub use catalog::{
+    api_products, attribute_owner, attributes, consumers, developer_list, developers, view,
+};
+pub use debugging::{debug_data, debug_points, debug_sessions, debug_store};
+pub use developer_apps::{app_key_update, app_keys, app_list, app_update, apps, new_key};
+pub use environment::{
+    attachments, caches, env_groups, environment_update, environments, flow_hooks, resource_files,
+    target_servers,
+};
+pub use kvm::{kvm_entries, kvm_scope, kvms};
+pub use proxies::{
+    bundle_routes, bundles, deployment_lists, deployment_reports, deployments, import_body,
+};
+pub use tls::{
+    alias_cert, alias_form, alias_info, alias_pem, alias_pkcs12, alias_self_signed,
+    keystore_aliases, keystores, references,
+};
