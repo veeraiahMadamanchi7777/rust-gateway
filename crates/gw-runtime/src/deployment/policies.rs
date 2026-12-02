@@ -47,6 +47,11 @@ impl PolicySet {
         })
     }
 
+    /// Every policy built, for [`super::Deployment::announce`].
+    pub fn policies(&self) -> impl Iterator<Item = Arc<dyn Policy>> + '_ {
+        self.built.values().map(|b| b.policy.clone())
+    }
+
     pub fn step(&self, step: &Step) -> Result<CompiledStep, DeployError> {
         let built = self
             .built

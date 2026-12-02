@@ -8,7 +8,8 @@ mod store;
 use async_trait::async_trait;
 use config::Operation;
 use gw_core::ports::{EntityKey, EntityKind, Scope};
-use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
+use gw_core::Variables;
+use gw_core::{ConfigError, Deployed, Fault, MessageContext, Policy, PolicyDef, Services};
 use gw_kit::{ElementReader, FaultSpec, RefOrValue};
 use record::Entry;
 use std::sync::atomic::AtomicBool;
@@ -75,18 +76,26 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 
 impl KeyValueMapOperations {
     /// The record the map lives in; see `record.rs` for the layout.
-    fn key(&self, ctx: &MessageContext, org: &str, env: &str, map: &str) -> EntityKey {
-        let text = |name: &str| ctx.get(name).map(|v| v.to_string()).unwrap_or_default();
+    fn key(&self, org: &str, env: &str, (proxy, revision): (&str, &str), map: &str) -> EntityKey {
         let (scope, name) = match self.scope.as_str() {
             "organization" => (Scope::Organization, map.to_string()),
-            "apiproxy" => (Scope::Proxy(text("apiproxy.name")), map.to_string()),
-            "policy" => {
-                let name = format!("{map}.rev{}", text("apiproxy.revision"));
-                (Scope::Proxy(text("apiproxy.name")), name)
-            }
+            "apiproxy" => (Scope::Proxy(proxy.to_string()), map.to_string()),
+            "policy" => (
+                Scope::Proxy(proxy.to_string()),
+                format!("{map}.rev{revision}"),
+            ),
             _ => (Scope::Environment(env.to_string()), map.to_string()),
         };
         EntityKey::new(org, scope, EntityKind::KeyValueMap, &name)
+    }
+
+    fn store<'a>(&self, services: &'a Services, proxy: (&str, &str), map: &str) -> MapStore<'a> {
+        let (org, env) = (&services.organization, &services.environment);
+        MapStore {
+            services,
+            key: self.key(org, env, proxy, map),
+            ttl: self.ttl,
+        }
     }
 }
 
@@ -98,13 +107,25 @@ impl Policy for KeyValueMapOperations {
         if map.is_empty() {
             return Err(UNSUPPORTED_OPERATION.raise(ctx, &self.name, &[]));
         }
-        let key = self.key(ctx, &services.organization, &services.environment, &map);
-        let store = MapStore {
-            services: &services,
-            key,
-            ttl: self.ttl,
-        };
+        let text = |name: &str| ctx.get(name).map(|v| v.to_string()).unwrap_or_default();
+        let (proxy, revision) = (text("apiproxy.name"), text("apiproxy.revision"));
+        let store = self.store(&services, (&proxy, &revision), &map);
         let result = run::run(self, ctx, &store).await;
         result.map_err(|e| STORE_FAILED.raise(ctx, &self.name, &[&e]))
+    }
+
+    /// `<InitialEntries>` are written when the proxy is deployed.
+    async fn deployed(&self, at: &Deployed<'_>) -> Result<(), String> {
+        let seeds = !self.seeds.is_empty() && !self.must_exist;
+        let Some(map) = self.map.literal_value().filter(|_| seeds) else {
+            return Ok(());
+        };
+        let store = self.store(at.services, at.proxy.unwrap_or_default(), map);
+        store
+            .put(&self.seeds, true)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.seeded.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
     }
 }

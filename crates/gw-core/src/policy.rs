@@ -58,6 +58,21 @@ impl PolicyDef {
 #[async_trait]
 pub trait Policy: Send + Sync {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault>;
+
+    /// Called once when the deployment the policy belongs to goes into
+    /// service, before it takes traffic: the place for work Apigee does
+    /// at deployment (KeyValueMapOperations `<InitialEntries>`). A failure
+    /// is reported, not fatal; the policy may retry when it runs.
+    async fn deployed(&self, _at: &Deployed<'_>) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// Where a policy was deployed, for [`Policy::deployed`].
+pub struct Deployed<'a> {
+    pub services: &'a crate::Services,
+    /// The API proxy and its revision; `None` for a shared flow.
+    pub proxy: Option<(&'a str, &'a str)>,
 }
 
 /// Builds a runnable policy from its definition, reporting config mistakes.

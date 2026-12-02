@@ -132,7 +132,6 @@ Run it as two sessions, traffic first.
 | # | Item | Where | Apigee page |
 |---|---|---|---|
 | C4 | ResponseCache: `InvalidCacheResourceReference`, `CacheNotFound` (size limits done; these need R4's deployment context to know the environment's caches) | `traffic/cache/` | `reference/policies/response-cache-policy`, `api-platform/reference/limits` |
-| C5 | KeyValueMapOperations: `<InitialEntries>` written at deployment (needs a deploy-time hook on `Policy`, i.e. R4's deployment context) | `mediation/key_value_map_operations/`, the deployment builder | `reference/policies/key-value-map-operations-policy` |
 
 **C-rest**
 

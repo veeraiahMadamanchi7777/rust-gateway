@@ -63,6 +63,7 @@ impl FeedSubscriber {
             .build(&spec)
             .await
             .map_err(|e| LoadError(e.to_string()))?;
+        deployment.announce().await;
         Ok(FeedSubscriber {
             loader,
             builder,
@@ -105,8 +106,9 @@ impl FeedSubscriber {
         };
         let previous = self.handle.load();
         let built = self.builder.rebuild(&spec, &previous, &scope).await;
-        self.handle
-            .swap(built.map_err(|e| LoadError(e.to_string()))?);
+        let built = built.map_err(|e| LoadError(e.to_string()))?;
+        built.announce().await;
+        self.handle.swap(built);
         self.spec = spec;
         Ok(())
     }

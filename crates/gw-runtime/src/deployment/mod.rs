@@ -24,6 +24,8 @@ use std::sync::Arc;
 pub type ResponseHooks = Arc<[gw_core::ResponseFinalizer]>;
 
 /// Everything deployed to one environment, ready to serve requests.
+mod announce;
+
 pub struct Environment {
     pub organization: String,
     pub name: String,
@@ -38,6 +40,9 @@ pub struct Environment {
     pub tls: Arc<gw_domain::entities::TlsStores>,
     /// `features.SSLInfo.Enforce` of the environment, when set.
     pub ssl_enforce: Option<bool>,
+    /// Policies built for this environment that have not yet been told
+    /// they are deployed ([`Deployment::announce`]).
+    pub(crate) fresh: announce::Fresh,
 }
 
 /// One consistent view of every environment. Never changed after it is

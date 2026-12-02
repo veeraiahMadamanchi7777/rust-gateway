@@ -194,8 +194,6 @@ Policies
   (`InvalidRLPolicy` is checked against the API proxy's own Quota policies only).
 - ResponseCache: attachment limits, `InvalidCacheResourceReference` and `CacheNotFound` are
   not implemented (the two faults need the environment's caches at deployment).
-- KeyValueMapOperations: `<InitialEntries>` are written the first time the policy runs
-  after a deployment, not at the deployment itself.
 - JWT: nested signed-then-encrypted JWTs are not generated.
 - The API-key benchmark slowdown is parked;
   what was measured is in `benches/README.md`.

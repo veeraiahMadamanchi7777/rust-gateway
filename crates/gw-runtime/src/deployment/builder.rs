@@ -1,5 +1,6 @@
 //! Builds a `Deployment` from a spec, the policy registry and the ports.
 
+use super::announce::{Fresh, FreshPolicy};
 use super::compile;
 use super::compiled::{CompiledProxy, CompiledStep};
 use super::policies::PolicySet;
@@ -95,17 +96,17 @@ impl DeploymentBuilder {
             http: self.ports.http.clone(),
             tls: tls.clone(),
         };
-        let mut proxies = Vec::new();
+        let (mut proxies, mut fresh) = (Vec::new(), Vec::new());
         for proxy in &spec.proxies {
             let old = reuse.and_then(|(before, scope)| kept(before, scope, &spec.name, proxy));
             proxies.push(match old {
                 Some(old) => old,
-                None => Arc::new(self.proxy(org, &spec.name, proxy, &targets)?),
+                None => Arc::new(self.proxy(org, &spec.name, proxy, &targets, &mut fresh)?),
             });
         }
         let mut shared_flows = BTreeMap::new();
         for bundle in &spec.shared_flows {
-            let flow = self.shared_flow(org, &spec.name, bundle)?;
+            let flow = self.shared_flow(org, &spec.name, bundle, &mut fresh)?;
             shared_flows.insert(bundle.name.clone(), flow);
         }
         Ok(Arc::new_cyclic(|env| Environment {
@@ -119,6 +120,7 @@ impl DeploymentBuilder {
             response_hooks: self.response_hooks.clone(),
             tls,
             ssl_enforce,
+            fresh: Fresh::new(fresh),
         }))
     }
 
@@ -128,11 +130,17 @@ impl DeploymentBuilder {
         env: &str,
         proxy: &gw_bundle::ApiProxy,
         targets: &TargetContext,
+        fresh: &mut Vec<FreshPolicy>,
     ) -> Result<CompiledProxy, DeployError> {
         let bundle = format!("proxy {}", proxy.name);
         let policies = Arc::new(proxy.policies.clone());
         let context = DeployContext::proxy(org, env, &proxy.name, policies);
         let set = PolicySet::build(&bundle, &context, &self.registry)?;
+        let at = (proxy.name.clone(), proxy.revision.clone());
+        fresh.extend(set.policies().map(|policy| FreshPolicy {
+            proxy: Some(at.clone()),
+            policy,
+        }));
         compile::proxy(proxy, &set, targets)
     }
 
@@ -141,11 +149,17 @@ impl DeploymentBuilder {
         org: &str,
         env: &str,
         bundle: &SharedFlowBundle,
+        fresh: &mut Vec<FreshPolicy>,
     ) -> Result<Vec<CompiledStep>, DeployError> {
         let label = format!("shared flow {}", bundle.name);
         let policies = Arc::new(bundle.policies.clone());
         let context = DeployContext::shared_flow(org, env, policies);
         let set = PolicySet::build(&label, &context, &self.registry)?;
+        let made = set.policies().map(|policy| FreshPolicy {
+            proxy: None,
+            policy,
+        });
+        fresh.extend(made);
         let mut steps = Vec::new();
         for flow in &bundle.flows {
             steps.extend(set.steps(&flow.steps)?);

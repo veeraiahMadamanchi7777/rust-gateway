@@ -853,6 +853,31 @@ Feature: KeyValueMapOperations reads, writes and deletes key value map entries
       Then the management API JSON at "value" is "changed"
 
     # Apigee: reference/policies/key-value-map-operations-policy#InitialEntriesElement
+    Scenario: Initial entries are in the map once the proxy is deployed, before any request
+      Given this policy XML:
+        """
+        <KeyValueMapOperations name="KVM-Seed" mapIdentifier="seeded">
+          <InitialEntries>
+            <Entry>
+              <Key>
+                <Parameter>k1</Parameter>
+              </Key>
+              <Value>v1</Value>
+            </Entry>
+          </InitialEntries>
+          <Get assignTo="kvm.value">
+            <Key>
+              <Parameter>k1</Parameter>
+            </Key>
+          </Get>
+        </KeyValueMapOperations>
+        """
+      And a proxy "kvm" with base path "/kvm" that runs "KVM-Seed" on the request
+      And the inline bundle is deployed to "test"
+      When I call the management API GET /environments/test/keyvaluemaps/seeded/entries/k1
+      Then the management API JSON at "value" is "v1"
+
+    # Apigee: reference/policies/key-value-map-operations-policy#InitialEntriesElement
     # Apigee: reference/policies/key-value-map-operations-policy#MapName
     Scenario: InitialEntries with MapName is refused
       Given this policy XML:

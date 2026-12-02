@@ -917,7 +917,7 @@ Generated from the scenarios: one row per scenario, titled by the behaviour it p
 | A policy without Get, Put or Delete is refused | covered: `key_value_map_operations.feature` |
 | A Get without assignTo is refused | covered: `key_value_map_operations.feature` |
 | migrate-check reports the deprecated ExclusiveCache element as not acted on | covered (gateway-only): `key_value_map_operations.feature` |
-| `<InitialEntries>` written when the proxy is deployed | partial: written the first time the policy runs after a deployment (values in the policy overwrite those in the map, as documented) |
+| `<InitialEntries>` written when the proxy is deployed, before it takes traffic (values in the policy overwrite those in the map, as documented; if the write fails it is retried the first time the policy runs) | covered: `key_value_map_operations.feature` |
 | `KeyValueMapStoreFailed` for a `<MapName>` map that does not exist | covered (assumed): the page names no fault for it |
 | The cache is per runtime node; a `PUT` refreshes only the node that served it | not-covered: one shared cache per gateway instance |
 

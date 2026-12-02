@@ -32,7 +32,7 @@ pub use headers::Headers;
 pub use local_state::LocalState;
 pub use message::Message;
 pub use observer::FlowObserver;
-pub use policy::{ConfigError, Policy, PolicyDef, PolicyFactory};
+pub use policy::{ConfigError, Deployed, Policy, PolicyDef, PolicyFactory};
 pub use read_only::SKIP_TO_RESPONSE;
 pub use read_only::{is_read_only, ReadOnlyVariable};
 pub use registry::{DeployedPolicyFactory, PolicyRegistry, ResponseFinalizer};
