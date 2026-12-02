@@ -96,6 +96,18 @@ fn record(ctx: &MessageContext, times: &Summary) -> Map<String, Value> {
 }
 
 impl FlowObserver for AnalyticsLog {
+    fn request_started(&self, ctx: &MessageContext) {
+        self.flights.tick(ctx);
+    }
+
+    fn target_started(&self, ctx: &MessageContext, _target: &str) {
+        self.flights.target_sent(ctx);
+    }
+
+    fn target_responded(&self, ctx: &MessageContext, _target: &str) {
+        self.flights.target_answered(ctx);
+    }
+
     fn flow_entered(&self, ctx: &MessageContext, _flow: &str) {
         self.flights.tick(ctx);
     }

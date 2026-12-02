@@ -71,6 +71,7 @@ pub async fn run(
         endpoint: &matched.proxy.proxy_endpoints[matched.endpoint],
         runner: StepRunner::new(matched.env.observer.as_ref()),
     };
+    matched.env.observer.request_started(&state.ctx);
     if let Err(raised) = within(flight, &mut state).await {
         state.bodies = Bodies::default();
         fault::handle(flight, &mut state, raised).await;

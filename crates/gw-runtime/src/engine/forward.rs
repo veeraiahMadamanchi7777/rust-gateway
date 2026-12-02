@@ -39,7 +39,9 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
         .await?;
     if !skipping(&state.ctx) {
         let (ctx, bodies) = (&mut state.ctx, &mut state.bodies);
+        env.observer.target_started(ctx, &target.name);
         target.connection.send(env, ctx, bodies).await?;
+        env.observer.target_responded(ctx, &target.name);
     }
     state.enter(Stage::TargetResponse);
     state.ctx.in_response = true;

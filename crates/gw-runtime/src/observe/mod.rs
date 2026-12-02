@@ -24,6 +24,10 @@ impl FlowObserver for NoObserver {}
 pub struct Observers(pub Vec<Arc<dyn FlowObserver>>);
 
 impl FlowObserver for Observers {
+    fn request_started(&self, ctx: &MessageContext) {
+        self.0.iter().for_each(|o| o.request_started(ctx));
+    }
+
     fn flow_entered(&self, ctx: &MessageContext, flow: &str) {
         self.0.iter().for_each(|o| o.flow_entered(ctx, flow));
     }
@@ -36,6 +40,14 @@ impl FlowObserver for Observers {
         self.0
             .iter()
             .for_each(|o| o.step_finished(ctx, policy, result));
+    }
+
+    fn target_started(&self, ctx: &MessageContext, target: &str) {
+        self.0.iter().for_each(|o| o.target_started(ctx, target));
+    }
+
+    fn target_responded(&self, ctx: &MessageContext, target: &str) {
+        self.0.iter().for_each(|o| o.target_responded(ctx, target));
     }
 
     fn request_finished(&self, ctx: &MessageContext) {

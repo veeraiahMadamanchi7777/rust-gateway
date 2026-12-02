@@ -1,5 +1,4 @@
 use super::Metrics;
-use crate::observe::text;
 use crate::observe::timing::{Flights, Tick};
 use gw_core::{Fault, FlowObserver, MessageContext};
 use std::sync::Arc;
@@ -18,28 +17,39 @@ impl MetricsObserver {
         }
     }
 
-    /// Note the event; count the request when it is new and the backend
-    /// call when this event follows its answer.
+    /// Note the event; count the request when it is new.
     fn tick(&self, ctx: &MessageContext) -> Tick {
         let tick = self.flights.tick(ctx);
         if tick.first {
             self.metrics.in_flight.add(1);
-        }
-        if let Some(took) = tick.target {
-            let (env, proxy) = names(ctx);
-            let target = text(ctx, "target.name");
-            let series = self.metrics.target_seconds.with(&[&env, &proxy, &target]);
-            series.observe(took);
         }
         tick
     }
 }
 
 fn names(ctx: &MessageContext) -> (String, String) {
-    (text(ctx, "environment.name"), text(ctx, "apiproxy.name"))
+    let info = ctx.info();
+    (info.environment.clone(), info.proxy.clone())
 }
 
 impl FlowObserver for MetricsObserver {
+    fn request_started(&self, ctx: &MessageContext) {
+        self.tick(ctx);
+    }
+
+    fn target_started(&self, ctx: &MessageContext, _target: &str) {
+        self.flights.target_sent(ctx);
+    }
+
+    fn target_responded(&self, ctx: &MessageContext, target: &str) {
+        let Some(took) = self.flights.target_answered(ctx) else {
+            return;
+        };
+        let (env, proxy) = names(ctx);
+        let series = self.metrics.target_seconds.with(&[&env, &proxy, target]);
+        series.observe(took);
+    }
+
     fn flow_entered(&self, ctx: &MessageContext, _flow: &str) {
         self.tick(ctx);
     }

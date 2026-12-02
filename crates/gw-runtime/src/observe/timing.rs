@@ -1,23 +1,34 @@
 //! Times requests from the observer's side. The engine reports events,
 //! not durations, so an observer that wants them keeps one of these: it
-//! remembers when each request in flight was last heard of.
+//! remembers when each request in flight was last heard of and when its
+//! backend call was sent and answered (`FlowObserver::target_started`,
+//! `target_responded`).
 
-use super::text;
 use gw_core::MessageContext;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const SHARDS: usize = 16;
-const TARGET_REQUEST: &str = "TARGET_REQ_FLOW";
-const TARGET_RESPONSE: &str = "TARGET_RESP_FLOW";
 
 struct Flight {
     started: Instant,
     last: Instant,
-    in_target_request: bool,
+    /// When the backend call was sent, while it is under way.
+    sent: Option<Instant>,
     /// When the backend call began and ended, once it has.
     target: Option<(Instant, Instant)>,
+}
+
+impl Flight {
+    fn new(now: Instant) -> Self {
+        Flight {
+            started: now,
+            last: now,
+            sent: None,
+            target: None,
+        }
+    }
 }
 
 /// What one event says about time.
@@ -26,8 +37,6 @@ pub struct Tick {
     pub first: bool,
     /// Time since the request's previous event: how long the step ran.
     pub elapsed: Duration,
-    /// Set by the event that follows the backend's answer.
-    pub target: Option<Duration>,
 }
 
 /// The times of a finished request.
@@ -51,30 +60,40 @@ impl Flights {
         &self.shards[id as usize % SHARDS]
     }
 
-    /// Note an event of the request `ctx` belongs to.
-    pub fn tick(&self, ctx: &MessageContext) -> Tick {
+    /// Run `f` on the request's flight, starting one when it is new.
+    fn with<T>(&self, ctx: &MessageContext, f: impl FnOnce(&mut Flight, Instant, bool) -> T) -> T {
         let (id, now) = (ctx.id(), Instant::now());
-        let stage = text(ctx, "gateway.flow.stage");
         let mut flights = self.shard(id).lock().unwrap_or_else(|e| e.into_inner());
         let first = !flights.contains_key(&id);
-        let flight = flights.entry(id).or_insert(Flight {
-            started: now,
-            last: now,
-            in_target_request: false,
-            target: None,
+        let flight = flights.entry(id).or_insert_with(|| Flight::new(now));
+        f(flight, now, first)
+    }
+
+    /// Note an event of the request `ctx` belongs to.
+    pub fn tick(&self, ctx: &MessageContext) -> Tick {
+        self.with(ctx, |flight, now, first| {
+            let elapsed = now.duration_since(flight.last);
+            flight.last = now;
+            Tick { first, elapsed }
+        })
+    }
+
+    /// The backend call is being sent.
+    pub fn target_sent(&self, ctx: &MessageContext) {
+        self.with(ctx, |flight, now, _| {
+            flight.sent = Some(now);
+            flight.last = now;
         });
-        let elapsed = now.duration_since(flight.last);
-        let answered = flight.in_target_request && stage == TARGET_RESPONSE;
-        if answered {
-            flight.target = Some((flight.last, now));
-        }
-        flight.in_target_request = stage == TARGET_REQUEST;
-        flight.last = now;
-        Tick {
-            first,
-            elapsed,
-            target: answered.then_some(elapsed),
-        }
+    }
+
+    /// The backend answered; how long it took, when its sending was seen.
+    pub fn target_answered(&self, ctx: &MessageContext) -> Option<Duration> {
+        self.with(ctx, |flight, now, _| {
+            let sent = flight.sent.take()?;
+            flight.target = Some((sent, now));
+            flight.last = now;
+            Some(now.duration_since(sent))
+        })
     }
 
     /// Forget the request and return its times; `None` when no event of
@@ -118,5 +137,19 @@ mod tests {
         flights.tick(&ctx);
         assert!(flights.finish(&ctx).is_some());
         assert_eq!(in_flight(&flights), 0, "an entry leaked");
+    }
+
+    #[test]
+    fn the_target_is_timed_from_its_events_only() {
+        let flights = Flights::default();
+        let mut ctx = MessageContext::new(gw_core::Message::default());
+        flights.tick(&ctx);
+        ctx.enter_stage(gw_core::FlowStage::TargetResponse);
+        flights.tick(&ctx);
+        assert!(flights.finish(&ctx).unwrap().target.is_none());
+        flights.tick(&ctx);
+        flights.target_sent(&ctx);
+        assert!(flights.target_answered(&ctx).is_some());
+        assert!(flights.finish(&ctx).unwrap().target.is_some());
     }
 }

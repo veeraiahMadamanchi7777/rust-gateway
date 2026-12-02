@@ -1,7 +1,6 @@
 //! Debug sessions: while one is open, every request's flows and steps are
 //! recorded and handed to it when the request ends.
 
-use super::text;
 use gw_core::{Fault, FlowObserver, MessageContext};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -88,7 +87,7 @@ impl TraceObserver {
         let event = TraceEvent {
             kind,
             name: name.to_string(),
-            stage: text(ctx, "gateway.flow.stage"),
+            stage: ctx.info().stage.map_or("", |s| s.name()).to_string(),
             fault: fault.map(|f| f.name.clone()),
         };
         let mut open = self.open.lock().unwrap();
@@ -116,10 +115,10 @@ impl FlowObserver for TraceObserver {
         let Some(events) = self.open.lock().unwrap().remove(&ctx.id()) else {
             return;
         };
-        let message_id = text(ctx, "messageid");
+        let info = ctx.info();
         let transaction = Transaction {
-            message_id,
-            proxy: text(ctx, "apiproxy.name"),
+            message_id: info.message_id.clone(),
+            proxy: info.proxy.clone(),
             verb: ctx.request.verb.clone(),
             uri: ctx.request.uri(),
             status: ctx.response.status,
