@@ -27,6 +27,7 @@ uuid = { version = "1", features = ["v4"] }
 x509-parser = "0.16"
 base64 = "0.22"
 rustls-pki-types = "1"
+pkcs8 = { version = "0.11", features = ["encryption", "pem", "std"] }
 rcgen = { version = "0.13", features = ["x509-parser"] }
 # RSA key generation for self-signed aliases (ring cannot make RSA keys);
 # the features are gw-kit's, so the crate builds once.

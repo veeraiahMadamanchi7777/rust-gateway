@@ -24,6 +24,8 @@ pub struct AliasQuery {
     pub format: Option<String>,
     pub ignore_expiry_validation: Option<String>,
     pub ignore_newline_validation: Option<String>,
+    #[serde(rename = "_password")]
+    pub password: Option<String>,
 }
 
 impl AliasQuery {
@@ -67,6 +69,7 @@ impl AliasQuery {
 struct Files {
     key: Option<Vec<u8>>,
     cert: Option<Vec<u8>>,
+    password: Option<Vec<u8>>,
 }
 
 async fn files(request: Request) -> ApiResult<Files> {
@@ -85,22 +88,28 @@ async fn files(request: Request) -> ApiResult<Files> {
         match name.as_str() {
             "keyFile" => files.key = Some(bytes),
             "certFile" => files.cert = Some(bytes),
-            // Only an encrypted key needs it, and those are refused.
-            "password" => {}
+            "password" => files.password = Some(bytes),
             other => return Err(ApiError::invalid(format!("unknown form field `{other}`"))),
         }
     }
     Ok(files)
 }
 
-/// The alias the upload describes, checked.
-pub async fn read(name: String, request: Request, checks: Checks) -> ApiResult<KeystoreAlias> {
+/// The alias the upload describes, checked. `password` is the
+/// deprecated `_password` query parameter; the form's field wins.
+pub async fn read(
+    name: String,
+    request: Request,
+    checks: Checks,
+    password: Option<&str>,
+) -> ApiResult<KeystoreAlias> {
     let files = files(request).await?;
+    let password = files.password.as_deref().or(password.map(str::as_bytes));
     let cert = files
         .cert
         .ok_or_else(|| ApiError::invalid("the form has no `certFile` field"))?;
     let key_pem = match files.key {
-        Some(key) => Some(alias_pem::private_key(&key)?),
+        Some(key) => Some(alias_pem::private_key(&key, password)?),
         None => None,
     };
     Ok(KeystoreAlias {

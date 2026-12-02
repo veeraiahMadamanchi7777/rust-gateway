@@ -1,9 +1,12 @@
 //! Checks on what is uploaded to an alias: the certificate (and its
-//! chain) as PEM or DER, the private key as unencrypted PEM. What passes
-//! is stored as PEM text, which is what the runtime reads.
+//! chain) as PEM or DER, the private key as PEM, decrypted when it is an
+//! encrypted PKCS #8 key. What passes is stored as unencrypted PEM text,
+//! which is what the runtime reads.
 
 use crate::error::{ApiError, ApiResult};
 use base64::Engine;
+use pkcs8::der::Decode;
+use pkcs8::EncryptedPrivateKeyInfoRef;
 use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::PrivateKeyDer;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -79,13 +82,31 @@ pub fn certificates(bytes: &[u8], checks: Checks) -> ApiResult<String> {
     Ok(text)
 }
 
-/// The private key, checked: PEM, not encrypted, readable.
-pub fn private_key(bytes: &[u8]) -> ApiResult<String> {
-    let text = String::from_utf8_lossy(bytes).into_owned();
-    if text.contains("ENCRYPTED") {
-        let message = "encrypted private keys (the `password` field) are not supported: \
-                       upload the key unencrypted";
+/// An encrypted PKCS #8 key (`ENCRYPTED PRIVATE KEY`), decrypted with
+/// the password, as unencrypted PKCS #8 PEM.
+fn decrypted(text: &str, password: Option<&[u8]>) -> ApiResult<String> {
+    let bad = |e: String| ApiError::invalid(format!("the private key could not be decrypted: {e}"));
+    let password = password.ok_or_else(|| {
+        ApiError::invalid("the private key is encrypted: send its `password` field")
+    })?;
+    let (label, document) = pkcs8::Document::from_pem(text).map_err(|e| bad(e.to_string()))?;
+    if label != "ENCRYPTED PRIVATE KEY" {
+        let message = "only PKCS #8 encrypted keys (`ENCRYPTED PRIVATE KEY`) are supported";
         return Err(ApiError::invalid(message));
+    }
+    let info = EncryptedPrivateKeyInfoRef::from_der(document.as_bytes());
+    let info = info.map_err(|e| bad(e.to_string()))?;
+    let plain = info.decrypt(password).map_err(|e| bad(e.to_string()))?;
+    let pem = plain.to_pem("PRIVATE KEY", pkcs8::LineEnding::LF);
+    Ok(pem.map_err(|e| bad(e.to_string()))?.to_string())
+}
+
+/// The private key, checked: PEM, readable, decrypted with `password`
+/// when it is encrypted.
+pub fn private_key(bytes: &[u8], password: Option<&[u8]>) -> ApiResult<String> {
+    let mut text = String::from_utf8_lossy(bytes).into_owned();
+    if text.contains("ENCRYPTED") {
+        text = decrypted(&text, password)?;
     }
     match PrivateKeyDer::from_pem_slice(text.as_bytes()) {
         Ok(_) => Ok(text),

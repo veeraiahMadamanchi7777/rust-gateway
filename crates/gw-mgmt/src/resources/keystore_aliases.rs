@@ -42,7 +42,9 @@ async fn create(
         return Err(taken(name));
     }
     let alias = match name {
-        Some(name) => alias_form::read(name, request, query.checks()?).await?,
+        Some(name) => {
+            alias_form::read(name, request, query.checks()?, query.password.as_deref()).await?
+        }
         None => alias_self_signed::make(&body(request).await?, query.alias.clone())?,
     };
     if keystore.body.alias(&alias.alias).is_some() {
