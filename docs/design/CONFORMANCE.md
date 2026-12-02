@@ -1267,6 +1267,9 @@ Signed JWTs are pinned by unit tests in `crates/gw-policies/tests/security/jwt_*
 | Tokens encrypted by another implementation (python-jwcrypto) | covered: `jwt_encrypted.feature` |
 | migrate-check lists an encrypted GenerateJWT / VerifyJWT pair as supported | covered: `jwt_encrypted.feature` (`@gateway-only`) |
 | `crit` header names of an encrypted JWT checked against `<CriticalHeaders>`; fault `UnhandledCriticalHeader` | not-supported: every name in `crit` is accepted (`CriticalHeaders` is not acted on, see `STATUS.md`) |
+| VerifyJWT `<TimeAllowance>` (literal, `ref`, `ref` with fallback) for `exp`, `nbf` and `iat` | covered: `gw-policies/tests/security/jwt_verify_times.rs` |
+| VerifyJWT `iat` in the future fails unless `<IgnoreIssuedAt>true`; fault `TokenNotYetValid` | covered: `jwt_verify_times.rs` (fault name `@assumed`: the page names none) |
+| VerifyJWT `<MaxLifespan>` (literal, `ref`, `useIssueTime`): `exp - nbf` (or `iat`) over the limit, or a missing claim, fails with `InvalidToken` | covered: `jwt_verify_times.rs` (fault name `@assumed`: the page says only "throws a fault") |
 | Nested signed-then-encrypted JWTs | not-supported (GenerateJWT has no element for an inner JWS payload) |
 
 ## Not yet tabled

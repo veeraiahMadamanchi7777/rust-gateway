@@ -7,8 +7,8 @@ use super::faults::{self, fail, refuse, Refusal};
 use super::jwe_keys::JweKeyConfig;
 use super::jwe_verify;
 use super::keys::KeyConfig;
+use super::lifetime::Lifetime;
 use super::mode::Mode;
-use super::time::parse_duration;
 use super::token_source::TokenSource;
 use super::vars;
 use super::verify_claims::Expectations;
@@ -42,11 +42,6 @@ fn keys(reader: &ElementReader, mode: &Mode) -> Result<Keys, ConfigError> {
 pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     let reader = ElementReader::new(&def.name, &def.config);
     let mode = Mode::read(def, false)?;
-    let allowance = match reader.text("TimeAllowance") {
-        Some(text) => parse_duration(text)
-            .ok_or_else(|| reader.error("TimeAllowance", "is not a duration such as 30s"))?,
-        None => Default::default(),
-    };
     Ok(Arc::new(VerifyJwt {
         name: def.name.clone(),
         source: TokenSource::read(&reader)?,
@@ -58,7 +53,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
             audience: RefOrValue::read(&reader, "Audience")?,
             claims: claims::read(&reader, Container::Claims)?,
             headers: claims::read(&reader, Container::Headers)?,
-            time_allowance: allowance,
+            lifetime: Lifetime::read(&reader)?,
         },
     }))
 }

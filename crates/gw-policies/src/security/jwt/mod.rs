@@ -11,6 +11,7 @@ mod jwe_key_resolve;
 mod jwe_keys;
 mod jwe_verify;
 mod keys;
+mod lifetime;
 mod mode;
 mod time;
 mod token_source;

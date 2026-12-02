@@ -93,6 +93,11 @@ pub const POLICIES: &[PolicySupport] = &[
             "Claim@type",
             "Claim@array",
             "TimeAllowance",
+            "TimeAllowance@ref",
+            "IgnoreIssuedAt",
+            "MaxLifespan",
+            "MaxLifespan@ref",
+            "MaxLifespan@useIssueTime",
         ],
     },
 ];
