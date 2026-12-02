@@ -54,6 +54,10 @@ pub fn read(index: usize, doc: &Value, cx: &mut Reading) {
         return cx.report.add(Entry::not_translated(label, reason));
     }
     cx.report.add(Entry::with_notes(label, notes));
+    if seen.validators.as_object().is_some_and(|v| !v.is_empty()) {
+        let path = super::validators::path(&name);
+        cx.files.insert(path, super::validators::document(doc));
+    }
     cx.export.apis.push(Api {
         name,
         upstream: upstream(&routes),

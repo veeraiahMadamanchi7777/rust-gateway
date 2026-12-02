@@ -30,4 +30,5 @@ jumps! {
     "cognito_user_pools" => cognito,
     "cors" => cors,
     "gateway-response" => gateway_response,
+    "request-validator" => request_validator,
 }

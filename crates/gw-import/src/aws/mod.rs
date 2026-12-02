@@ -29,10 +29,12 @@ mod swagger_params;
 mod template;
 mod template_props;
 mod uri;
+mod validators;
 mod yaml;
 
 pub use yaml::parse;
 
+use crate::emit::Files;
 use crate::model::Export;
 use crate::report::{Entry, Report};
 use serde_json::Value;
@@ -48,6 +50,8 @@ pub(crate) struct Reading {
     pub domains: Vec<String>,
     /// The usage plans.
     pub plans: Vec<plans::PlanSeen>,
+    /// Files written beside the bundles' own (`resources/oas`).
+    pub files: Files,
 }
 
 /// An AWS name as a proxy, flow or policy name: letters, digits, `-`
@@ -95,7 +99,7 @@ fn keys_and_plans(sorted: &files::Sorted, cx: &mut Reading) {
 
 /// The files of one import, read: each recognised by its content. The
 /// AWS CLI output comes first, as it changes how the APIs are read.
-pub fn read(files: &[(String, Value)]) -> Result<(Export, Report), String> {
+pub fn read(files: &[(String, Value)]) -> Result<(Export, Report, Files), String> {
     let mut cx = Reading::default();
     let sorted = files::sort(files)?;
     if sorted.apis.is_empty() && sorted.missing.is_empty() {
@@ -116,5 +120,5 @@ pub fn read(files: &[(String, Value)]) -> Result<(Export, Report), String> {
         openapi::read(index, &found.doc, &mut cx);
     }
     others(&sorted, &mut cx);
-    Ok((cx.export, cx.report))
+    Ok((cx.export, cx.report, cx.files))
 }

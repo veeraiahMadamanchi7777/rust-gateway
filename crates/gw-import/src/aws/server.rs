@@ -27,6 +27,10 @@ pub(crate) struct ApiSeen {
     pub schemes: Value,
     /// What its template says that is not read.
     pub notes: Vec<String>,
+    /// `x-amazon-apigateway-request-validators`.
+    pub validators: Value,
+    /// The validator of methods that name none.
+    pub validator: Option<String>,
 }
 
 impl ApiSeen {
@@ -94,6 +98,10 @@ pub fn seen(found: &Definition) -> ApiSeen {
         security: doc["security"].clone(),
         schemes: doc["components"]["securitySchemes"].clone(),
         notes: found.notes.clone(),
+        validators: doc["x-amazon-apigateway-request-validators"].clone(),
+        validator: doc["x-amazon-apigateway-request-validator"]
+            .as_str()
+            .map(str::to_string),
     };
     if let Some(stage) = &found.stage {
         staged(&mut seen, stage);

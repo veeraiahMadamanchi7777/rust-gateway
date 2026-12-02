@@ -108,6 +108,12 @@ fn route(method: &Method, value: &Value, cx: &mut Reading) -> Option<Route> {
             return None;
         }
     };
+    let own = fields.value("x-amazon-apigateway-request-validator");
+    let validator =
+        super::validators::plugin(method.api, &method.route_name(), &method.label(), own);
+    let at = plugins.len() - 1;
+    let mut plugins = plugins;
+    plugins.splice(at..at, validator);
     cx.export.plugins.extend(plugins);
     let mut notes = read.notes;
     notes.extend(fields.unread_notes());

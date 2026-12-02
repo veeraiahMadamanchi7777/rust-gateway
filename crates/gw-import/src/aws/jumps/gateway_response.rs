@@ -53,6 +53,9 @@ fn headers(cfg: &mut Fields) -> Result<Vec<(String, String)>, Skip> {
 
 pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     cfg.covered(&["defaultResponse"]);
+    for difference in cfg.strings("differences").unwrap_or_default() {
+        out.approximated(difference);
+    }
     let condition = cfg.string("condition").ok_or(Skip::because("no condition"))?;
     let status = cfg.value("statusCode").map(|v| match v {
         Value::String(text) => text,
