@@ -3,15 +3,15 @@
 What is left to do, in the order to do it, written so that each phase can be handed to
 one Claude Code session on a local machine. There are two kinds of phase:
 
-- **R1 to R5** fix what the independent design review found ([REVIEW.md](REVIEW.md)).
-  They come first: R1 is defects, R2 to R4 change contracts that later features build on.
+- **R2 to R5** fix what the independent design review found ([REVIEW.md](REVIEW.md)).
+  They come first: R2 to R4 change contracts that later features build on. (R1, the
+  confirmed defects, is done.)
 - **A to E** build the missing features listed in [STATUS.md](STATUS.md) ("Known gaps").
 
 New to the code? Read [TOUR.md](TOUR.md) first. When a phase is finished, delete it from
 this file and update STATUS.md.
 
-**Start here: phase R1.** It is small, changes no documented behaviour, needs no decision
-from you, and fixes two confirmed defects.
+**Start here: phase R2.**
 
 ## Before you start
 
@@ -22,13 +22,10 @@ from you, and fixes two confirmed defects.
   `redis-server` on the `PATH` (the cluster scenarios use it when present), Python 3 for
   `tools/` and `corpus/`.
 - **Disk.** A full build of the workspace with tests takes about 20 GB in `target/`.
-- **Baseline.** `./scripts/check-all.sh` on the base prints: tests exit 0, 599 unit and
-  integration tests, `1294 scenarios (1294 passed)` and `137 scenarios (137 passed)`,
+- **Baseline.** `./scripts/check-all.sh` after phase R1 prints: tests exit 0, 602 unit
+  and integration tests, `1294 scenarios (1294 passed)` and `137 scenarios (137 passed)`,
   `fmt: ok`, `file sizes ok`, `function sizes and complexity ok`. It takes about five
   minutes after the first build. Counts only ever go up.
-- **One known flaky test.** `binary::sigterm_stops_the_binary_cleanly` (gateway e2e)
-  sometimes fails with `exit: Some(ExitStatus(unix_wait_status(15)))`. Phase R1 fixes the
-  cause. Until then, rerun once if it is the only failure.
 
 ## Rules for every phase
 
@@ -78,22 +75,6 @@ every question for the owner.
 ```
 
 ---
-
-## Phase R1: defects found by the review (about 1 hour) — start here
-
-No decision needed; no documented behaviour changes.
-
-| # | Item | Where | What to do |
-|---|---|---|---|
-| R1.1 | Per-record reload never runs in the shipped gateway: `CountedLoader` does not forward `apply_scoped`, so every change rebuilds every proxy and restarts health monitors (REVIEW.md finding 1) | `crates/gw-runtime/src/observe/metrics/loader.rs`, `gw-runtime/src/feed.rs` (`SnapshotLoader`) | First a test through `gateway::Instance`: deploy proxy B and assert proxy A's compiled `Arc` is unchanged; see it fail. Then make `apply_scoped` the only change method on `SnapshotLoader` (remove `apply`; a loader that cannot scope returns `Rebuild::Everything` itself) and forward it in `CountedLoader`. |
-| R1.2 | The same hole in the counted entity store: `get_within` is not forwarded | `gw-runtime/src/observe/metrics/stores.rs` | Forward it; make `EntityStore::get_within` a required method, or keep the default and add a test that the decorator forwards it. |
-| R1.3 | Graceful stop race: SIGTERM/SIGINT handlers are installed after the listeners are up, so an early signal kills the process (the flaky e2e test) | `crates/gateway/src/run.rs` | Install the handlers before `Instance::start`. The existing test `binary::sigterm_stops_the_binary_cleanly` is the check: run it 30 times. |
-| R1.4 | `messageid` overwritten by a bundle leaks an entry in the observers' timing map (part of finding 2, the part that is a leak) | `gw-runtime/src/observe/timing.rs` | Confirm with a test first. Key the timing entry on an id the runtime holds, not on the variable read back. |
-| R1.5 | Re-measure the reload timings with the shipped wiring and correct STATUS.md | `crates/gw-control/examples/reload_timing.rs`, `docs/design/STATUS.md` | The 9 ms and 38 ms figures were measured without the wrapper. |
-
-Prompt: `Phase R1 of docs/design/PLAN.md, items R1.1 to R1.5 in order. For each: confirm
-the defect with a failing test before changing code; if you cannot reproduce it, do not
-change code, and report that.`
 
 ## Phase R2: internal signals out of the variable space (2 to 3 hours)
 

@@ -30,7 +30,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   FlowCallout, the four flow hooks, PostClientFlow.
 - Every instance loads its snapshot from the stores before it accepts traffic and follows
   the change feed afterwards. A change reloads only the record it names
-  (`StoreLoader::apply_scoped`, `gw_runtime::Rebuild`); parsed bundles are cached per
+  (`SnapshotLoader::apply_scoped`, forwarded by the metrics' `CountedLoader`;
+  `gw_runtime::Rebuild`); parsed bundles are cached per
   revision record; `DeploymentBuilder::rebuild` keeps what the change did not touch. A
   resync reloads everything. `gw_control::VersionCheck` compares record versions every
   `version_check_seconds` (default 30, 0 = off) and yields a change the feed lost.
@@ -145,11 +146,6 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 Runtime
 
-- Per-record reload does not run in the shipped binary: the metrics wrapper around the
-  loader (`CountedLoader`) does not forward `apply_scoped`, so every change rebuilds every
-  proxy. The reload timings in this file were measured without that wrapper. PLAN.md, R1.
-- A SIGTERM or SIGINT that arrives just after start-up, before the handlers are installed,
-  kills the process instead of stopping it gracefully. PLAN.md, R1.
 - Transport properties not applied (listed in `CONFORMANCE.md`): `supports.http11`,
   `compression.algorithm`, `allow.*.without.content.length`,
   `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset property.
