@@ -45,6 +45,7 @@ pub mod reload;
 pub mod requests;
 pub mod responses;
 pub mod second_process;
+pub mod secrets;
 pub mod shutdown;
 pub mod stalled_backend;
 pub mod syslog;

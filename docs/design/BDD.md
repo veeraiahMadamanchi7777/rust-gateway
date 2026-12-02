@@ -276,6 +276,15 @@ the management API)
 - `Then the debug transaction has an "<point id>" point for "<policy>"`
 - `Then the debug transaction ends with a response of status "<n>"`
 
+**Secrets** (`steps/secrets.rs`; the checks never print what they found)
+
+- `Given the gateway writes its access log beside its analytics records` (before the gateway's
+  first use)
+- `Then the gateway logged <n> lines` (access log and analytics records together)
+- `Then nothing the gateway logged contains "<text>"`
+- `Then the response body does not contain "<text>"`
+- `Then the debug session "<name>" of "<proxy>" recorded <n> transactions, none containing "<text>"`
+
 **Management API value shapes** (`steps/mgmt_json_checks.rs`)
 
 - `Then the management API JSON at "<path>" is a string of digits` (an `int64` as Google APIs write it)

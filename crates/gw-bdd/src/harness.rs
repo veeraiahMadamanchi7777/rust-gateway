@@ -68,8 +68,20 @@ impl Running {
         Running::start_on(dir, store).await
     }
 
+    /// As [`start`](Self::start), with the access log written to the same
+    /// log as the analytics records.
+    pub async fn start_with_access_log() -> Running {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let store = StoreConfig::file(dir.path().join("data"));
+        Running::start_configured(dir, store, true).await
+    }
+
     /// As [`start`](Self::start), on the stores the caller chooses.
     pub async fn start_on(dir: tempfile::TempDir, store: StoreConfig) -> Running {
+        Running::start_configured(dir, store, false).await
+    }
+
+    async fn start_configured(dir: tempfile::TempDir, store: StoreConfig, access: bool) -> Running {
         let backend = MockBackend::start().await;
         let clock = Arc::new(FakeClock::at(SystemTime::now()));
         let route = Arc::new(Reroute::new(backend.addr(), dead_address().await));
@@ -79,7 +91,9 @@ impl Running {
         };
         let log = Arc::new(CaptureLog::default());
         let observe = Observability::new(log.clone());
-        let started = Instance::start_observed(&config(store), wiring, observe).await;
+        let mut config = config(store);
+        config.access_log = access;
+        let started = Instance::start_observed(&config, wiring, observe).await;
         let instance = started.expect("the gateway starts");
         let mgmt = MgmtClient::new(&target(&instance));
         Running {
