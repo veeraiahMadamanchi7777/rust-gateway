@@ -101,8 +101,8 @@ Scenarios are in `spike_arrest.feature`.
 | Flow variables `available.count`, `exceed.count`, `failed` | covered |
 | Faults `FailedToResolveSpikeArrestRate`, `InvalidMessageWeight` (500); `InvalidAllowedRate` at deployment | covered |
 | `failed` set by the fail-open path when the counter store is down | not-covered (unit test only) |
-| Counts synchronized across nodes with `UseEffectiveCount` true | not-covered (true with a Redis store; no scenario) |
-| `messagesPerPeriod`, `periodInMicroseconds`, `maxBurstMessageCount`, per-node rate division | not-supported |
+| Counts synchronized across nodes with `UseEffectiveCount` true ("distributed in a region"); with false each node smooths its own traffic | covered: `spike_arrest_distributed.feature` (`@needs-redis`) |
+| `messagesPerPeriod`, `periodInMicroseconds`, `maxBurstMessageCount` | not-supported |
 
 ## ResponseCache (`reference/policies/response-cache-policy`)
 

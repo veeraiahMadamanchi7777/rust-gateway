@@ -1,5 +1,6 @@
 //! What the rate limiting policies keep per gateway instance: the
-//! counters of quotas that are not distributed, the unreported counts of
+//! counters of quotas that are not distributed and of smoothing
+//! SpikeArrests, the unreported counts of
 //! asynchronous ones, and which Quota policies have run (for ResetQuota).
 
 use super::quota::sync::Pending;

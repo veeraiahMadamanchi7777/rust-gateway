@@ -144,7 +144,6 @@ Run it as two sessions, traffic first.
 | # | Item | Where | Apigee page |
 |---|---|---|---|
 | C2 | Quota from an API product: `quotaCounterScope` and per-operation quotas | `traffic/quota/`, `security/product_match.rs`, `gw-domain/src/entities/product.rs` | `quota-policy`, the ApiProduct reference |
-| C3 | SpikeArrest: the rate divided by the number of instances (what `UseEffectiveCount` does on Apigee; the element is read today, check what it does first) | `traffic/spike_arrest.rs`, `traffic/node.rs` | `reference/policies/spike-arrest-policy` |
 | C4 | ResponseCache: size limits, `InvalidCacheResourceReference`, `CacheNotFound` | `traffic/cache/` | `reference/policies/response-cache-policy`, `api-platform/reference/limits` |
 | C5 | KeyValueMapOperations: `<InitialEntries>` written at deployment | `mediation/key_value_map_operations/`, the deployment builder | `reference/policies/key-value-map-operations-policy` |
 

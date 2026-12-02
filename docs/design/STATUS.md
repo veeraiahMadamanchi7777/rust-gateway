@@ -70,7 +70,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 - Traffic: Quota (`Distributed`, `Synchronous`, `AsynchronousConfiguration`; exact
   rolling window on stores with a window log, memory and Redis; a rejected request is not
-  counted), ResetQuota, SpikeArrest (smoothing at no finer than one millisecond), the cache
+  counted), ResetQuota, SpikeArrest (smoothing at no finer than one millisecond, per instance;
+  `UseEffectiveCount` counts shared through the counter store), the cache
   policies (`CacheLookupTimeoutInSeconds`, `UseResponseCacheHeaders`), KeyValueMapOperations
   (with a read cache that management API writes and the change feed invalidate).
 - Security: VerifyAPIKey and OAuthV2 (every documented operation: authorization code,
@@ -192,7 +193,6 @@ Policies
 
 - Quota: the product's `quotaCounterScope` per-operation counters are not enforced. ResetQuota raises `InvalidRLPolicy` for a name no Quota policy built in the
   process has (not checked per proxy).
-- SpikeArrest: the rate is not divided per node.
 - ResponseCache: attachment and size limits, `InvalidCacheResourceReference` and
   `CacheNotFound` are not implemented.
 - KeyValueMapOperations: `<InitialEntries>` are written the first time the policy runs
