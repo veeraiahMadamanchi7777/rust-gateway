@@ -6,11 +6,13 @@
 //! and SAM templates (`template.rs`), to the neutral model; the
 //! integrations and authorizers are translated by the jumps in `jumps/`.
 
+mod aws_calls;
 mod aws_target;
 mod cors;
 mod domains;
 mod extensions;
 mod files;
+mod function_urls;
 mod gateway_responses;
 mod integration;
 mod intrinsic;
@@ -38,6 +40,7 @@ use crate::emit::Files;
 use crate::model::Export;
 use crate::report::{Entry, Report};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// What the reader has found so far.
 #[derive(Default)]
@@ -52,6 +55,10 @@ pub(crate) struct Reading {
     pub plans: Vec<plans::PlanSeen>,
     /// Files written beside the bundles' own (`resources/oas`).
     pub files: Files,
+    /// The Lambda function URLs the user gave, by function.
+    pub function_urls: BTreeMap<String, String>,
+    /// The methods that call AWS and are not translated.
+    pub calls: Vec<aws_calls::Call>,
 }
 
 /// An AWS name as a proxy, flow or policy name: letters, digits, `-`
@@ -116,9 +123,11 @@ pub fn read(files: &[(String, Value)]) -> Result<(Export, Report, Files), String
         stages::read(file, doc, &mut cx);
     }
     keys_and_plans(&sorted, &mut cx);
+    cx.function_urls = sorted.function_urls.clone();
     for (index, found) in sorted.apis.iter().enumerate() {
         openapi::read(index, &found.doc, &mut cx);
     }
+    aws_calls::report(&mut cx);
     others(&sorted, &mut cx);
     Ok((cx.export, cx.report, cx.files))
 }

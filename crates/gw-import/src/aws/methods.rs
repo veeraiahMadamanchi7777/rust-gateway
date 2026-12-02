@@ -37,13 +37,20 @@ fn defaults(fields: &mut Fields) {
 }
 
 /// The method's integration, read; why not when it cannot be.
-fn integration_of(method: &Method, fields: &mut Fields) -> Result<integration::Read, String> {
+fn integration_of(
+    method: &Method,
+    fields: &mut Fields,
+    cx: &Reading,
+) -> Result<integration::Read, String> {
     let found = fields.value("x-amazon-apigateway-integration");
     let found = found.ok_or(
         "it has no `x-amazon-apigateway-integration` (export with `extensions=integrations`)",
     )?;
-    integration::read(method.resource, &method.verb, &found, method.api)
+    let urls = &cx.function_urls;
+    integration::read(method.resource, &method.verb, &found, method.api, urls)
 }
+
+use super::aws_calls::Refusal;
 
 impl Method<'_> {
     /// One of the method's plugins: its integration, its authorization.
@@ -74,17 +81,19 @@ fn checks(method: &Method, fields: &mut Fields, cx: &Reading) -> Result<Vec<Plug
 }
 
 /// The method's integration and its plugins (authorization first);
-/// why not when either cannot be translated (both reasons when neither).
+/// why not when either cannot be translated.
 fn read_method(
     method: &Method,
     fields: &mut Fields,
     cx: &Reading,
-) -> Result<(integration::Read, Vec<Plugin>), String> {
-    let (read, checks) = (integration_of(method, fields), checks(method, fields, cx));
+) -> Result<(integration::Read, Vec<Plugin>), Refusal> {
+    let (read, checks) = (
+        integration_of(method, fields, cx),
+        checks(method, fields, cx),
+    );
     let (mut read, mut plugins) = match (read, checks) {
         (Ok(read), Ok(checks)) => (read, checks),
-        (Err(first), Err(second)) => return Err(format!("{first}; and {second}")),
-        (Err(reason), _) | (_, Err(reason)) => return Err(reason),
+        (read, checks) => return Err((read.err(), checks.err())),
     };
     if method.verb == "OPTIONS" && read.kind == "mock" {
         if let Some(cors) = super::cors::from_mock(&read.config) {
@@ -103,8 +112,10 @@ fn route(method: &Method, value: &Value, cx: &mut Reading) -> Option<Route> {
     defaults(&mut fields);
     let (read, plugins) = match read_method(method, &mut fields, cx) {
         Ok(found) => found,
-        Err(reason) => {
-            cx.report.add(Entry::not_translated(label, reason));
+        Err(refusal) => {
+            let integration = &value["x-amazon-apigateway-integration"];
+            let (api, label) = (&method.api.name, method.label());
+            super::aws_calls::refuse(api, label, integration, refusal, cx);
             return None;
         }
     };
@@ -164,10 +175,17 @@ fn resource(api: &ApiSeen, path: &str, item: &Value, cx: &mut Reading) -> Vec<Ro
 }
 
 /// The routes of every resource of the API `api`.
-pub fn read(api: &ApiSeen, paths: &Value, cx: &mut Reading) -> Vec<Route> {
+/// The routes of every resource of the API `api`, and how many methods
+/// it has.
+pub fn read(api: &ApiSeen, paths: &Value, cx: &mut Reading) -> (Vec<Route>, usize) {
     let mut routes = Vec::new();
+    let mut methods = 0;
     for (path, item) in paths.as_object().into_iter().flatten() {
+        let keys = item.as_object().into_iter().flatten().map(|(k, _)| k);
+        methods += keys
+            .filter(|k| *k == ANY || VERBS.contains(&k.as_str()))
+            .count();
         routes.extend(resource(api, path, item, cx));
     }
-    routes
+    (routes, methods)
 }

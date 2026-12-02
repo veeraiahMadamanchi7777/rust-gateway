@@ -31,4 +31,5 @@ jumps! {
     "cors" => cors,
     "gateway-response" => gateway_response,
     "request-validator" => request_validator,
+    "aws_proxy" => aws_proxy,
 }

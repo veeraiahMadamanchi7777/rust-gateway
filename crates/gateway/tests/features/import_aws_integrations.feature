@@ -177,8 +177,10 @@ Feature: import aws translates HTTP and mock integrations
       """
     When I import it
     Then the import exit code is 1
-    And the import report lists "method POST /orders" as "not translated"
-    And the import report lists "method POST /jobs" as "not translated"
+    And the import report lists "Lambda function create-order" as "not translated"
+    And the import report mentions "invoked by `POST /orders`"
+    And the import report lists "AWS service sqs (path)" as "not translated"
+    And the import report mentions "called by `POST /jobs`"
     And the import report mentions "Signature Version 4"
     And the import report lists "method GET /ping" as "translated"
     And every imported bundle passes migrate-check

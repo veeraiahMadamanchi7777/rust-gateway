@@ -274,13 +274,118 @@ plan and disabled keys are not imported. Every scenario is `@assumed`: the AWS
 documentation was not reachable from the build environment, and the scenarios should be
 checked against it.
 
-**Left for K2b**, beyond its list above: request validators (after G1); `aws_proxy` with
-a Lambda function URL or ALB in front; VTL beyond pass-through; per-method throttles in
-usage plans and stage `methodSettings`; the `client_id` audience of JWT authorizers;
-gateway response types with no gateway fault (`WAF_FILTERED`, `INTEGRATION_*`,
-`BAD_REQUEST_*`); binary media types; mutual TLS on custom domains (G4); stage variables
-used at call time rather than filled in from the exported stage; AWS's 403
+**Left for K2b**, beyond its list above: an ALB in front of a Lambda function; VTL beyond
+pass-through; per-method throttles in usage plans and stage `methodSettings`; the
+`client_id` audience of JWT authorizers; gateway response types with no gateway fault
+(`WAF_FILTERED`, `INTEGRATION_*`); binary media types; mutual TLS on custom domains (G4);
+stage variables used at call time rather than filled in from the exported stage; AWS's 403
 `Missing Authentication Token` for a call no method matches, without a gateway response.
+
+**Lambda function URLs.** A Lambda proxy (`aws_proxy`) integration is translated when the
+import is given the function's URL, in any file of the import of this form (YAML or JSON):
+
+```yaml
+lambdaFunctionUrls:
+  create-order: https://abc123.lambda-url.eu-west-1.on.aws/        # function name
+  arn:aws:lambda:eu-west-1:123456789012:function:other: https://... # function ARN
+  OrdersFunction: https://...                                       # a template's logical id
+```
+
+The method then goes to the URL with its path and query string. Nothing builds a Lambda
+event: a function URL takes the HTTP request itself and gives the function a payload
+format 2.0 event, so the method is approximated. For a 2.0 integration the report states
+what differs from API Gateway's own 2.0 event (`routeKey` is `$default`; no
+`pathParameters`, `stageVariables` or authorizer claims). For a 1.0 integration (every REST
+API, and HTTP APIs that say `1.0`) it states that the function receives 2.0 fields
+(`requestContext.http.method`, `rawPath`) instead of 1.0 ones (`httpMethod`, `path`,
+`resource`, `multiValueHeaders`), that `multiValueHeaders` in its answer are not read, and
+that an answer without `statusCode` becomes a 200 where AWS answers 502: a 1.0 handler
+must change. The function URL must use auth type `NONE`. A Lambda custom integration
+(`aws`, with VTL templates) is not translated, URL or not. Without a URL, the report has
+one line per function or AWS service with the methods that use it, and each API says
+"N of M methods need AWS Signature Version 4 or a Lambda function URL".
+
+**Request validators** become an OASValidation step per method, against the API's own
+definition written to `resources/oas/<api>.json` (OpenAPI 3.0; Swagger 2.0 input is
+converted; the `x-amazon-apigateway-*` extensions and security requirements are left out,
+and `x-amazon-apigateway-any-method` is written as every verb). `validateRequestBody`
+sets `ValidateMessageBody`. Approximated: a failure is the policy's 400 and message, not
+AWS's `BAD_REQUEST_BODY` / `BAD_REQUEST_PARAMETERS` answer (a gateway response of either
+type now answers any validation failure, as the gateway cannot tell them apart); the
+policy checks parameter values against their schema where AWS only checks that required
+ones are present, and always checks required parameters and a required body.
+
+**Templates and Swagger 2.0.** The kit reads the API definitions inside CloudFormation
+and SAM templates (`AWS::Serverless::Api` and `::HttpApi` `DefinitionBody`,
+`AWS::ApiGateway::RestApi` and `AWS::ApiGatewayV2::Api` `Body`), each as an API named after
+its resource and served under the stage the template gives it (`StageName`, or an
+`AWS::ApiGateway::Stage` / `AWS::ApiGatewayV2::Stage` that names it). Short-form tags
+(`!Sub`, `!GetAtt`, ...) are read as their long forms. An intrinsic function's value is
+known only when the stack is deployed, so where the translation needs it the item is
+reported with what builds it ("its URI is built by `Fn::Sub` from the template parameter
+`BackendHost`; give the resolved value"); a Lambda ARN built by `Fn::Sub` from pseudo
+parameters and a function's `Arn` is still recognised, and the function named by its
+logical id. A definition kept elsewhere (`AWS::Include`, `DefinitionUri`,
+`BodyS3Location`) or built by SAM from the functions' events is reported with what to
+import instead. SAM's `Auth` with a default authorizer, a required API key or a resource
+policy adds checks that are not in the definition: such an API is not translated (import
+the processed template, `aws cloudformation get-template --template-stage Processed`).
+Swagger 2.0 definitions are mapped onto the same OpenAPI 3.0 reading (servers from
+`schemes`, `host` and `basePath`; `securityDefinitions`; body and form parameters as a
+request body), and the older `x-amazon-apigateway-auth` (`aws_iam`) is read.
+
+### G3 design note: what the real definitions call
+
+From the 131 AWS definitions of AWS's own repositories the kit was run over (below): 189
+integrations (365 counting the `aws-cn` and `aws-us-gov` copies of SAM's translator
+outputs; the numbers here leave the copies out).
+
+| Integration form | Count | Signed call the gateway would make |
+|---|---|---|
+| Lambda proxy, REST (payload 1.0) | 76 (4 with an invocation role in `credentials`) | `lambda:InvokeFunction` |
+| Lambda proxy, HTTP API, payload 1.0 | 30 | `lambda:InvokeFunction` |
+| Lambda proxy, HTTP API, payload 2.0 | 5 | `lambda:InvokeFunction` |
+| Lambda custom (`aws`, VTL templates) | 6 | `lambda:InvokeFunction` |
+| DynamoDB (`aws`, VTL, role) | 20 | `GetItem`, `Scan`, `PutItem`, `UpdateItem`, `DeleteItem` |
+| SQS (HTTP API `SQS-SendMessage`) | 5 | `SendMessage` |
+| Step Functions (`aws` with VTL 4, HTTP API subtype 1) | 5 | `StartSyncExecution`, `StartExecution` |
+| EventBridge (HTTP API `EventBridge-PutEvents`) | 3 | `PutEvents` |
+| SNS (`aws`, VTL) | 1 | `Publish` |
+| Kinesis (`aws`, VTL) | 1 | `PutRecord` |
+| S3 | 0 | |
+| Not AWS: mock 23, `http_proxy` 7, `http` 6, VPC link 1 | 37 | none |
+
+So 152 of 189 integrations (80%) need SigV4, and 111 of those 152 are Lambda proxy
+integrations. What the gateway would need, in order of what it unlocks:
+
+1. **A credentials source.** Static keys in the environment's encrypted KVM or a
+   reference; the instance's role (EC2/ECS metadata, or a web identity token on EKS); and
+   STS `AssumeRole` for an integration's `credentials` role ARN (every AWS service
+   integration in the corpus has one; 4 Lambda proxies do). AssumeRole is itself a signed
+   call, so it comes after the first two.
+2. **Signing in the target path.** A gateway-only target option (Apigee has no
+   equivalent): service and region per target, signing after every request policy has run
+   (the signature covers the final headers and a hash of the body), with
+   `X-Amz-Date`, `X-Amz-Security-Token` for temporary credentials, and
+   `X-Amz-Content-Sha256`. Target URLs follow from the integration URI
+   (`https://lambda.<region>.amazonaws.com/2015-03-31/functions/<arn>/invocations`;
+   `X-Amz-Target` for DynamoDB, Step Functions, Kinesis and EventBridge; a form-encoded
+   `Action` for SQS and SNS).
+3. **The `Integration` request mapping.** For Lambda proxy: building the 1.0 or 2.0 event
+   from the request (method, path, resource, path and query parameters with their
+   multi-value forms, headers, stage variables, request context, base64 body) and turning
+   the function's `{statusCode, headers, multiValueHeaders, body, isBase64Encoded}` back
+   into the response, a 502 when it is malformed. AssignMessage and a small JavaScript
+   resource can do both; no VTL is involved. Of the AWS service integrations, the 26 of
+   type `aws` map the request with a VTL template, which the kit does not translate, so G3
+   alone does not make them work; the 9 HTTP API ones (`integrationSubtype`) map it with
+   `requestParameters` (`MessageBody: $request.body`), which AssignMessage can do.
+
+The numbers suggest: G3 for Lambda (items 1, 2 and the Lambda part of 3) would turn 111 of
+the 152 into translated or approximated methods; function URLs already cover the same
+111 for teams that can give each function a URL with auth type `NONE`. Of the 35 AWS
+service integrations, 9 would follow with G3 and request parameter mapping, and 26 need
+VTL translation as well.
 
 Prompt: `Phase K2a of docs/design/MIGRATION-KITS.md. Expected values from
 docs.aws.amazon.com/apigateway, cited. The kit reads exported files only.`

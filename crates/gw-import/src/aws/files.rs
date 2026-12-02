@@ -19,6 +19,8 @@ pub(crate) struct Sorted {
     pub keys: Vec<(String, Value)>,
     pub plans: Vec<(String, Value)>,
     pub plan_keys: Vec<(String, Value)>,
+    /// Lambda function URLs by function (`function_urls.rs`).
+    pub function_urls: std::collections::BTreeMap<String, String>,
     /// AWS CLI output with no items.
     pub empty: Vec<String>,
     pub unknown: Vec<String>,
@@ -98,6 +100,10 @@ fn template(file: &str, doc: &Value, sorted: &mut Sorted) -> Result<(), String> 
 pub fn sort(files: &[(String, Value)]) -> Result<Sorted, String> {
     let mut sorted = Sorted::default();
     for (file, doc) in files {
+        if let Some(urls) = super::function_urls::read(doc) {
+            sorted.function_urls.extend(urls);
+            continue;
+        }
         if template::is_template(doc) {
             template(file, doc, &mut sorted)?;
             continue;

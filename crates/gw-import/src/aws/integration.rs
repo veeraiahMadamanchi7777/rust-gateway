@@ -6,6 +6,7 @@ use super::aws_target::Target;
 use super::server::ApiSeen;
 use crate::model::Destination;
 use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
 /// An integration, read: the jump to run on what is left of it.
 pub struct Read {
@@ -24,7 +25,7 @@ const SIGV4: &str = "which needs AWS Signature Version 4 on outbound calls (plan
 
 /// What an `aws` or `aws_proxy` integration calls, for the report.
 fn aws_call(kind: &str, config: &Map<String, Value>) -> String {
-    match super::aws_target::of(config) {
+    match super::aws_target::of(kind, config) {
         Target::Lambda(name) => {
             format!("its `{kind}` integration invokes the AWS Lambda function `{name}`, {SIGV4}")
         }
@@ -102,12 +103,26 @@ pub fn read(
     verb: &str,
     integration: &Value,
     api: &ApiSeen,
+    urls: &BTreeMap<String, String>,
 ) -> Result<Read, String> {
     let mut config = integration.as_object().cloned().unwrap_or_default();
     let kind = config
         .remove("type")
         .and_then(|t| t.as_str().map(str::to_lowercase));
     let kind = kind.ok_or("its integration has no `type`")?;
+    let url = (kind == "aws_proxy").then(|| super::function_urls::of(&config, urls));
+    if let Some(url) = url.flatten() {
+        config.remove("uri");
+        let destination = Destination::Url(url);
+        let config = Value::Object(config);
+        let notes = Vec::new();
+        return Ok(Read {
+            destination,
+            kind,
+            config,
+            notes,
+        });
+    }
     if let Some(reason) = refused(&kind, &config) {
         return Err(reason);
     }
