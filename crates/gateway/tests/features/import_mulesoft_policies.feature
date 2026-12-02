@@ -122,6 +122,62 @@ Feature: import mulesoft translates policy bindings with jumps
       | x-user | ada   |
     Then the backend received a request with header "x-caller" equal to "ada"
 
+  # MuleSoft: policies-included-header-injection.adoc (If the injected header already exists, the policy creates a new header without overriding the value of the existing one; content-type and three others are overwritten)
+  @jump-mulesoft-header-injection
+  Scenario: header-injection adds a value beside an existing header and overwrites Content-Type
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+        policies:
+        - policyRef: {name: header-injection-flex}
+          config:
+            inboundHeaders:
+            - {key: x-source, value: flex}
+            outboundHeaders:
+            - {key: content-type, value: application/vnd.orders+json}
+      """
+    And the backend responds with the header "Content-Type" set to "application/json"
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "policy header-injection (API instance orders)" as "translated"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /orders/1 with headers:
+      | name     | value  |
+      | x-source | client |
+    Then the response status is 200
+    And the backend received a request with header "x-source" equal to "client"
+    And the response header "Content-Type" is "application/vnd.orders+json"
+
+  # MuleSoft: policies-included-header-injection.adoc (inboundHeaders.key: a string or DataWeave expression for header name)
+  @jump-mulesoft-header-injection
+  Scenario: A header name written as DataWeave is not translated
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+        policies:
+        - policyRef: {name: header-injection-flex}
+          config:
+            inboundHeaders:
+            - {key: "#['x-' ++ attributes.method]", value: "yes"}
+      """
+    When I import it
+    Then the import exit code is 1
+    And the import report lists "policy header-injection (API instance orders)" as "not translated"
+    And the import report mentions "the header name"
+
   # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-header-removal (inboundHeaders, outboundHeaders)
   @assumed @jump-mulesoft-header-removal
   # Assumed: MuleSoft docs not reachable from the build environment; inbound headers are removed before the backend call, outbound headers before the response
