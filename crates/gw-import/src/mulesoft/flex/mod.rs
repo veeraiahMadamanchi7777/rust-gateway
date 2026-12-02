@@ -113,6 +113,7 @@ pub fn read(docs: &[&Value], cx: &mut Reading) {
     for doc in routes {
         route::read(doc, &mut found, cx);
     }
+    cx.instances.iter_mut().for_each(super::timeout::default);
     report_services(services, &used, cx);
     for doc in bindings {
         binding::read(doc, &custom, cx);

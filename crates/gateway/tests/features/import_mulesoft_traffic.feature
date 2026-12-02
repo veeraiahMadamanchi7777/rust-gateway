@@ -223,3 +223,46 @@ Feature: import mulesoft translates rate limiting and spike control
     Then the import exit code is 1
     And the import report lists "policy rate-limiting (API instance orders)" as "not translated"
     And the import report mentions "1500"
+
+  # MuleSoft: policies-included-response-timeout.adoc (by default all API instances have a response timeout of 15 seconds)
+  Scenario: Every Flex API instance waits 15 seconds for its backend
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+      """
+    When I import it
+    Then the import exit code is 0
+    And the imported file "orders/apiproxy/targets/default.xml" contains '<Property name="io.timeout.millis">15000</Property>'
+
+  # MuleSoft: policies-included-response-timeout.adoc (response-timeout-flex; timeout in seconds; 504 - Upstream request timeout)
+  Scenario: response-timeout sets how long the gateway waits, and a slower backend gets 504
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+        policies:
+        - policyRef:
+            name: response-timeout-flex
+          config:
+            timeout: 1
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "policy response-timeout (API instance orders)" as "translated"
+    And every imported bundle passes migrate-check
+    And the imported file "orders/apiproxy/targets/default.xml" contains '<Property name="io.timeout.millis">1000</Property>'
+    When I deploy the import to "test"
+    Given the backend takes 1500 ms to respond
+    When I send GET /orders/1
+    Then the response status is 504

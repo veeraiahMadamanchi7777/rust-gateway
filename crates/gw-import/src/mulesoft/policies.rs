@@ -6,7 +6,7 @@
 
 use super::instance::Instance;
 use super::rules::{self, Rule};
-use super::{paths, refusals};
+use super::{paths, refusals, timeout};
 use crate::model::{Plugin, Scope};
 use crate::report::{Entry, Report};
 use serde_json::Value;
@@ -125,7 +125,11 @@ pub fn resolve(raws: Vec<Raw>, instances: &mut [Instance], report: &mut Report) 
     }
     let mut found = Vec::new();
     for (raw, rules) in parsed {
-        match scopes(instance(instances, &raw.instance), &rules) {
+        let owner = instance(instances, &raw.instance);
+        match scopes(owner, &rules) {
+            Ok(scopes) if raw.short() == timeout::POLICY => {
+                report.add(timeout::apply(&raw, &scopes, owner));
+            }
             Ok(scopes) => found.extend(plugins(&raw, scopes)),
             Err(reason) => report.add(Entry::not_translated(raw.label(), reason)),
         }

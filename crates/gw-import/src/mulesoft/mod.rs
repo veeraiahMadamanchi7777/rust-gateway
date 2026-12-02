@@ -13,6 +13,7 @@ mod paths;
 mod policies;
 mod refusals;
 mod rules;
+mod timeout;
 mod upstreams;
 
 use crate::emit::config::Record;

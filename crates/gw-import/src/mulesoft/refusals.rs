@@ -42,6 +42,9 @@ const NOT_TRANSLATED: &[(&str, &str)] = &[
 
 /// Why the policy is not translated, if it is not.
 pub fn refusal(raw: &Raw) -> Option<String> {
+    if raw.short() == super::timeout::POLICY {
+        return None;
+    }
     let known = NOT_TRANSLATED.iter().find(|(name, _)| *name == raw.short());
     if let Some((_, reason)) = known {
         return Some(reason.to_string());
