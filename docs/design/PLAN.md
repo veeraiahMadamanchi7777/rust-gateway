@@ -133,15 +133,11 @@ Run it as two sessions, traffic first.
 | C4 | ResponseCache: `InvalidCacheResourceReference`, `CacheNotFound` (size limits done; these need R4's deployment context to know the environment's caches) | `traffic/cache/` | `reference/policies/response-cache-policy`, `api-platform/reference/limits` |
 | C5 | KeyValueMapOperations: `<InitialEntries>` written at deployment (needs a deploy-time hook on `Policy`, i.e. R4's deployment context) | `mediation/key_value_map_operations/`, the deployment builder | `reference/policies/key-value-map-operations-policy` |
 
-**C-rest**
-
-| # | Item | Where | Apigee page |
-|---|---|---|---|
-| C6 | AppGroup in AccessEntity (`appgroup` entity, `appgroupname` identifier); the keys are done (VerifyAPIKey, OAuthV2) | `mediation/access_entity`, `gw_domain::entities::AppGroup` | `api-platform/publish/organizing-client-app-ownership` |
-| C11 | The remaining `supported` tables written as paths (the matching takes path entries; MessageLogging and JavaScript are converted) | `crates/gw-policies/src/supported/` | MIGRATION.md |
+**C-rest**: done (C6 AppGroup keys and AccessEntity, C7, C8 `PropertySetRef`, C9, C10
+time zones, C11 supported tables as element paths).
 
 Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and
-`Phase C-rest of docs/design/PLAN.md, items C6 to C11 in order.`
+(C-rest is done.)
 
 ## Phase D: analytics and the deployment branch (about 1 hour)
 

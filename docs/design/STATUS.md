@@ -225,8 +225,8 @@ Policies
 - Not acted on and reported by `migrate-check`: a disabled Syslog `SSLInfo` block.
 - Property sets are read by AssignMessage `<PropertySetRef>` only; `propertyset.{name}.{key}`
   flow variables are not resolved.
-- The `supported` tables accept path entries; MessageLogging and JavaScript use them, the
-  other tables still match by element name (see `MIGRATION.md`).
+- Every `supported` table is written as element paths from the policy root, so an element
+  read in one place is reported where it appears anywhere else (see `MIGRATION.md`).
 
 Management API
 
