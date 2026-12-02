@@ -8,13 +8,14 @@
 //! `*`), on the axes `child`, `descendant`, `descendant-or-self`, `self`
 //! and `attribute`; the node tests `name`, `prefix:name`, `prefix:*`,
 //! `*`, `text()`, `comment()`, `processing-instruction()` and `node()`;
-//! namespace prefixes declared by the policy; the core function library.
+//! namespace prefixes declared by the policy; the core function library;
+//! flow variable references (`$request.header.age`), read when the
+//! expression is evaluated (`evaluate_with`).
 //!
 //! Not supported, and refused when the expression is compiled: the axes
 //! `parent` (and `..`), `ancestor`, `ancestor-or-self`, `following`,
 //! `following-sibling`, `preceding`, `preceding-sibling` and `namespace`
-//! (Apigee documents the first four families as unsupported too);
-//! variable references (`$name`); the functions `id()` and `lang()`; a
+//! (Apigee documents the first four families as unsupported too); the functions `id()` and `lang()`; a
 //! `processing-instruction('target')` test with an argument.
 
 mod ast;
@@ -92,12 +93,19 @@ impl XPath {
         matches!(self.expr, ast::Expr::Path(_) | ast::Expr::Union(..))
     }
 
-    /// Evaluate with the document itself as the context node.
+    /// Evaluate with the document itself as the context node; a
+    /// variable reference reads "".
     pub fn evaluate(&self, document: &XmlDoc) -> XValue {
+        self.evaluate_with(document, &NoVariables)
+    }
+
+    /// Evaluate, reading `$name` from `vars`.
+    pub fn evaluate_with(&self, document: &XmlDoc, vars: &dyn gw_core::Variables) -> XValue {
         let ctx = Context {
             node: XNode::Tree(document.0.root()),
             position: 1,
             size: 1,
+            vars,
         };
         match eval(&self.expr, &ctx) {
             Value::Nodes(nodes) => XValue::Nodes(nodes.iter().map(owned).collect()),
@@ -105,6 +113,14 @@ impl XPath {
             Value::Number(number) => XValue::Number(number),
             Value::Boolean(flag) => XValue::Boolean(flag),
         }
+    }
+}
+
+struct NoVariables;
+
+impl gw_core::Variables for NoVariables {
+    fn get(&self, _: &str) -> Option<gw_core::Value> {
+        None
     }
 }
 

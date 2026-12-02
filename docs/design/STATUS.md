@@ -209,7 +209,7 @@ Policies
   accepted); nested signed-then-encrypted JWTs are not generated.
 - VerifyAPIKey does not accept AppGroup app keys. The API-key benchmark slowdown is parked;
   what was measured is in `benches/README.md`.
-- XPath: `$variable` references, the other axes, `id()` and `lang()` are refused when the
+- XPath: the other axes, `id()` and `lang()` are refused when the
   policy is deployed.
 - AccessEntity: AppGroup, authorization code, request token, verifier and
   `consumerkey_scope` are refused by name.

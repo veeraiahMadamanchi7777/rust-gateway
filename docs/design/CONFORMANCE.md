@@ -1031,7 +1031,7 @@ tagged `@assumed` because the page does not state the expected value.
 | `<Type>` defaults to `string` | covered (assumed for which of several values): `regular_expression_protection.feature` |
 | `<Type>boolean</Type>` | covered (assumed: the text `true` / `false`): `regular_expression_protection.feature` |
 | `<Type>` `int`, `long`, `float`, `double` | covered (assumed: the text screened): `regular_expression_protection.feature` |
-| `<Expression>` with a flow variable (`$request.header.age`) | not-supported: refused at deployment as `XPathCompilationFailed` (`gw_kit::XPath` has no variable references); `@gateway-only` scenario |
+| `<Expression>` with a flow variable (`$request.header.age`), the page's example | covered: `xpath_variables.feature`; ExtractVariables `<XPath>` too (covered, @assumed); a `$` with no name is refused (`@gateway-only`) |
 | XPath 1.0 axes `parent`, `ancestor`, `following`, `preceding`, `namespace` | not-supported: refused at deployment by `gw_kit::XPath`; not-covered |
 | `<Source>` defaults to `message`: the request on the request flow | covered: `regular_expression_protection.feature` |
 | `<Source>` defaults to `message`: the response on the response flow | covered: `regular_expression_protection.feature` |

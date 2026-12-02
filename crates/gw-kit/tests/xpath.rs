@@ -115,7 +115,7 @@ fn what_is_not_supported_fails_when_compiled() {
     assert!(fails("/a/ancestor::b").contains("ancestor"));
     assert!(fails("/a/following-sibling::b").contains("following-sibling"));
     assert!(fails("/x:a").contains("`x` is not declared"));
-    assert!(fails("$v").contains("variable"));
+    assert!(fails("$").contains("variable"));
     assert!(fails("id('a')").contains("id"));
     assert!(fails("count()").contains("argument"));
     fails("/a[");

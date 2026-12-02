@@ -8,6 +8,8 @@ pub enum Expr {
     Literal(String),
     Number(f64),
     Call(String, Vec<Expr>),
+    /// `$name`: a flow variable, read when the expression is evaluated.
+    Variable(String),
     Path(Path),
 }
 

@@ -1556,13 +1556,13 @@ Feature: RegularExpressionProtection screens a message against regular expressio
     And the deployment error mentions "<Type> in <XPath>"
 
   @gateway-only
-  Scenario: An XPath that refers to a flow variable is refused
+  Scenario: An XPath with a $ that names no variable is refused
     Given this policy XML:
       """
       <RegularExpressionProtection name="REP">
         <XMLPayload>
           <XPath>
-            <Expression>/company/employee[@age&gt;=$request.header.age]</Expression>
+            <Expression>/company/employee[@age&gt;=$]</Expression>
             <Pattern>evil</Pattern>
           </XPath>
         </XMLPayload>

@@ -70,7 +70,7 @@ impl ExtractVariables {
             found.extend(json::extract(&self.json, &text, ctx, ignore)?);
         }
         if let (Some(xml), Some(text)) = (&self.xml, input.xml_text()) {
-            found.extend(xml.extract(&text)?);
+            found.extend(xml.extract(&text, ctx)?);
         }
         for (name, value) in found {
             writer.set(ctx, &name, value)?;

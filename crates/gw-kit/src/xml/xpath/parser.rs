@@ -119,7 +119,13 @@ impl Parser<'_> {
             Some(Token::Literal(text)) => Ok(Expr::Literal(text)),
             Some(Token::Number(value)) => Ok(Expr::Number(value)),
             Some(Token::Name(name)) => self.call(name),
-            Some(Token::Dollar) => Err("variable references are not supported".to_string()),
+            Some(Token::Dollar) => match self.peek().cloned() {
+                Some(Token::Name(name)) => {
+                    self.at += 1;
+                    Ok(Expr::Variable(name))
+                }
+                _ => Err("`$` must be followed by a variable name".to_string()),
+            },
             other => Err(format!("unexpected {other:?}")),
         }
     }

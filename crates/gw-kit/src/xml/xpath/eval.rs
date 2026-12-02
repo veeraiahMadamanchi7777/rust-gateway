@@ -12,6 +12,8 @@ pub struct Context<'a, 'i> {
     pub node: XNode<'a, 'i>,
     pub position: usize,
     pub size: usize,
+    /// The flow variables `$name` reads; an unresolved one is "".
+    pub vars: &'a dyn gw_core::Variables,
 }
 
 pub fn eval<'a, 'i>(expr: &Expr, ctx: &Context<'a, 'i>) -> Value<'a, 'i> {
@@ -23,6 +25,10 @@ pub fn eval<'a, 'i>(expr: &Expr, ctx: &Context<'a, 'i>) -> Value<'a, 'i> {
         Expr::Number(number) => Value::Number(*number),
         Expr::Call(name, args) => functions::call(name, args, ctx),
         Expr::Path(path) => Value::Nodes(step::select(path, ctx)),
+        Expr::Variable(name) => {
+            let found = ctx.vars.get(name).filter(|v| !v.is_null());
+            Value::Text(found.map(|v| v.to_string()).unwrap_or_default())
+        }
     }
 }
 

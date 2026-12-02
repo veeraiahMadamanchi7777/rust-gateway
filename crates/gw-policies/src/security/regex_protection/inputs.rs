@@ -39,11 +39,16 @@ fn variable(config: &RegexConfig, ctx: &MessageContext, name: &str) -> Inputs {
 
 /// A payload is screened only when the message says it is of that type
 /// and has content; one that then cannot be parsed fails the policy.
-fn payload(config: &RegexConfig, message: &Message, target: &Target) -> Inputs {
+fn payload(
+    config: &RegexConfig,
+    ctx: &MessageContext,
+    message: &Message,
+    target: &Target,
+) -> Inputs {
     let media = media_type(message);
     let parsed = match target {
         Target::JsonPath(path) if is_json(&media) => json_strings(message, path),
-        Target::XPath(query) if is_xml(&media) => query.values(&message.content()),
+        Target::XPath(query) if is_xml(&media) => query.values(&message.content(), ctx),
         _ => return Ok(Vec::new()),
     };
     parsed.map_err(|reason| Failure::new(EXECUTION_FAILED, &[&config.name, &reason]))
@@ -66,6 +71,6 @@ pub fn inputs(
         },
         Target::Variable(name) => return variable(config, ctx, name),
         Target::JsonPath(_) | Target::XPath(_) if message.body.is_empty() => Vec::new(),
-        Target::JsonPath(_) | Target::XPath(_) => return payload(config, message, target),
+        Target::JsonPath(_) | Target::XPath(_) => return payload(config, ctx, message, target),
     })
 }

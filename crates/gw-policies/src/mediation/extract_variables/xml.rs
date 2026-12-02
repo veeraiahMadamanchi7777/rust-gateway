@@ -1,7 +1,7 @@
 use super::faults::deploy_error;
 use super::faults::{Failure, EXECUTION_FAILED};
 use super::var_type::VarType;
-use gw_core::{ConfigError, Value};
+use gw_core::{ConfigError, Value, Variables};
 use gw_kit::{ElementReader, XPath, XValue, XmlDoc};
 
 /// A `<Variable>` under `<XMLPayload>`.
@@ -129,7 +129,11 @@ impl XmlVariable {
 
 impl XmlPayload {
     /// Evaluate the XPath of every variable against the payload.
-    pub fn extract(&self, text: &str) -> Result<Vec<(String, Value)>, Failure> {
+    pub fn extract(
+        &self,
+        text: &str,
+        vars: &dyn Variables,
+    ) -> Result<Vec<(String, Value)>, Failure> {
         let failed = |reason: &str| Failure::new(EXECUTION_FAILED, &[reason]);
         if text.trim().is_empty() {
             return Err(failed("the XML payload is empty"));
@@ -137,7 +141,7 @@ impl XmlPayload {
         let document = XmlDoc::parse(text.trim()).map_err(|e| failed(&e))?;
         let mut out = Vec::new();
         for variable in &self.variables {
-            if let Some(value) = variable.value(&variable.path.evaluate(&document))? {
+            if let Some(value) = variable.value(&variable.path.evaluate_with(&document, vars))? {
                 out.push((variable.name.clone(), value));
                 if self.stop {
                     break;

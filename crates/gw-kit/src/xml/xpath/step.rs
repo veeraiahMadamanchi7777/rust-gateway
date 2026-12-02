@@ -4,6 +4,7 @@ use super::ast::{Axis, Expr, NodeTest, Path, Start, Step};
 use super::eval::{eval, Context};
 use super::node::XNode;
 use super::value::Value;
+use gw_core::Variables;
 
 pub fn select<'a, 'i>(path: &Path, ctx: &Context<'a, 'i>) -> Vec<XNode<'a, 'i>> {
     let mut nodes = match &path.start {
@@ -12,7 +13,10 @@ pub fn select<'a, 'i>(path: &Path, ctx: &Context<'a, 'i>) -> Vec<XNode<'a, 'i>> 
         Start::Filter(expr, predicates) => filtered(expr, predicates, ctx),
     };
     for step in &path.steps {
-        let found = nodes.iter().flat_map(|node| apply(step, *node)).collect();
+        let found = nodes
+            .iter()
+            .flat_map(|node| apply(step, *node, ctx.vars))
+            .collect();
         nodes = in_document_order(found);
     }
     nodes
@@ -29,17 +33,23 @@ fn filtered<'a, 'i>(expr: &Expr, predicates: &[Expr], ctx: &Context<'a, 'i>) -> 
     let Value::Nodes(nodes) = eval(expr, ctx) else {
         return Vec::new();
     };
+    let keep = |nodes, predicate| keep(nodes, predicate, ctx.vars);
     predicates.iter().fold(nodes, keep)
 }
 
-fn apply<'a, 'i>(step: &Step, node: XNode<'a, 'i>) -> Vec<XNode<'a, 'i>> {
+fn apply<'a, 'i>(step: &Step, node: XNode<'a, 'i>, vars: &'a dyn Variables) -> Vec<XNode<'a, 'i>> {
     let mut nodes = along(step.axis, node);
     nodes.retain(|candidate| matches(&step.test, candidate, step.axis));
+    let keep = |nodes, predicate| keep(nodes, predicate, vars);
     step.predicates.iter().fold(nodes, keep)
 }
 
 /// The nodes a predicate holds for. A number is a position test.
-fn keep<'a, 'i>(nodes: Vec<XNode<'a, 'i>>, predicate: &Expr) -> Vec<XNode<'a, 'i>> {
+fn keep<'a, 'i>(
+    nodes: Vec<XNode<'a, 'i>>,
+    predicate: &Expr,
+    vars: &'a dyn Variables,
+) -> Vec<XNode<'a, 'i>> {
     let size = nodes.len();
     let holds = |(index, node): &(usize, XNode<'a, 'i>)| {
         let position = index + 1;
@@ -47,6 +57,7 @@ fn keep<'a, 'i>(nodes: Vec<XNode<'a, 'i>>, predicate: &Expr) -> Vec<XNode<'a, 'i
             node: *node,
             position,
             size,
+            vars,
         };
         match eval(predicate, &ctx) {
             Value::Number(number) => number == position as f64,

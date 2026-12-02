@@ -3,7 +3,7 @@
 
 use super::config::{Check, Target};
 use super::patterns::{error, patterns};
-use gw_core::ConfigError;
+use gw_core::{ConfigError, Variables};
 use gw_kit::{ElementReader, XPath, XValue, XmlDoc};
 
 /// What `<Type>` asks the result of the expression to be turned into.
@@ -35,9 +35,9 @@ fn whole(number: f64) -> String {
 impl XmlQuery {
     /// The texts to screen in an XML body; `Err` holds why the body could
     /// not be parsed.
-    pub fn values(&self, body: &str) -> Result<Vec<String>, String> {
+    pub fn values(&self, body: &str, vars: &dyn Variables) -> Result<Vec<String>, String> {
         let document = XmlDoc::parse(body)?;
-        let value = self.xpath.evaluate(&document);
+        let value = self.xpath.evaluate_with(&document, vars);
         let nodes = || value.nodes().unwrap_or_default().iter();
         Ok(match self.kind {
             XType::Nodeset => nodes().map(|node| node.text.clone()).collect(),
