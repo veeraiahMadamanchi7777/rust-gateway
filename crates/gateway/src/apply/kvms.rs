@@ -1,11 +1,13 @@
-//! `kvms` at any scope: create each map, then write its entries.
+//! `kvms` at any scope: create each map, then write its entries. With
+//! `create`, a map that exists is left as it is, entries and all.
 
+use super::Writer;
 use super::{name_of, Section};
-use crate::client::{ok, MgmtClient};
+use crate::client::ok;
 use reqwest::Method;
 use serde_json::{json, Value};
 
-async fn entry(client: &MgmtClient, entries: &str, item: &Value) -> Result<(), String> {
+async fn entry(client: &Writer<'_>, entries: &str, item: &Value) -> Result<(), String> {
     let name = name_of(item, "name")?;
     let body = json!({"name": name, "value": item["value"].as_str().unwrap_or_default()});
     let created = client.call(Method::POST, entries, Some(&body)).await?;
@@ -19,7 +21,7 @@ async fn entry(client: &MgmtClient, entries: &str, item: &Value) -> Result<(), S
 }
 
 /// Returns how many maps were written.
-pub async fn apply(client: &MgmtClient, section: &Section, prefix: &str) -> Result<usize, String> {
+pub async fn apply(client: &Writer<'_>, section: &Section, prefix: &str) -> Result<usize, String> {
     let maps = section.items("kvms");
     for map in &maps {
         let name = name_of(map, "name")?;
@@ -30,6 +32,9 @@ pub async fn apply(client: &MgmtClient, section: &Section, prefix: &str) -> Resu
                 Some(&json!({"name": name, "encrypted": true})),
             )
             .await?;
+        if created.0 == 409 && !client.replace {
+            continue;
+        }
         if created.0 != 409 {
             ok(&format!("create map {name}"), created)?;
         }

@@ -1,14 +1,15 @@
 //! An environment's resource files: `resourcefiles.json` is a list of
 //! `{name, type, file}`, `file` naming the file to upload (from the
 //! current directory, else from the configuration's). An existing file
-//! is replaced.
+//! is replaced (left as it is with `create`).
 
+use super::Writer;
 use super::{name_of, Config, Section};
-use crate::client::{ok, MgmtClient};
+use crate::client::ok;
 use reqwest::Method;
 
 pub async fn apply(
-    client: &MgmtClient,
+    client: &Writer<'_>,
     config: &Config,
     env: &str,
     section: &Section,
@@ -20,6 +21,9 @@ pub async fn apply(
         let base = format!("/environments/{env}/resourcefiles");
         let create = format!("{base}?type={kind}&name={name}");
         let mut sent = client.upload(Method::POST, &create, bytes.clone()).await?;
+        if sent.0 == 409 && !client.replace {
+            continue;
+        }
         if sent.0 == 409 {
             let one = format!("{base}/{kind}/{name}");
             sent = client.upload(Method::PUT, &one, bytes).await?;

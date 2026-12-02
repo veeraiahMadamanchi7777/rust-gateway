@@ -106,10 +106,14 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   properties, `Operation` answers); environment groups and attachments; flow hooks; target
   servers; KVMs and entries; API products, developers, developer apps and keys with their
   attributes, statuses and products; AppGroups with their apps and keys; keystores and
-  aliases (PEM `keycertfile`); references (`refers` must name a keystore of the
-  environment); caches (list, delete); environment resource files; debug sessions.
+  aliases (`keycertfile` PEM, encrypted PKCS #8 keys with `password`, `pkcs12`,
+  `selfsignedcert`); references (`refers` must name a keystore of the environment); caches
+  (list, delete); environment resource files; debug sessions (with `filter`);
+  `generateDeployChangeReport` and `generateUndeployChangeReport` (validation errors,
+  base path conflicts and routing changes per environment group; nothing is recorded).
 - Paging: `startKey` / `count` and `expand` on API products, developers and developer apps;
-  `pageSize` / `pageToken` on key value map entries and environment groups.
+  `pageSize` / `pageToken` on key value map entries, environment groups and their
+  attachments, AppGroups and their apps, and debug sessions.
 - Gateway-only: management tokens with roles (`/gatewaytokens`, `read-only`, `deployer`,
   `admin`, stored hashed as `MgmtToken` records; 403 `PERMISSION_DENIED`); the configured
   admin token; `/metrics`.
@@ -138,7 +142,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 - `apply` loads the Maven config plugin's files (`org/`, `env/<env>/`, `api/<proxy>/` JSON
   files, or the single-file `edge.json`): API products, developers, apps, imported keys,
   KVMs, target servers, flow hooks, keystores, aliases, references, resource files,
-  AppGroups and their apps and keys. It always creates or updates.
+  AppGroups and their apps and keys. `--options` is the plugin's `apigee.config.options`:
+  `create`, `update` (the default here), `delete`, `sync`, `none`.
 - Release profile (fat LTO, one codegen unit, unwinding panics) and a distroless
   `Dockerfile` (about 57 MB). Benchmarks and their results: `benches/README.md`.
 - Behaviour scenarios (`BDD.md`) with the shared harness in `gw-bdd`; `@known-gap`
@@ -219,10 +224,15 @@ Policies
 
 Management API
 
-- Not built: `generateDeployChangeReport`.
-- Aliases: `pkcs12`, `selfsignedcert` and encrypted keys are refused by name.
-- Debug sessions: `filter` is refused; a session records the proxy by name in the process
-  that serves the call.
+- Aliases: OpenSSL's traditional encrypted PEM keys (`Proc-Type: 4,ENCRYPTED`) are refused
+  (PKCS #8 encrypted keys are read). `selfsignedcert` takes the field names and defaults of
+  Apigee's `CertificateGenerationSpec` as assumed (the reference page does not show it):
+  RSA (2048 to 8192 bits) or ECDSA P-256/P-384 keys; SHA256withRSA, 2048 bits, 365 days.
+  `apply` still reports `selfsignedcert` and `pkcs12` aliases as not applied.
+- Debug sessions: a session records the proxy by name in the process that serves the call;
+  its `filter` is evaluated against the request as the client sent it.
+- `generateDeployChangeReport` treats an environment in no group as its own group (named
+  `""`), and reports a deploy-time build failure as a `DEPLOYMENT` violation.
 - Lists other than the paged ones above return everything.
 - `EntityKind::KeystoreAlias` is never written (aliases live inside the keystore record);
   the version check still lists the kind.
@@ -238,9 +248,9 @@ Tooling
 
 - `apply` does not apply `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs`
   (listed when present) nor `caches` (Apigee X cannot create one); `caches.json` and
-  `reports.json` are not loaded; the config plugin's `-Dapigee.config.options` (create /
-  update / delete / sync) are not modelled. apigeecli's export/import folder layout is not
-  documented and not supported.
+  `reports.json` are not loaded. Without `--options` apply updates (the plugin does
+  nothing); `delete` leaves the environments themselves and keys go with their apps.
+  apigeecli's export/import folder layout is not documented and not supported.
 - Proxy endpoint properties outside Apigee's reference (such as `allow.http10`) are not
   judged by `migrate-check`.
 - Analytics: `total_response_time` is measured from the first flow, not the client's first

@@ -56,6 +56,7 @@ async fn config_is_applied(world: &mut GatewayWorld, path: String) {
     let args = gateway::apply::Args {
         dir: repo_path(&path),
         target: gw.target(),
+        options: Default::default(),
     };
     gateway::apply::apply(&args).await.expect("apply succeeds");
     gw.instance.progress.settle().await;

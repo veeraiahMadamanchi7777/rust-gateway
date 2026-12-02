@@ -1,6 +1,7 @@
 Feature: Keystore aliases through the management API
   `environments/{env}/keystores/{keystore}/aliases`: a certificate, or a key
-  and certificate, uploaded as PEM files (`format=keycertfile`); get, list,
+  and certificate, uploaded as PEM files (`format=keycertfile`; for
+  `selfsignedcert` and `pkcs12` see management_alias_*.feature); get, list,
   the certificate, a CSR, update of the certificate, delete.
 
   Background:
@@ -89,20 +90,6 @@ Feature: Keystore aliases through the management API
       | field    | value          |
       | certFile | ${client.cert} |
     Then the management API status is 400
-
-  @gateway-only
-  Scenario: The pkcs12 and selfsignedcert formats are refused by name
-    When I call the management API POST /environments/test/keystores/payments-keystore/aliases?alias=p&format=pkcs12 with the form:
-      | field | value          |
-      | file  | ${client.cert} |
-    Then the management API status is 400
-    And the management API JSON at "error.message" is "format `pkcs12` is not supported: upload the key and certificate as PEM files with format=keycertfile"
-    When I call the management API POST /environments/test/keystores/payments-keystore/aliases?alias=s&format=selfsignedcert with body:
-      """
-      {"alias": "s", "subject": {"commonName": "self"}}
-      """
-    Then the management API status is 400
-    And the management API JSON at "error.message" is "format `selfsignedcert` is not supported: upload the key and certificate as PEM files with format=keycertfile"
 
   @assumed
   # Assumed: the reference gives no errors for aliases; a taken alias is 409, an unknown keystore 404

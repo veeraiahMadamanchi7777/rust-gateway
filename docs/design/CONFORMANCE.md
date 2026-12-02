@@ -1092,8 +1092,9 @@ aliases (`gw_domain::entities::Keystore`), the record the runtime reads.
 | `keystores.list` returns a `ListValue` of names; `get` returns `name` and `aliases[]`; `delete` returns the keystore | covered |
 | Errors for an unknown keystore or environment, a taken name | covered, `@assumed` (404, 409; the pages list no errors) |
 | `aliases.create` `format=keycertfile`: `keyFile`, `certFile` (with its chain) in `multipart/form-data`; `keyFile` left out for a truststore | covered |
-| `password` for an encrypted key | not-supported: an encrypted key is refused by name |
-| `format=pkcs12`, `format=selfsignedcert` | not-supported: refused by name, 400 (`@gateway-only` scenario) |
+| `password` for an encrypted key (PKCS #8 `ENCRYPTED PRIVATE KEY`; also the deprecated `_password` query parameter) | covered: `management_alias_encrypted_key.feature`; a wrong or missing password `@assumed` (400); OpenSSL's traditional encrypted PEM is refused by name |
+| `format=pkcs12`: the file in `file`, `password`; a key makes `KEY_CERT`, certificates alone `CERT` | covered: `management_alias_pkcs12.feature`; a file the password does not open `@assumed` (400) |
+| `format=selfsignedcert`: a key and certificate made from `CertificateGenerationSpec`; the alias in the body or the query | covered: `management_alias_self_signed.feature`; the spec's fields (`keySize`, `sigAlg`, `subject`, `subjectAlternativeDNSNames`, `certValidityInDays`) and defaults (SHA256withRSA, 2048, 365 days) are `@assumed`: the reference page does not show the spec |
 | `format` required; `alias` required for keycertfile | covered (status `@assumed`) |
 | `ignoreExpiryValidation`: an expired certificate is refused unless true | covered |
 | `ignoreNewlineValidation`: a chain without a newline between certificates is refused unless true | covered |
@@ -1134,6 +1135,7 @@ the `EntityKind::Reference` record (`gw_domain::entities::Reference`) the runtim
 | `developers/{d}/apps`: `startKey` (an app name) with `count`, at most 100 per call unless `count` (limit 1000); `expand`; `shallowExpand` | covered: `management_paging_developers.feature` (unexpanded `{"appId"}` and shallow = without credentials `@assumed`) |
 | `keyvaluemaps/{map}/entries`: `pageSize` (default 100), `pageToken`, `nextPageToken` left out on the last page | covered: `management_page_tokens.feature` |
 | `envgroups`: `pageSize` (default 25), `pageToken`, `nextPageToken` | covered: `management_page_tokens.feature` |
+| `envgroups/{g}/attachments`: `pageSize` (default 25), `pageToken`, `nextPageToken` | covered: `management_attachment_paging.feature` |
 | A page token this API did not give out | covered, `@assumed` (400) |
 
 ## Management API: developer apps, keys and attributes (`reference/apis/apigee/rest/v1/organizations.developers.apps`, `...apps.keys`, `...keys.apiproducts`, `...attributes`)
@@ -1176,6 +1178,9 @@ Scenarios are in `management_environments.feature` and `management_deployment_li
 | `getDebugmask`, `getTraceConfig`, `getAddonsConfig`, IAM and security-actions methods | not-supported (no route) |
 | `deployments.list` (organization) and `environments.deployments.list` with `sharedFlows` | covered |
 | `apis.deployments.list`, `sharedflows.deployments.list`, `environments.apis.deployments.list`, `apis.revisions.deployments.list` (and the shared flow forms) | covered (the shared flow forms of the last two by the same code, no scenario) |
+| `deployments:generateDeployChangeReport`: a `DeploymentChangeReport` with `routingConflicts` (a base path another deployment in a group of the environment claims), `routingChanges` (traffic a longer base path or a new revision takes) and `validationErrors`; nothing is recorded | covered: `management_deploy_change_report.feature`; a violation's `type` and `subject` are `@assumed` |
+| `deployments:generateUndeployChangeReport`: the base paths that would lose their deployment | covered: `management_deploy_change_report.feature` |
+| `shouldSequenceRollout` | always false: the gateway swaps snapshots at once, it has no sequenced rollout |
 
 ## Management API: debug sessions (`reference/apis/apigee/rest/v1/organizations.environments.apis.revisions.debugsessions`, `....data`)
 
@@ -1187,7 +1192,7 @@ Scenarios are in `management_debug_sessions.feature`. A session records through 
 | `create`: `DebugSession` with defaults `validity` 10, `count` 10, `tracesize` 5120; `timeout` query parameter, the body's wins | covered |
 | Ranges: `validity` and `count` 1..15, `tracesize` 0..5120 | covered (status `@assumed`, 400) |
 | A session without a name gets one | covered, `@assumed` |
-| `filter` | not-supported: refused by name (`@gateway-only`) |
+| `filter`: a flow condition; only the requests it holds for are recorded, evaluated against the request as the client sent it; `deleteData` keeps it | covered; a filter that is not a condition `@assumed` (400) |
 | `tracesize` | accepted and shown; payloads are not captured, so it limits nothing |
 | `validity` | accepted and shown; it has no effect here |
 | `get`; `list` (`sessions[]` of `id`, `timestampMs`; `pageSize` default 25, `pageToken`) | covered (`createTime` and `timestampMs` are the creation time, `@assumed`) |
@@ -1286,7 +1291,8 @@ JSONThreatProtection, AssertCondition, the management API resources without a se
 | `resourcefiles` (`{name, type, file}`), `appGroups`, `appGroupApps` (grouped by AppGroup), `importAppGroupAppKeys` | covered: `apply_config.feature`; applying twice succeeds (`@assumed`) |
 | `caches` | not-supported: Apigee X has no method that creates a cache; reported by name as not applied (`apply_config.feature`, `@assumed`) |
 | `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs` | not-supported: listed as not applied (`apply_config.feature`) |
-| `-Dapigee.config.options` create / update / delete / sync; `exportAppKeys` | not-supported: `apply` always creates or updates |
+| `-Dapigee.config.options` as `--options`: `create` leaves what exists, `update` replaces it, `delete` deletes what is listed, `sync` deletes and recreates, `none` does nothing | covered: `apply_options.feature`; without the option `apply` updates (the plugin does nothing), `@gateway-only` |
+| `exportAppKeys` | not-supported |
 | `-Dapigee.kvm.override`, `-Dapigee.app.ignoreAPIProducts` | not-supported |
 
 ### `rust-gateway deploy` with `config.json` (apigee-deploy-maven-plugin: README step 3, sample `config.json`)
