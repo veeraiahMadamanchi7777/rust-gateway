@@ -115,6 +115,10 @@ impl EntityStore for Counted<dyn EntityStore> {
         self.seen(self.inner.get(key).await)
     }
 
+    async fn get_within(&self, key: &EntityKey, max_age: Duration) -> StoreResult<Option<Record>> {
+        self.seen(self.inner.get_within(key, max_age).await)
+    }
+
     async fn list(&self, org: &str, scope: &Scope, kind: EntityKind) -> StoreResult<Vec<Record>> {
         self.seen(self.inner.list(org, scope, kind).await)
     }
