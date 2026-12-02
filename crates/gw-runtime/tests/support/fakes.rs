@@ -91,6 +91,24 @@ impl CacheStore for NoCache {
     }
 }
 
+pub struct NoTokens;
+
+#[async_trait]
+impl TokenStore for NoTokens {
+    async fn put(&self, _: &str, _: TokenKind, _: &str, _: TokenEntry) -> StoreResult<()> {
+        Ok(())
+    }
+    async fn get(&self, _: &str, _: TokenKind, _: &str) -> StoreResult<Option<Vec<u8>>> {
+        Ok(None)
+    }
+    async fn delete(&self, _: &str, _: TokenKind, _: &str) -> StoreResult<bool> {
+        Ok(false)
+    }
+    async fn list(&self, _: &str, _: TokenKind, _: TokenFilter<'_>) -> StoreResult<Vec<Vec<u8>>> {
+        Ok(Vec::new())
+    }
+}
+
 /// A change feed the test drives by hand.
 pub struct ManualFeed {
     sender: mpsc::UnboundedSender<Change>,

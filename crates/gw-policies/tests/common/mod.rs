@@ -80,6 +80,10 @@ impl World {
             entities: entities.clone(),
             counters: Arc::new(MemCounters::new(clock.clone())),
             cache: Arc::new(MemCache::new(clock.clone())),
+            tokens: Arc::new(gw_store::memory::MemoryTokenStore::new(
+                clock.clone(),
+                gw_store::DEFAULT_TOKEN_PURGE,
+            )),
             clock: clock.clone(),
             http: Arc::new(NoHttp),
             flows: Arc::new(NoFlows),

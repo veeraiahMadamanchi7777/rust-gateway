@@ -11,7 +11,7 @@ use crate::router::Router;
 use crate::spec::{DeploymentSpec, EnvironmentSpec};
 use crate::target::{load_servers, TargetContext};
 use gw_bundle::SharedFlowBundle;
-use gw_core::ports::{CacheStore, Clock, CounterStore, EntityStore, HttpClient};
+use gw_core::ports::{CacheStore, Clock, CounterStore, EntityStore, HttpClient, TokenStore};
 use gw_core::{FlowObserver, MessageContext, PolicyRegistry, Services};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
@@ -22,6 +22,7 @@ pub struct Ports {
     pub entities: Arc<dyn EntityStore>,
     pub counters: Arc<dyn CounterStore>,
     pub cache: Arc<dyn CacheStore>,
+    pub tokens: Arc<dyn TokenStore>,
     pub clock: Arc<dyn Clock>,
     pub http: Arc<dyn HttpClient>,
 }
@@ -143,6 +144,7 @@ impl DeploymentBuilder {
             entities: self.ports.entities.clone(),
             counters: self.ports.counters.clone(),
             cache: self.ports.cache.clone(),
+            tokens: self.ports.tokens.clone(),
             clock: self.ports.clock.clone(),
             http: self.ports.http.clone(),
             flows: Arc::new(EnvInvoker(environment)),

@@ -36,6 +36,7 @@ fn slow_world() -> crate::common::World {
         entities: world.services.entities.clone(),
         counters: world.services.counters.clone(),
         cache: std::sync::Arc::new(SlowCache),
+        tokens: world.services.tokens.clone(),
         clock: world.services.clock.clone(),
         http: world.services.http.clone(),
         flows: world.services.flows.clone(),

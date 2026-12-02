@@ -135,6 +135,7 @@ impl Control {
             entities: stores.entities.clone(),
             counters: stores.counters.clone(),
             cache: stores.cache.clone(),
+            tokens: stores.tokens.clone(),
             clock: self.test.clock.clone(),
             http: Arc::new(gw_runtime::HyperClient::new()),
         };

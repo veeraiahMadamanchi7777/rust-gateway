@@ -2,6 +2,7 @@ use crate::{FakeClock, FakeFlowInvoker, FakeHttpClient};
 use gw_core::Services;
 use gw_store::memory::{
     LocalFeed, MemoryBlobStore, MemoryCacheStore, MemoryCounterStore, MemoryEntityStore,
+    MemoryTokenStore,
 };
 use gw_store::Stores;
 use std::sync::Arc;
@@ -37,6 +38,7 @@ impl TestServices {
             entities: stores.entities.clone(),
             counters: stores.counters.clone(),
             cache: stores.cache.clone(),
+            tokens: stores.tokens.clone(),
             clock: clock.clone(),
             http: http.clone(),
             flows: flows.clone(),
@@ -65,5 +67,9 @@ fn memory_stores(clock: &Arc<FakeClock>) -> Stores {
         feed: Arc::new(feed),
         counters: Arc::new(MemoryCounterStore::new(clock.clone())),
         cache: Arc::new(MemoryCacheStore::new(clock.clone())),
+        tokens: Arc::new(MemoryTokenStore::new(
+            clock.clone(),
+            gw_store::DEFAULT_TOKEN_PURGE,
+        )),
     }
 }
