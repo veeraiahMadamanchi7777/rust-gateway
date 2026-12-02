@@ -1,12 +1,6 @@
-use crate::file::{FileBlobStore, FileEntityStore};
-use crate::memory::{
-    LocalFeed, MemoryBlobStore, MemoryCacheStore, MemoryCounterStore, MemoryEntityStore,
-};
-use crate::Stores;
-use gw_core::ports::{Clock, StoreError, StoreResult};
+use crate::memory::LocalFeed;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 /// Where records, bundle archives and the change feed live.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -52,6 +46,10 @@ pub struct StoreConfig {
     /// directory is checked for records another process wrote. 0 turns
     /// the check off (one process owns the directory).
     pub file_poll_ms: u64,
+    /// How long, in seconds, an expired OAuth token is kept (and still
+    /// reported as expired) before it is purged. Apigee's default is
+    /// three days.
+    pub token_purge_seconds: u64,
 }
 
 impl Default for StoreConfig {
@@ -64,6 +62,7 @@ impl Default for StoreConfig {
             redis_key_prefix: "gw".to_string(),
             feed_capacity: LocalFeed::DEFAULT_CAPACITY,
             file_poll_ms: 1000,
+            token_purge_seconds: crate::DEFAULT_TOKEN_PURGE.as_secs(),
         }
     }
 }
@@ -110,84 +109,5 @@ impl StoreConfig {
     pub fn with_feed_capacity(mut self, capacity: usize) -> Self {
         self.feed_capacity = capacity;
         self
-    }
-
-    fn uses_redis(&self) -> bool {
-        self.records == RecordsBackend::Redis || self.hot == HotBackend::Redis
-    }
-
-    /// Builds the chosen adapters. Expiry of counters and cache entries
-    /// is measured with `clock`.
-    pub async fn build(&self, clock: Arc<dyn Clock>) -> StoreResult<Stores> {
-        if self.feed_capacity == 0 {
-            return Err(StoreError::Invalid(
-                "feed_capacity must be at least 1".into(),
-            ));
-        }
-        if self.uses_redis() {
-            return self.build_with_redis(clock).await;
-        }
-        Ok(self.local_stores(clock))
-    }
-
-    /// The adapters that need no network: memory or file records, memory
-    /// counters and cache.
-    fn local_stores(&self, clock: Arc<dyn Clock>) -> Stores {
-        let feed = LocalFeed::new(self.feed_capacity);
-        let (entities, blobs): (
-            Arc<dyn gw_core::ports::EntityStore>,
-            Arc<dyn gw_core::ports::BlobStore>,
-        ) = if self.records == RecordsBackend::File {
-            let entities = Arc::new(FileEntityStore::new(&self.data_dir, feed.clone()));
-            if self.file_poll_ms > 0 {
-                entities.watch(std::time::Duration::from_millis(self.file_poll_ms));
-            }
-            (entities, Arc::new(FileBlobStore::new(&self.data_dir)))
-        } else {
-            (
-                Arc::new(MemoryEntityStore::new(feed.clone())),
-                Arc::new(MemoryBlobStore::default()),
-            )
-        };
-        Stores {
-            entities,
-            blobs,
-            feed: Arc::new(feed),
-            counters: Arc::new(MemoryCounterStore::new(clock.clone())),
-            cache: Arc::new(MemoryCacheStore::new(clock)),
-        }
-    }
-
-    #[cfg(not(feature = "redis"))]
-    async fn build_with_redis(&self, _clock: Arc<dyn Clock>) -> StoreResult<Stores> {
-        Err(StoreError::Invalid(
-            "a redis backend is configured, but gw-store was built without the `redis` feature"
-                .into(),
-        ))
-    }
-
-    #[cfg(feature = "redis")]
-    async fn build_with_redis(&self, clock: Arc<dyn Clock>) -> StoreResult<Stores> {
-        let url = self.redis_url.as_deref().ok_or_else(|| {
-            StoreError::Invalid("a redis backend is configured, but redis_url is not set".into())
-        })?;
-        let redis = crate::redis::connect(
-            url,
-            &self.redis_key_prefix,
-            self.feed_capacity,
-            clock.clone(),
-        )
-        .await?;
-        let mut stores = self.local_stores(clock);
-        if self.records == RecordsBackend::Redis {
-            stores.entities = redis.entities;
-            stores.blobs = redis.blobs;
-            stores.feed = redis.feed;
-        }
-        if self.hot == HotBackend::Redis {
-            stores.counters = redis.counters;
-            stores.cache = redis.cache;
-        }
-        Ok(stores)
     }
 }

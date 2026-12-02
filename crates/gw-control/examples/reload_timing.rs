@@ -100,6 +100,7 @@ impl Bench {
             entities: self.stores.entities.clone(),
             counters: self.stores.counters.clone(),
             cache: self.stores.cache.clone(),
+            tokens: self.stores.tokens.clone(),
             clock: Arc::new(SystemClock),
             http: Arc::new(HyperClient::new()),
         };

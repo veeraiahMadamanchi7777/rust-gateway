@@ -128,6 +128,7 @@ pub async fn issue(
     let refresh = refresh_for(ctx, config, &access, &mut grant);
     if let Some((refresh, _)) = &refresh {
         access.refresh_token = refresh.refresh_token.clone();
+        access.refresh_expires_at = refresh.expires_at;
     }
     if store {
         tokens::save_access(services, &access).await?;

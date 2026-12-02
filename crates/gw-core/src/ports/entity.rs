@@ -17,6 +17,9 @@ pub enum EntityKind {
     Developer,
     App,
     Credential,
+    /// No longer written: OAuth tokens live in the
+    /// [`TokenStore`](super::TokenStore). Records of this kind written
+    /// before are left alone and never read.
     AccessToken,
     /// An environment of the organization (Apigee `Environment`).
     Environment,

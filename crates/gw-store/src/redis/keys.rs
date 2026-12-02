@@ -47,6 +47,22 @@ impl Keys {
         (log, meta)
     }
 
+    /// One OAuth token record.
+    pub fn token(&self, org: &str, kind: &str, name: &str) -> String {
+        format!("{}:t:{}/{kind}/{}", self.prefix, escape(org), escape(name))
+    }
+
+    /// The set naming the tokens of one kind issued to an app (`app`) or
+    /// to an app end user (`user`).
+    pub fn token_index(&self, org: &str, kind: &str, by: &str, owner: &str) -> String {
+        format!(
+            "{}:ti:{}/{kind}/{by}/{}",
+            self.prefix,
+            escape(org),
+            escape(owner)
+        )
+    }
+
     pub fn cache(&self, key: &str) -> String {
         format!("{}:c:{key}", self.prefix)
     }

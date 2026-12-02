@@ -19,6 +19,7 @@ mod counter;
 mod entity;
 mod feed;
 mod keys;
+mod token;
 mod window_log;
 mod wire;
 
@@ -27,6 +28,7 @@ pub use cache::RedisCacheStore;
 pub use counter::RedisCounterStore;
 pub use entity::RedisEntityStore;
 pub use feed::RedisChangeFeed;
+pub use token::RedisTokenStore;
 
 use gw_core::ports::{Clock, StoreError, StoreResult};
 use keys::Keys;
@@ -34,13 +36,14 @@ use redis::aio::ConnectionManager;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// All five ports on one Redis.
+/// All six ports on one Redis.
 pub struct RedisStores {
     pub entities: Arc<RedisEntityStore>,
     pub blobs: Arc<RedisBlobStore>,
     pub feed: Arc<RedisChangeFeed>,
     pub counters: Arc<RedisCounterStore>,
     pub cache: Arc<RedisCacheStore>,
+    pub tokens: Arc<RedisTokenStore>,
 }
 
 /// Connects to `url` (`redis://host:port/db`). Every key and the change
@@ -51,6 +54,7 @@ pub async fn connect(
     key_prefix: &str,
     feed_capacity: usize,
     clock: Arc<dyn Clock>,
+    token_purge: Duration,
 ) -> StoreResult<RedisStores> {
     let client = redis::Client::open(url).map_err(unavailable)?;
     // A plain first connection fails at once when the server is not
@@ -70,7 +74,12 @@ pub async fn connect(
             keys.clone(),
             clock.clone(),
         )),
-        cache: Arc::new(RedisCacheStore::new(conn, keys, clock)),
+        cache: Arc::new(RedisCacheStore::new(
+            conn.clone(),
+            keys.clone(),
+            clock.clone(),
+        )),
+        tokens: Arc::new(RedisTokenStore::new(conn, keys, clock, token_purge)),
     })
 }
 

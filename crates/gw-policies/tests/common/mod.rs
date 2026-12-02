@@ -10,6 +10,7 @@ use gw_core::{
     ConfigError, Element, Fault, Message, MessageContext, Policy, PolicyDef, PolicyRegistry,
     Services, Value, Variables,
 };
+use gw_domain::entities::{tokens, AccessToken};
 use std::sync::Arc;
 
 pub const ORG: &str = "acme";
@@ -80,6 +81,10 @@ impl World {
             entities: entities.clone(),
             counters: Arc::new(MemCounters::new(clock.clone())),
             cache: Arc::new(MemCache::new(clock.clone())),
+            tokens: Arc::new(gw_store::memory::MemoryTokenStore::new(
+                clock.clone(),
+                gw_store::DEFAULT_TOKEN_PURGE,
+            )),
             clock: clock.clone(),
             http: Arc::new(NoHttp),
             flows: Arc::new(NoFlows),
@@ -106,12 +111,18 @@ impl World {
 
     /// Store an organization-level record.
     pub async fn put(&self, kind: EntityKind, name: &str, body: serde_json::Value) {
+        if kind == EntityKind::AccessToken {
+            return self.put_token(body).await;
+        }
         let key = EntityKey::new(ORG, Scope::Organization, kind, name);
         self.entities.put(&key, body, Expected::Any).await.unwrap();
     }
 
     /// The stored body of an organization-level record.
     pub async fn record(&self, kind: EntityKind, name: &str) -> serde_json::Value {
+        if kind == EntityKind::AccessToken {
+            return self.token(name).await;
+        }
         let key = EntityKey::new(ORG, Scope::Organization, kind, name);
         self.entities
             .get(&key)
@@ -119,6 +130,19 @@ impl World {
             .unwrap()
             .expect("the record exists")
             .body
+    }
+}
+
+/// Access tokens are kept in the token store, not with the records.
+impl World {
+    async fn put_token(&self, body: serde_json::Value) {
+        let token: AccessToken = serde_json::from_value(body).unwrap();
+        tokens::save_access(&self.services, &token).await.unwrap();
+    }
+
+    async fn token(&self, name: &str) -> serde_json::Value {
+        let token = tokens::access(&self.services, name).await.unwrap();
+        serde_json::to_value(token.expect("the token exists")).unwrap()
     }
 }
 

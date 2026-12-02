@@ -1,4 +1,4 @@
-use gw_core::ports::{BlobStore, CacheStore, ChangeFeed, CounterStore, EntityStore};
+use gw_core::ports::{BlobStore, CacheStore, ChangeFeed, CounterStore, EntityStore, TokenStore};
 use std::sync::Arc;
 
 /// The storage ports, each backed by the adapter the configuration chose.
@@ -10,4 +10,6 @@ pub struct Stores {
     pub feed: Arc<dyn ChangeFeed>,
     pub counters: Arc<dyn CounterStore>,
     pub cache: Arc<dyn CacheStore>,
+    /// OAuth tokens; they follow the records backend, not on the feed.
+    pub tokens: Arc<dyn TokenStore>,
 }

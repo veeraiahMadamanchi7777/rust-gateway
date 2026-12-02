@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use gw_core::ports::*;
 use gw_core::{Fault, Message, MessageContext, Services};
+use gw_store::{memory::MemoryTokenStore, DEFAULT_TOKEN_PURGE as PURGE};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -189,6 +190,7 @@ impl Fakes {
             entities: self.entities.clone(),
             counters: Arc::new(Unused),
             cache: self.cache.clone(),
+            tokens: Arc::new(MemoryTokenStore::new(self.clock.clone(), PURGE)),
             clock: self.clock.clone(),
             http: self.http.clone(),
             flows: self.flows.clone(),

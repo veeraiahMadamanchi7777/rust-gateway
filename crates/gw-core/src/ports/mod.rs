@@ -5,7 +5,8 @@
 //! Two groups, because they scale differently:
 //! - records that every instance must agree on ([`EntityStore`],
 //!   [`BlobStore`], and [`ChangeFeed`] to hear about changes), and
-//! - hot per-request state ([`CounterStore`], [`CacheStore`]).
+//! - hot per-request state ([`CounterStore`], [`CacheStore`], and the
+//!   OAuth tokens in [`TokenStore`]).
 
 mod blob_store;
 mod cache_store;
@@ -18,6 +19,7 @@ mod error;
 mod flow_invoker;
 mod http_client;
 mod http_exchange;
+mod token_store;
 mod window_log;
 
 pub use blob_store::BlobStore;
@@ -33,4 +35,5 @@ pub use http_client::{HttpClient, HttpError, OutboundRequest};
 pub use http_exchange::{
     read_all, Answer, BodyReader, BodyStream, ConnectOptions, Exchange, TlsOptions,
 };
+pub use token_store::{TokenEntry, TokenFilter, TokenKind, TokenStore};
 pub use window_log::{WindowAdd, WindowTotal};

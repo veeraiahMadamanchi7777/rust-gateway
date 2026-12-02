@@ -25,6 +25,7 @@ pub fn builder(
         entities: stores.entities.clone(),
         counters: stores.counters.clone(),
         cache: stores.cache.clone(),
+        tokens: stores.tokens.clone(),
         clock: wiring.clock,
         http: wiring.http,
     };

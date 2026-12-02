@@ -1,7 +1,7 @@
 //! Starts a gateway on a random local port for a test.
 
 use super::client::{call, Reply};
-use super::fakes::{MemStore, NoCache, NoCounters};
+use super::fakes::{MemStore, NoCache, NoCounters, NoTokens};
 use super::policies::registry;
 use gw_bundle::ApiProxy;
 use gw_core::ports::SystemClock;
@@ -41,6 +41,7 @@ pub fn builder(store: Arc<MemStore>, observer: Option<Arc<dyn FlowObserver>>) ->
         entities: store,
         counters: Arc::new(NoCounters),
         cache: Arc::new(NoCache),
+        tokens: Arc::new(NoTokens),
         clock: Arc::new(SystemClock),
         http: Arc::new(HyperClient::new()),
     };

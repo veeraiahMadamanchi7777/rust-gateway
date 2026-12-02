@@ -12,7 +12,7 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 | `gw-core` | Contracts: values, elements, messages, faults, context (with `RequestInfo` and the read-only variables), `Policy`, registry, ports. |
 | `gw-expr` | Conditions, message templates, path and glob patterns. |
 | `gw-bundle` | Bundle model, XML/YAML loading, directory/zip sources, zip packing, validation, conversion, deploy-time token replacement. |
-| `gw-domain` | The records several crates agree on: developers, apps, API products, keys, tokens, keystores, aliases, references, TLS stores, target servers; `SslInfo` (TLS settings of targets and ServiceCallout); the consumer record cache and the KVM read cache keys (`kvm_cache`). |
+| `gw-domain` | The records several crates agree on: developers, apps, API products, keys, OAuth tokens (kept in the `TokenStore`), keystores, aliases, references, TLS stores, target servers; `SslInfo` (TLS settings of targets and ServiceCallout); the consumer record cache and the KVM read cache keys (`kvm_cache`). |
 | `gw-kit` | Shared building blocks, grouped by job: `config`, `message`, `faults`, `traffic`, `crypto`, `time`, `xml`, `net` (CORS response headers). |
 | `gw-store` | Memory, file and Redis adapters behind the ports. |
 | `gw-policies` | The policies; `register_all` registers them; `supported` lists what each one reads. |
@@ -128,6 +128,15 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   caches. Redis must run with persistence, since it then holds the API keys.
 - `memory` for tests. Counter stores provide `increment_within` and the window log
   (`window_add`, `window_take`) used by Quota.
+- OAuth access tokens, refresh tokens and authorization codes are kept in a `TokenStore`
+  (`gw_core::ports`), not with the records, and are not announced on the change feed. They
+  follow the `records` backend: memory, files under `<data dir>/tokens`, or Redis keys with
+  a TTL and one index set per app and per end user (RevokeOAuthV2 reads only those). A token
+  is purged `store.token_purge_seconds` (default three days, Apigee's) after it expires; an
+  access token issued with a refresh token is kept as long as the refresh token.
+- **Migration:** tokens issued before the token store existed were `AccessToken` records in
+  the entity store; they are no longer read, so clients holding one must get a new token.
+  The old records are left in place and can be deleted.
 
 ## Tooling
 

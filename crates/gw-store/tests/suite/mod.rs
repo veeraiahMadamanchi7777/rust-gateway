@@ -9,6 +9,7 @@ pub mod counter;
 pub mod entity;
 pub mod entity_race;
 pub mod feed;
+pub mod token;
 pub mod window_log;
 
 use gw_core::ports::{EntityKey, EntityKind, Scope};
@@ -27,6 +28,12 @@ pub struct Fixture {
     pub settle: Duration,
     /// Keeps a temporary data directory alive for the test.
     pub guard: Option<Box<dyn std::any::Any + Send>>,
+}
+
+impl Fixture {
+    pub fn clock_now(&self) -> std::time::SystemTime {
+        gw_core::ports::Clock::now(self.clock.as_ref())
+    }
 }
 
 pub fn org_key(kind: EntityKind, name: &str) -> EntityKey {
@@ -78,6 +85,11 @@ macro_rules! conformance {
             cache::remove_prefix_is_not_a_pattern,
             blob::round_trip,
             blob::unusual_keys_round_trip,
+            token::put_get_overwrite_by_kind,
+            token::delete_forgets_one_token,
+            token::list_by_app_and_end_user,
+            token::purged_three_days_after_expiry,
+            token::token_writes_are_not_announced,
         );
     };
 }
