@@ -1,0 +1,100 @@
+{
+  "openapi" : "3.0.1",
+  "info" : {
+    "title" : "catalog",
+    "version" : "2024-05-01 10:00:00UTC"
+  },
+  "servers" : [ {
+    "url" : "https://k1l2m3n4o5.execute-api.eu-west-1.amazonaws.com/{basePath}",
+    "variables" : {
+      "basePath" : {
+        "default" : ""
+      }
+    }
+  } ],
+  "paths" : {
+    "/items" : {
+      "get" : {
+        "responses" : {
+          "default" : {
+            "description" : "Default response for GET /items"
+          }
+        },
+        "security" : [ {
+          "catalog-jwt" : [ "catalog/read" ]
+        } ],
+        "x-amazon-apigateway-integration" : {
+          "payloadFormatVersion" : "1.0",
+          "type" : "http_proxy",
+          "httpMethod" : "GET",
+          "uri" : "https://catalog.internal.example.com/items",
+          "connectionType" : "INTERNET"
+        }
+      }
+    },
+    "/items/{itemId}" : {
+      "get" : {
+        "responses" : {
+          "default" : {
+            "description" : "Default response for GET /items/{itemId}"
+          }
+        },
+        "security" : [ {
+          "catalog-jwt" : [ "catalog/read" ]
+        } ],
+        "x-amazon-apigateway-integration" : {
+          "payloadFormatVersion" : "1.0",
+          "type" : "http_proxy",
+          "httpMethod" : "GET",
+          "uri" : "https://catalog.internal.example.com/items/{itemId}",
+          "connectionType" : "INTERNET"
+        }
+      },
+      "parameters" : [ {
+        "name" : "itemId",
+        "in" : "path",
+        "description" : "Generated path parameter for itemId",
+        "required" : true,
+        "schema" : {
+          "type" : "string"
+        }
+      } ]
+    },
+    "/$default" : {
+      "x-amazon-apigateway-any-method" : {
+        "isDefaultRoute" : true,
+        "x-amazon-apigateway-integration" : {
+          "payloadFormatVersion" : "2.0",
+          "type" : "aws_proxy",
+          "httpMethod" : "POST",
+          "uri" : "arn:aws:apigateway:eu-west-1:lambda:path/2015-03-31/functions/arn:aws:lambda:eu-west-1:123456789012:function:catalog-fallback/invocations",
+          "connectionType" : "INTERNET"
+        }
+      }
+    }
+  },
+  "components" : {
+    "securitySchemes" : {
+      "catalog-jwt" : {
+        "type" : "oauth2",
+        "flows" : { },
+        "x-amazon-apigateway-authorizer" : {
+          "identitySource" : "$request.header.Authorization",
+          "jwtConfiguration" : {
+            "audience" : [ "3n4b5urk1ft4fl3mg5e62d9ado" ],
+            "issuer" : "https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_AbCdEf123"
+          },
+          "type" : "jwt"
+        }
+      }
+    }
+  },
+  "x-amazon-apigateway-cors" : {
+    "allowMethods" : [ "GET", "OPTIONS" ],
+    "allowHeaders" : [ "authorization", "content-type" ],
+    "maxAge" : 300,
+    "allowCredentials" : false,
+    "allowOrigins" : [ "https://shop.example.com" ]
+  },
+  "x-amazon-apigateway-importexport-version" : "1.0"
+}

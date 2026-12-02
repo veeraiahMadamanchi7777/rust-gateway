@@ -1,0 +1,44 @@
+{
+    "item": [
+        {
+            "deploymentId": "x7y8z9",
+            "stageName": "prod",
+            "description": "Production",
+            "cacheClusterEnabled": false,
+            "cacheClusterStatus": "NOT_AVAILABLE",
+            "methodSettings": {},
+            "variables": {
+                "petsHost": "pets.internal.example.com"
+            },
+            "tracingEnabled": false,
+            "createdDate": "2024-05-01T10:00:00+00:00",
+            "lastUpdatedDate": "2024-05-01T10:00:00+00:00"
+        },
+        {
+            "deploymentId": "x7y8z9",
+            "stageName": "beta",
+            "cacheClusterEnabled": false,
+            "cacheClusterStatus": "NOT_AVAILABLE",
+            "methodSettings": {
+                "*/*": {
+                    "metricsEnabled": true,
+                    "loggingLevel": "INFO",
+                    "dataTraceEnabled": false,
+                    "throttlingBurstLimit": 50,
+                    "throttlingRateLimit": 20.0,
+                    "cachingEnabled": false,
+                    "cacheTtlInSeconds": 300,
+                    "cacheDataEncrypted": false,
+                    "requireAuthorizationForCacheControl": true,
+                    "unauthorizedCacheControlHeaderStrategy": "SUCCEED_WITH_RESPONSE_HEADER"
+                }
+            },
+            "variables": {
+                "petsHost": "pets-beta.internal.example.com"
+            },
+            "tracingEnabled": false,
+            "createdDate": "2024-05-01T10:00:00+00:00",
+            "lastUpdatedDate": "2024-05-01T10:00:00+00:00"
+        }
+    ]
+}

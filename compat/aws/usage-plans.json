@@ -1,0 +1,24 @@
+{
+    "items": [
+        {
+            "id": "pl4nb4s",
+            "name": "Basic",
+            "description": "Mobile and partner access",
+            "apiStages": [
+                {
+                    "apiId": "a1b2c3d4e5",
+                    "stage": "prod"
+                }
+            ],
+            "throttle": {
+                "burstLimit": 100,
+                "rateLimit": 50.0
+            },
+            "quota": {
+                "limit": 10000,
+                "offset": 0,
+                "period": "MONTH"
+            }
+        }
+    ]
+}

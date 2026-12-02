@@ -173,10 +173,32 @@ Apigee equivalent behaves differently in a way the table does not state.`
 | WebSocket APIs | Not translated (G5) | |
 | WAF, private integrations through VPC links, canary settings | Reported: infrastructure outside the gateway | |
 
-- **K2a**: REST and HTTP API routing, HTTP integrations, mock, keys and usage plans,
+- **K2a** (done: `crates/gw-import/src/aws/`, scenarios `import_aws_*.feature`, worked set
+  `compat/aws/`): REST and HTTP API routing, HTTP integrations, mock, keys and usage plans,
   JWT authorizers, CORS, gateway responses, stages.
 - **K2b**: Lambda (proxy event shape v1 and v2), Lambda authorizers, simple VTL,
   resource policies, caching.
+
+**K2a as built.** Each method is a conditional flow (`proxy.pathsuffix MatchesPath`, the
+verb) with its own target endpoint; an integration URI that is the resource path under a
+prefix is the target URL with the path appended, any other is built at call time from the
+path parameters (the query string is then not passed on: the gateway has no
+`request.querystring`). A REST OPTIONS mock that only sets `Access-Control-Allow-*`
+headers becomes the CORS policy. Gateway responses run in the proxy endpoints'
+DefaultFaultRule, by the fault that stands for each type; backend errors pass through. A
+method whose authorization is not translated is left out of the proxy, so nothing is
+served without its check. Keys go to one developer, one app per key; keys in no usage
+plan and disabled keys are not imported. Every scenario is `@assumed`: the AWS
+documentation was not reachable from the build environment, and the scenarios should be
+checked against it.
+
+**Left for K2b**, beyond its list above: request validators (after G1); `aws_proxy` with
+a Lambda function URL or ALB in front; VTL beyond pass-through; per-method throttles in
+usage plans and stage `methodSettings`; the `client_id` audience of JWT authorizers;
+gateway response types with no gateway fault (`WAF_FILTERED`, `INTEGRATION_*`,
+`BAD_REQUEST_*`); binary media types; mutual TLS on custom domains (G4); stage variables
+used at call time rather than filled in from the exported stage; AWS's 403
+`Missing Authentication Token` for a call no method matches, without a gateway response.
 
 Prompt: `Phase K2a of docs/design/MIGRATION-KITS.md. Expected values from
 docs.aws.amazon.com/apigateway, cited. The kit reads exported files only.`

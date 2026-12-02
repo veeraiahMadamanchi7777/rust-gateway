@@ -19,5 +19,10 @@ the gap means removing the tag, not changing the bundle.
 | `soap-orders` | ExtractVariables `XMLPayload` with namespaces and XPath |
 | `maven-mock` | a Maven deploy plugin project: `apiproxy/` with the plugin's sample `config.json` beside it (per-environment token replacement at packaging) |
 
+`aws/` is not a bundle: it is an AWS API Gateway export set (a REST API and an HTTP API
+exported as OpenAPI 3.0, and the AWS CLI's output for stages, domains, mappings, keys and
+usage plans), the input of `rust-gateway import aws`; `import_aws_compat.feature` pins
+what it becomes.
+
 Add a bundle when a session meets Apigee configuration that is not
 covered here; see `docs/design/MIGRATION.md`.

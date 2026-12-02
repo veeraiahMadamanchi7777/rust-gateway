@@ -101,6 +101,27 @@ rust-gateway apply examples/config/apigee --url http://127.0.0.1:9080 --org acme
 (PEM files), references, resource files and AppGroups in either form. What it
 has no resource for (caches, reports, ...) is listed as not applied.
 
+## Import from another gateway
+
+`import` translates another gateway's export into Apigee bundles, the config files `apply`
+reads and a `REPORT.md` listing every object as translated, approximated or not
+translated (exit code 1 when something is not translated;
+`docs/design/MIGRATION-KITS.md`):
+
+```sh
+rust-gateway import aws petstore-oas30.yaml stages.json api-keys.json usage-plans.json \
+  usage-plan-keys.json domain-names.json base-path-mappings.api.example.com.json --out out/
+```
+
+The AWS kit reads files only, never AWS: an OpenAPI 3.0 export with the
+`x-amazon-apigateway-*` extensions (REST: `aws apigateway get-export --export-type oas30
+--parameters extensions=integrations,authorizers`; HTTP: `aws apigatewayv2 export-api`),
+plus optional AWS CLI output (`get-stages`, `get-domain-names`, `get-base-path-mappings`
+or `get-api-mappings`, `get-api-keys --include-values`, `get-usage-plans`,
+`get-usage-plan-keys`), each recognised by its content. A file of CLI output that belongs to
+one API or plan of several is matched by its file name (the API's id or name, the plan's id
+or name, the domain). `compat/aws/` is a worked set.
+
 ## Management API
 
 Under `/v1/organizations/{org}`, with `Authorization: Bearer <admin token>`:

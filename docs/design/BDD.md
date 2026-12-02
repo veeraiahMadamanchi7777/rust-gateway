@@ -349,6 +349,18 @@ temporary output directory)
 - `When I deploy the import to "<env>"` (also `Given the import is deployed ...`): the shared
   flows, then `apply` of `config/`, then the proxies
 
+**AWS import** (`steps/import_aws.rs`, `steps/jwt_test_key.rs`)
+
+- `Given this AWS export:` + docstring (an OpenAPI 3.0 export, YAML or JSON)
+- `Given the AWS file "<name.json>":` + docstring: AWS CLI output beside the export, under
+  that file name (which may name the API, plan or domain it belongs to)
+- `When I import the AWS export files in "<directory>"` (every `.yaml`, `.yml`, `.json`
+  file of a repository directory, such as `compat/aws`)
+- `Given a JWT signed with the test key with the claims:` + JSON docstring: RS256, `kid`
+  `key-1`; sets `${jwt}`
+- `Given the backend responds with the test key set`: the key set of that key, for a JWKS
+  URI the gateway fetches from the mock backend
+
 A `Scenario Outline` cannot hold XML in a docstring (`<Name>` is read as a placeholder); write
 plain scenarios instead.
 
