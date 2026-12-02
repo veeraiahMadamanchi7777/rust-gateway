@@ -2,12 +2,10 @@
 //! specification stored in the bundle under `resources/oas`. The
 //! specification is parsed and checked when the proxy is deployed.
 
-// Removed once the checks that read these land.
-#![allow(dead_code)]
-
 mod check;
 mod config;
 mod faults;
+mod schema;
 mod spec;
 mod subject;
 

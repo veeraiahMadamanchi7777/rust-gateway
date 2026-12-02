@@ -10,6 +10,8 @@ const VERBS: [&str; 8] = [
 ];
 
 pub struct Operation<'a> {
+    /// The key under `paths`, such as `/pets/{petId}`.
+    pub template: &'a str,
     /// The path item, whose `parameters` apply to every operation.
     pub item: &'a Value,
     pub op: &'a Value,
@@ -32,6 +34,7 @@ pub fn find<'a>(spec: &'a Spec, subject: &Subject) -> Result<Operation<'a>, Stri
         return Err(format!("{verb} operation not allowed on path '{path}'."));
     };
     Ok(Operation {
+        template: &route.template,
         item,
         op: spec.deref(op),
         path_values,
