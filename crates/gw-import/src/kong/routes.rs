@@ -54,7 +54,7 @@ fn name(fields: &mut Fields, service: &str, index: usize) -> String {
 
 /// One route of `service`; the `index` names it when it has no name.
 pub fn read(value: &Value, service: &str, index: usize) -> Result<RouteRead, Entry> {
-    let mut fields = Fields::new(value);
+    let mut fields = super::meta::entity(value);
     defaults(&mut fields);
     let id = fields.string("id");
     let name = name(&mut fields, service, index);

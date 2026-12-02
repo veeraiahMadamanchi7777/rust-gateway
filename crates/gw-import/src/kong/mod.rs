@@ -6,6 +6,7 @@
 mod consumers;
 mod entities;
 pub mod jumps;
+mod meta;
 mod plugins;
 mod routes;
 mod services;
@@ -33,6 +34,8 @@ pub(crate) struct Reading {
     pub service_refs: BTreeMap<String, String>,
     /// Consumer names and ids to names.
     pub consumer_refs: BTreeMap<String, String>,
+    /// `_plugin_configs`: configurations plugins name with `_config`.
+    pub plugin_configs: serde_json::Map<String, Value>,
 }
 
 impl Reading {
@@ -103,8 +106,8 @@ fn report_upstreams(cx: &mut Reading) {
 pub fn read(doc: &Value) -> Result<(Export, Report), String> {
     let mut fields = Fields::new(doc);
     format(&mut fields)?;
-    fields.covered(&["_info", "_workspace", "_transform", "_konnect"]);
     let mut cx = Reading::default();
+    meta::root(&mut fields, &mut cx);
     read_upstreams(&mut fields, &mut cx);
     let services = list(&mut fields, "services");
     let routes = list(&mut fields, "routes");
@@ -116,11 +119,6 @@ pub fn read(doc: &Value) -> Result<(Export, Report), String> {
     let top = list(&mut fields, "plugins");
     entities::top_level_plugins(&top, &mut cx);
     entities::plugins(&mut cx);
-    if fields.value("partials").is_some() {
-        let remark = "settings shared by the plugins that link them; each such plugin is \
-                      reported with them";
-        cx.report.add(Entry::translated_with("`partials`", remark));
-    }
     for name in fields.unread() {
         let reason = "this kit does not translate these Kong entities";
         cx.report

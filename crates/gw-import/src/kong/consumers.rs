@@ -32,7 +32,7 @@ fn keys(fields: &mut Fields, notes: &mut Vec<String>) -> Vec<String> {
 
 /// One consumer, its plugins kept for later.
 pub fn read(value: &Value, cx: &mut Reading) {
-    let mut fields = Fields::new(value);
+    let mut fields = super::meta::entity(value);
     fields.covered(&["tags", "created_at", "updated_at"]);
     let id = fields.string("id");
     let custom_id = fields.string("custom_id");

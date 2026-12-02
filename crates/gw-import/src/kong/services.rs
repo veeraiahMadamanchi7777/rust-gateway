@@ -102,7 +102,7 @@ fn api(fields: &mut Fields, name: &str, cx: &mut Reading) -> Result<(Api, Vec<St
 
 /// One service, with the routes declared apart from it.
 pub fn read(value: &Value, mut extra: Vec<Value>, cx: &mut Reading) {
-    let mut fields = Fields::new(value);
+    let mut fields = super::meta::entity(value);
     defaults(&mut fields);
     fields.covered(&["id"]);
     let name = fields.string("name").unwrap_or_default();

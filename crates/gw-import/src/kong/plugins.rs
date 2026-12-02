@@ -123,7 +123,7 @@ fn refused(fields: &mut Fields, label: &str) -> Option<Entry> {
 /// One plugin at `scope`; an entry instead when there is nothing to
 /// translate or it cannot be.
 pub fn read(value: &Value, scope: Scope, consumer: Option<String>) -> Result<Plugin, Entry> {
-    let mut fields = Fields::new(value);
+    let mut fields = super::meta::entity(value);
     defaults(&mut fields);
     let name = fields.string("name").unwrap_or_default();
     let label = label(&name, &scope, consumer.as_deref());

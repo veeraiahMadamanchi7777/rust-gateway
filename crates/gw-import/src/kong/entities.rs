@@ -75,7 +75,11 @@ pub fn top_level_plugins(values: &[Value], cx: &mut Reading) {
 pub fn plugins(cx: &mut Reading) {
     let raw = std::mem::take(&mut cx.raw_plugins);
     for (value, scope, consumer) in raw {
-        match plugins::read(&value, scope, consumer) {
+        let read = super::meta::shared(&value, &cx.plugin_configs).map_err(|reason| {
+            let name = value["name"].as_str().unwrap_or_default();
+            Entry::not_translated(plugins::label(name, &scope, consumer.as_deref()), reason)
+        });
+        match read.and_then(|value| plugins::read(&value, scope, consumer)) {
             Ok(plugin) => cx.export.plugins.push(plugin),
             Err(entry) => cx.report.add(entry),
         }
