@@ -3,15 +3,15 @@
 What is left to do, in the order to do it, written so that each phase can be handed to
 one Claude Code session on a local machine. There are two kinds of phase:
 
-- **R3 to R5** fix what the independent design review found ([REVIEW.md](REVIEW.md)).
-  They come first: R3 and R4 change contracts that later features build on. (R1, the
-  confirmed defects, and R2, the internal signals, are done.)
+- **R5** finishes what the independent design review found ([REVIEW.md](REVIEW.md)).
+  (R1, the confirmed defects, R2, the internal signals, R3, the token store, and R4, the
+  deployment context for policies, are done.)
 - **A to E** build the missing features listed in [STATUS.md](STATUS.md) ("Known gaps").
 
 New to the code? Read [TOUR.md](TOUR.md) first. When a phase is finished, delete it from
 this file and update STATUS.md.
 
-**Start here: phase R3.**
+**Start here: phase R5.**
 
 ## Before you start
 
@@ -22,8 +22,8 @@ this file and update STATUS.md.
   `redis-server` on the `PATH` (the cluster scenarios use it when present), Python 3 for
   `tools/` and `corpus/`.
 - **Disk.** A full build of the workspace with tests takes about 20 GB in `target/`.
-- **Baseline.** `./scripts/check-all.sh` after phase R3 prints: tests exit 0, 621 unit
-  and integration tests, `1303 scenarios (1303 passed)` and `137 scenarios (137 passed)`,
+- **Baseline.** `./scripts/check-all.sh` after phase R4 prints: tests exit 0, 622 unit
+  and integration tests, `1304 scenarios (1304 passed)` and `137 scenarios (137 passed)`,
   `fmt: ok`, `file sizes ok`, `function sizes and complexity ok`. It takes about five
   minutes after the first build. Counts only ever go up.
 
@@ -75,22 +75,6 @@ every question for the owner.
 ```
 
 ---
-
-## Phase R4: deployment context for policies (2 to 3 hours)
-
-REVIEW.md finding 4. `PolicyFactory = fn(&PolicyDef)` sees nothing but its own XML, so
-Quota keeps a process-wide registry of names (also filled by `validate` and by refused
-trial builds), `PerInstance` finds "this gateway" by its counter store's pointer, and
-`gw-policies` names `gw_store::memory::MemoryCounterStore`.
-
-1. `fn(&PolicyDef, &DeployContext)`, where `DeployContext` carries organization,
-   environment, proxy name and a per-instance registry; every factory changes mechanically.
-2. `Services` gains `local_counters`; `PerInstance`, the Quota `BUILT` static and the
-   `gw-policies -> gw-store` dependency go away.
-3. ResetQuota's `InvalidRLPolicy` is checked per proxy (closes a STATUS.md gap); scenario
-   first.
-
-Prompt: `Phase R4 of docs/design/PLAN.md, steps 1 to 3. Confirm REVIEW.md finding 4 first.`
 
 ## Phase R5: tidy what the review called uneven (3 to 4 hours, in any order)
 
