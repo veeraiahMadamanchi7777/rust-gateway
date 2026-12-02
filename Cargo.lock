@@ -1566,6 +1566,7 @@ dependencies = [
  "gw-expr",
  "gw-runtime",
  "gw-testkit",
+ "josekit",
  "rand 0.8.8",
  "rcgen",
  "reqwest",

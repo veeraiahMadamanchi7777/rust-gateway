@@ -1,8 +1,9 @@
 //! `environments/{env}/keystores/{keystore}/aliases`: create, get, list
 //! and delete. The aliases are kept inside the keystore record.
 
-use super::alias_form::{self, AliasQuery};
+use super::alias_form::{self, AliasQuery, Format};
 use super::alias_info;
+use super::alias_self_signed;
 use super::keystores::{load, record_key};
 use crate::error::{ApiError, ApiResult};
 use crate::path::{check_org, env};
@@ -17,6 +18,12 @@ use serde_json::Value;
 pub type InStore = Path<(String, String, String)>;
 pub type OneAlias = Path<(String, String, String, String)>;
 
+/// The request body, as bytes (at most 1 MiB).
+async fn body(request: Request) -> ApiResult<axum::body::Bytes> {
+    let read = axum::body::to_bytes(request.into_body(), 1 << 20).await;
+    read.map_err(|e| ApiError::invalid(format!("could not read the body: {e}")))
+}
+
 async fn create(
     State(s): State<MgmtState>,
     Path((o, e, k)): InStore,
@@ -24,12 +31,23 @@ async fn create(
     request: Request,
 ) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
-    let name = query.alias_name()?;
+    let format = query.format()?;
+    let name = match format {
+        Format::KeyCertFile => Some(query.alias_name()?),
+        Format::SelfSigned => None,
+    };
     let mut keystore = load(&s, &e, &k).await?;
-    if keystore.body.alias(&name).is_some() {
-        return Err(ApiError::exists(format!("alias {name}")));
+    let taken = |name: &str| ApiError::exists(format!("alias {name}"));
+    if let Some(name) = name.as_deref().filter(|n| keystore.body.alias(n).is_some()) {
+        return Err(taken(name));
     }
-    let alias = alias_form::read(name, request, query.checks()?).await?;
+    let alias = match name {
+        Some(name) => alias_form::read(name, request, query.checks()?).await?,
+        None => alias_self_signed::make(&body(request).await?, query.alias.clone())?,
+    };
+    if keystore.body.alias(&alias.alias).is_some() {
+        return Err(taken(&alias.alias));
+    }
     keystore.body.aliases.push(alias.clone());
     let key = record_key(&s, &e, &k);
     records::update(s.entities.as_ref(), &key, &keystore.body, keystore.version).await?;

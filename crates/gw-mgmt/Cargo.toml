@@ -28,6 +28,13 @@ x509-parser = "0.16"
 base64 = "0.22"
 rustls-pki-types = "1"
 rcgen = { version = "0.13", features = ["x509-parser"] }
+# RSA key generation for self-signed aliases (ring cannot make RSA keys);
+# the features are gw-kit's, so the crate builds once.
+josekit = { version = "0.11", default-features = false, features = [
+    "aes-cbc-hmac-rustcrypto", "aes-gcm-rustcrypto", "aes-kw-rustcrypto", "ec-rustcrypto",
+    "hmac-rustcrypto", "pbkdf2-rustcrypto", "rsa-rustcrypto",
+    "ed25519-dalek", "ed448-goldilocks-plus", "x25519-dalek", "x448-goldilocks-plus",
+] }
 
 [dev-dependencies]
 gw-testkit.workspace = true

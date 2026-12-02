@@ -1,7 +1,7 @@
-//! The query and body of an alias upload. Only `format=keycertfile` is
-//! taken: `keyFile` (left out for a truststore), `certFile` and
-//! `password` in a `multipart/form-data` body. `pkcs12` and
-//! `selfsignedcert` are refused by name.
+//! The query and body of an alias upload. `format=keycertfile` takes
+//! `keyFile` (left out for a truststore), `certFile` and `password` in a
+//! `multipart/form-data` body; `selfsignedcert` is in
+//! `alias_self_signed.rs`; `pkcs12` is refused by name.
 
 use super::alias_pem::{self, Checks};
 use crate::error::{ApiError, ApiResult};
@@ -9,6 +9,13 @@ use crate::paging::flag;
 use axum::extract::{FromRequest, Multipart, Request};
 use gw_domain::entities::KeystoreAlias;
 use serde::Deserialize;
+
+/// The `format` query parameter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    KeyCertFile,
+    SelfSigned,
+}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -27,23 +34,25 @@ impl AliasQuery {
         })
     }
 
-    /// The alias name, after the format is known to be `keycertfile`.
-    pub fn alias_name(&self) -> ApiResult<String> {
+    pub fn format(&self) -> ApiResult<Format> {
         match self.format.as_deref() {
-            None => return Err(ApiError::invalid("the format query parameter is required")),
-            Some("keycertfile") => {}
-            Some(other @ ("pkcs12" | "selfsignedcert")) => {
-                return Err(ApiError::invalid(format!(
-                    "format `{other}` is not supported: upload the key and certificate \
-                     as PEM files with format=keycertfile"
-                )))
-            }
+            None => Err(ApiError::invalid("the format query parameter is required")),
+            Some("keycertfile") => Ok(Format::KeyCertFile),
+            Some("selfsignedcert") => Ok(Format::SelfSigned),
+            Some(other @ "pkcs12") => Err(ApiError::invalid(format!(
+                "format `{other}` is not supported: upload the key and certificate \
+                 as PEM files with format=keycertfile"
+            ))),
             Some(other) => {
                 let message =
                     format!("format `{other}` is not one of selfsignedcert, keycertfile or pkcs12");
-                return Err(ApiError::invalid(message));
+                Err(ApiError::invalid(message))
             }
         }
+    }
+
+    /// The alias name of a `keycertfile` upload: the query must give it.
+    pub fn alias_name(&self) -> ApiResult<String> {
         let name = self.alias.clone().unwrap_or_default();
         if !super::keystores::valid_name(&name) {
             let message =
