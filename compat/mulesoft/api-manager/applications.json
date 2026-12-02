@@ -1,0 +1,35 @@
+{
+  "total": 2,
+  "applications": [
+    {
+      "audit": {"created": {"date": "2025-04-01T16:00:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 880001,
+      "name": "Checkout",
+      "description": "Web shop checkout",
+      "coreServicesId": "e3b0c44298fc1c149afbf4c8996fb924",
+      "url": null,
+      "clientId": "e3b0c44298fc1c149afbf4c8996fb924",
+      "clientSecret": "9cB1e4F7a2D5c8B3e6A9d2C5f8B1e4D7",
+      "grantTypes": [],
+      "redirectUri": [],
+      "owner": "Ada Lovelace",
+      "email": "ada@shop.example.com"
+    },
+    {
+      "audit": {"created": {"date": "2025-05-20T10:55:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 880002,
+      "name": "Mobile Trial",
+      "description": null,
+      "coreServicesId": "9f86d081884c7d659a2feaa0c55ad015",
+      "url": null,
+      "clientId": "9f86d081884c7d659a2feaa0c55ad015",
+      "clientSecret": "1aF4c7E0b3D6a9C2f5E8b1D4a7C0f3E6",
+      "grantTypes": [],
+      "redirectUri": [],
+      "owner": "Grace Hopper",
+      "email": "grace@mobile.example.com"
+    }
+  ]
+}

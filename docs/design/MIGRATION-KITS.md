@@ -291,6 +291,77 @@ tiers, exported as JSON through the Anypoint Platform API or `anypoint-cli-v4`).
 | Schema validation, APIkit router validation from RAML or OAS | OASValidation (G1); RAML converted to OpenAPI first | after G1; RAML features without an OpenAPI equivalent reported |
 | Custom policies (Mule XML, or Flex WebAssembly) | Not translated | by hand |
 
+### K3a and K3b: done
+
+`rust-gateway import mulesoft <file or directory> --out <dir>` reads every YAML and JSON
+document of the file, or of the directory's `.yaml`, `.yml` and `.json` files, and tells
+them apart by shape (code: `crates/gw-import/src/mulesoft/`; scenarios:
+`crates/gateway/tests/features/import_mulesoft_*.feature`, tag `@kit-mulesoft`; realistic
+input: `compat/mulesoft/`).
+
+- **Flex Gateway, local mode** (`flex/`): `ApiInstance` (the listener path is the base
+  path; each service's route rules `prefix(/kept/.*)` with `methods` and `host` become
+  proxies and routes; `destinationPath` and the kept part follow the service address),
+  `Service` (named by a service's `ref`), `PolicyBinding` and the instance's own
+  `policies`, `Extension` (marks a custom policy), `Configuration` (approximated: gateway
+  settings). The model has one upstream per API, so an instance becomes one proxy per path
+  prefix and upstream; a binding's rule path splits off the proxy for that path, a rule's
+  methods or host becomes a route of it.
+- **API Manager** (`manager/`): the API, `/policies` (`pointcutData` as rules; a template
+  outside MuleSoft's group `68ef9520-24e9-4cf2-b2f5-620025690913` is custom; lists of
+  `{"value": ...}` objects are read as lists of strings), `/tiers` (one API product per
+  tier, quota from its first limit), `/contracts` and the client applications (developer,
+  app, and an imported key: client id as the key, client secret as its secret, in
+  `config/org/importKeys.json` only). One API per import.
+- **Jumps** (`jumps/`): `cors`, `ip-allowlist`, `ip-blocklist`, `header-injection`,
+  `header-removal`, `json-threat-protection`, `xml-threat-protection`, `rate-limiting`,
+  `spike-control`, `jwt-validation`, `client-id-enforcement`, `message-logging`,
+  `rate-limiting-sla-based`. DataWeave is read only where an expression names one request
+  value (`#[attributes.headers['x']]`, `queryParams`, `remoteAddress`, `method`,
+  `requestPath`); anything else is reported.
+- **Named and not translated** (`refusals.rs`): custom policies, LDAP authentication,
+  simple basic authentication (G2, by hand), external OAuth 2.0 token enforcement and
+  token introspection (by hand: ServiceCallout to the introspection endpoint, RaiseFault,
+  cache), schema validation (after G1), HTTP caching.
+
+Differences the report states: the threat protections answer 500 (`ExecutionFailed`)
+where MuleSoft answers 400; spike control refuses at once where MuleSoft queues and
+retries; VerifyAPIKey does not check the client secret; VerifyJWT checks one audience and
+accepts a token without `exp` or `nbf`; message logging goes to the gateway's standard
+output (`<Stdout>`, this gateway's own element); `x-ratelimit-reset` is not sent; a CORS
+public resource is answered with the caller's origin.
+
+**Getting the files.** Flex Gateway in local mode: copy the YAML files of
+`/usr/local/share/mulesoft/flex-gateway/conf.d/` (or of the directory mounted there in
+Docker). On Kubernetes, export each resource as its own YAML document (`kubectl get
+apiinstances.gateway.mulesoft.com,policybindings.gateway.mulesoft.com -o yaml` gives a
+`kind: List`; split its `items` into documents first). API Manager, with a token of a
+connected app or a user (`anypoint-cli-v4` can also print these as JSON, but the kit is
+written for the raw API's shapes):
+
+```sh
+TOKEN=$(curl -s https://anypoint.mulesoft.com/accounts/api/v2/oauth2/token \
+  -d grant_type=client_credentials -d client_id=$CLIENT_ID -d client_secret=$CLIENT_SECRET | jq -r .access_token)
+API=https://anypoint.mulesoft.com/apimanager/api/v1/organizations/$ORG/environments/$ENV/apis/$API_ID
+get() { curl -s -H "Authorization: Bearer $TOKEN" "$1"; }
+get $API > api.json
+get $API/policies > policies.json
+get $API/tiers > tiers.json
+get $API/contracts > contracts.json
+for app in $(jq -r '.contracts[].applicationId' contracts.json); do
+  get https://anypoint.mulesoft.com/apiplatform/repository/v2/organizations/$ORG/applications/$app
+done | jq -s '{applications: .}' > applications.json      # holds client secrets: keep it private
+rust-gateway import mulesoft . --out out/
+```
+
+**Left for K3:** HTTP caching (ResponseCache), simple basic authentication (G2 pattern),
+external OAuth 2.0 token enforcement as a generated ServiceCallout pattern, schema and
+APIkit validation (after G1), a check of the client secret, rules on headers, bindings to
+a `Selector` or several instances, Kubernetes `kind: List` input, several API Manager APIs
+in one import, a comparison against a running Flex Gateway (K4), and K3c below. The
+configuration key names were written from MuleSoft's documentation as remembered (the
+build environment could not reach docs.mulesoft.com): check them against a real export.
+
 **K3c: Mule applications** (Mule 4 XML flows with DataWeave). This is application code,
 not gateway configuration, and most of it cannot be translated mechanically. The kit does
 an **inventory**, not a conversion:
@@ -327,7 +398,7 @@ and turn each into a scenario.`
 | 2 | G1 OASValidation (done) | 4 to 6 h | all three kits need it |
 | 3 | K1a, K1b Kong | 8 to 12 h | declarative input, closest plugin-to-policy match, can be verified side by side |
 | 4 | K2a AWS routing, keys, JWT | 4 to 6 h | OpenAPI input, mostly mechanical |
-| 5 | K3a Flex Gateway, K3b API Manager | 6 to 8 h | policy list maps well |
+| 5 | K3a Flex Gateway, K3b API Manager (done; see Phase K3) | 6 to 8 h | policy list maps well |
 | 6 | K2b AWS Lambda and authorizers; G3 if decided | 4 to 8 h | the hard part of AWS |
 | 7 | K3c Mule application inventory | 4 to 6 h | a report, not a converter |
 | 8 | K4 corpora, side-by-side, guide | 4 to 6 h | proof |

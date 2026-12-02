@@ -2,6 +2,7 @@
 //! with their routes and upstream, consumers, and plugins with their
 //! scope. Nothing here is specific to one source gateway.
 
+use crate::emit::config::Record;
 use serde_json::Value;
 
 /// One source gateway's export, read.
@@ -11,6 +12,9 @@ pub struct Export {
     pub consumers: Vec<Consumer>,
     /// Every plugin of the export, whatever its scope, in source order.
     pub plugins: Vec<Plugin>,
+    /// Configuration records the reader found (API products, developers,
+    /// apps and keys), written beside the jumps' records.
+    pub records: Vec<Record>,
 }
 
 /// One API: becomes one API proxy.

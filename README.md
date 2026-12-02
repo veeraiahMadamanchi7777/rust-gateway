@@ -97,6 +97,15 @@ is loaded with:
 rust-gateway apply examples/config/apigee --url http://127.0.0.1:9080 --org acme
 ```
 
+Configuration from MuleSoft (Flex Gateway local-mode YAML, API Manager JSON) is
+translated into such bundles and config files, with a report of what was translated,
+approximated or not translated (exit code 1 when something was not;
+`docs/design/MIGRATION-KITS.md`, phase K3):
+
+```sh
+rust-gateway import mulesoft compat/mulesoft/flex-local --out out/
+```
+
 `apply` also takes the plugin's single-file `edge.json`, and applies keystores, aliases
 (PEM files), references, resource files and AppGroups in either form. What it
 has no resource for (caches, reports, ...) is listed as not applied.

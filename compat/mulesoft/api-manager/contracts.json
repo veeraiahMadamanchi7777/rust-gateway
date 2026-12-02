@@ -1,0 +1,53 @@
+{
+  "total": 2,
+  "contracts": [
+    {
+      "audit": {"created": {"date": "2025-04-02T08:00:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 770001,
+      "status": "APPROVED",
+      "approvedDate": "2025-04-02T08:00:00.000Z",
+      "rejectedDate": null,
+      "revokedDate": null,
+      "applicationId": 880001,
+      "application": {
+        "audit": {"created": {"date": "2025-04-01T16:00:00.000Z"}, "updated": {}},
+        "id": 880001,
+        "name": "Checkout",
+        "description": "Web shop checkout",
+        "coreServicesId": "e3b0c44298fc1c149afbf4c8996fb924",
+        "url": null,
+        "clientId": "e3b0c44298fc1c149afbf4c8996fb924"
+      },
+      "tierId": 61001,
+      "tier": {"id": 61001, "name": "Gold"},
+      "requestedTierId": 61001,
+      "apiId": 19234567
+    },
+    {
+      "audit": {"created": {"date": "2025-05-20T11:00:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 770002,
+      "status": "APPROVED",
+      "approvedDate": "2025-05-21T09:30:00.000Z",
+      "rejectedDate": null,
+      "revokedDate": null,
+      "applicationId": 880002,
+      "application": {
+        "audit": {"created": {"date": "2025-05-20T10:55:00.000Z"}, "updated": {}},
+        "id": 880002,
+        "name": "Mobile Trial",
+        "description": null,
+        "coreServicesId": "9f86d081884c7d659a2feaa0c55ad015",
+        "url": null,
+        "clientId": "9f86d081884c7d659a2feaa0c55ad015"
+      },
+      "tierId": 61002,
+      "tier": {"id": 61002, "name": "Free"},
+      "requestedTierId": 61002,
+      "apiId": 19234567
+    }
+  ]
+}

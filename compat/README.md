@@ -21,5 +21,9 @@ the gap means removing the tag, not changing the bundle.
 | `maven-mock` | a Maven deploy plugin project: `apiproxy/` with the plugin's sample `config.json` beside it (per-environment token replacement at packaging) |
 | `petstore-oas` | OASValidation with a `resources/oas` YAML specification (`ValidateMessageBody`, `AllowUnspecifiedParameters`), a FaultRule on `OASValidation.{policy}.failed` |
 
+`mulesoft/` holds MuleSoft configurations (not Apigee bundles) for `rust-gateway import
+mulesoft`: `flex-local/` (Flex Gateway local mode) and `api-manager/` (one API as the
+Anypoint Platform API returns it); `import_mulesoft_compat.feature` imports them unchanged.
+
 Add a bundle when a session meets Apigee configuration that is not
 covered here; see `docs/design/MIGRATION.md`.
