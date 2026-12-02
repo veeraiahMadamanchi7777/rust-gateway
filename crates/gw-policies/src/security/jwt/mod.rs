@@ -2,6 +2,7 @@
 //! tokens (JWS) and encrypted ones (JWE).
 
 mod claims;
+mod critical;
 pub mod decode;
 mod faults;
 pub mod generate;

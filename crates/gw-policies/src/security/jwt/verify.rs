@@ -3,6 +3,7 @@
 //! contents as flow variables.
 
 use super::claims::{self, Container};
+use super::critical::KnownHeaders;
 use super::faults::{self, fail, refuse, Refusal};
 use super::jwe_keys::JweKeyConfig;
 use super::jwe_verify;
@@ -54,6 +55,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
             claims: claims::read(&reader, Container::Claims)?,
             headers: claims::read(&reader, Container::Headers)?,
             lifetime: Lifetime::read(&reader)?,
+            known_headers: KnownHeaders::read(&reader)?,
         },
     }))
 }

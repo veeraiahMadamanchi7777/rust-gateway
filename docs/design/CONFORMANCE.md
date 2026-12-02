@@ -1266,7 +1266,8 @@ Signed JWTs are pinned by unit tests in `crates/gw-policies/tests/security/jwt_*
 | `InvalidPasswordKey`, `InvalidJsonFormat`, `EncryptionFailed` (other causes) | not-covered |
 | Tokens encrypted by another implementation (python-jwcrypto) | covered: `jwt_encrypted.feature` |
 | migrate-check lists an encrypted GenerateJWT / VerifyJWT pair as supported | covered: `jwt_encrypted.feature` (`@gateway-only`) |
-| `crit` header names of an encrypted JWT checked against `<CriticalHeaders>`; fault `UnhandledCriticalHeader` | not-supported: every name in `crit` is accepted (`CriticalHeaders` is not acted on, see `STATUS.md`) |
+| GenerateJWT `<CriticalHeaders>` (list or `ref`) writes the `crit` header | covered: `gw-policies/tests/security/jwt_critical.rs` |
+| VerifyJWT: a `crit` name not in `<KnownHeaders>` (list or `ref`) fails with `UnhandledCriticalHeader`; `<IgnoreCriticalHeaders>true` skips the check | covered: `jwt_critical.rs` (signed tokens; the same check runs on a decrypted JWT's header) |
 | VerifyJWT `<TimeAllowance>` (literal, `ref`, `ref` with fallback) for `exp`, `nbf` and `iat` | covered: `gw-policies/tests/security/jwt_verify_times.rs` |
 | VerifyJWT `iat` in the future fails unless `<IgnoreIssuedAt>true`; fault `TokenNotYetValid` | covered: `jwt_verify_times.rs` (fault name `@assumed`: the page names none) |
 | VerifyJWT `<MaxLifespan>` (literal, `ref`, `useIssueTime`): `exp - nbf` (or `iat`) over the limit, or a missing claim, fails with `InvalidToken` | covered: `jwt_verify_times.rs` (fault name `@assumed`: the page says only "throws a fault") |

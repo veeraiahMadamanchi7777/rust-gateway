@@ -2,6 +2,7 @@
 //! known to be good.
 
 use super::claims::{render, ClaimSpec};
+use super::critical::KnownHeaders;
 use super::faults::{self, refuse, Refusal};
 use super::lifetime::Lifetime;
 use super::vars::text;
@@ -18,6 +19,7 @@ pub struct Expectations {
     pub claims: Vec<ClaimSpec>,
     pub headers: Vec<ClaimSpec>,
     pub lifetime: Lifetime,
+    pub known_headers: KnownHeaders,
 }
 
 fn expected(value: &Option<RefOrValue<String>>, vars: &dyn Variables) -> Option<String> {
@@ -42,6 +44,7 @@ impl Expectations {
         now: SystemTime,
     ) -> Result<(), Refusal> {
         self.lifetime.check(jwt, vars, now)?;
+        self.known_headers.check(jwt, vars)?;
         let claim = |name: &str| jwt.claims.get(name).map(text);
         if let Some(issuer) = expected(&self.issuer, vars) {
             if claim("iss").as_deref() != Some(issuer.as_str()) {

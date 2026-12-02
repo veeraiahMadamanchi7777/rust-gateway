@@ -52,6 +52,8 @@ pub const POLICIES: &[PolicySupport] = &[
             "ExpiresIn",
             "NotBefore",
             "OutputVariable",
+            "CriticalHeaders",
+            "CriticalHeaders@ref",
         ],
     },
     PolicySupport {
@@ -98,6 +100,9 @@ pub const POLICIES: &[PolicySupport] = &[
             "MaxLifespan",
             "MaxLifespan@ref",
             "MaxLifespan@useIssueTime",
+            "KnownHeaders",
+            "KnownHeaders@ref",
+            "IgnoreCriticalHeaders",
         ],
     },
 ];

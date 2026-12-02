@@ -2,14 +2,15 @@
 //! encrypted alike.
 
 use super::claims::render;
+use super::critical::names;
 use super::generate::GenerateJwt;
 use gw_core::Variables;
 use serde_json::{json, Map, Value};
 use std::time::Duration;
 
 impl GenerateJwt {
-    /// `base` (`alg` and `typ`, or `enc`, `typ` and `zip`), the key id
-    /// and `<AdditionalHeaders>`.
+    /// `base` (`alg` and `typ`, or `enc`, `typ` and `zip`), the key id,
+    /// `<AdditionalHeaders>` and `crit` from `<CriticalHeaders>`.
     pub(super) fn header(
         &self,
         vars: &dyn Variables,
@@ -25,6 +26,10 @@ impl GenerateJwt {
         }
         for spec in &self.headers {
             header.extend(spec.value(vars).map(|value| (spec.name.clone(), value)));
+        }
+        let critical = names(&self.critical, vars);
+        if !critical.is_empty() {
+            header.insert("crit".into(), json!(critical));
         }
         header
     }

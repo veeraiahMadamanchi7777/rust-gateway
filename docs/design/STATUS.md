@@ -200,8 +200,7 @@ Policies
     `Invalid Scope`, whereas generation filters them
     (`security/oauth/working-scopes#howarescopesassignedtoaccesstokens`; the refresh `scope` is
     a filter in `security/oauth/access-tokens#refreshinganaccesstoken-optionalparameters`).
-- JWT: `CriticalHeaders` and `KnownHeaders` are not acted on (every `crit` name of an
-  encrypted JWT is accepted); nested signed-then-encrypted JWTs are not generated.
+- JWT: nested signed-then-encrypted JWTs are not generated.
 - VerifyAPIKey does not accept AppGroup app keys. The API-key benchmark slowdown is parked;
   what was measured is in `benches/README.md`.
 - XPath: `$variable` references, the other axes, `id()` and `lang()` are refused when the

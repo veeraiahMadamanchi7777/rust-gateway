@@ -10,6 +10,7 @@ mod cors;
 mod hmac;
 mod json_threat_protection;
 mod jwt_config;
+mod jwt_critical;
 mod jwt_decode;
 mod jwt_generate;
 mod jwt_verify;
