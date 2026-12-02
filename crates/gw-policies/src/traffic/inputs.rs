@@ -23,9 +23,9 @@ pub fn variable(ctx: &MessageContext, name: &str) -> String {
     variable_text(ctx, name).unwrap_or_default()
 }
 
-/// The part of a counter key that scopes it to the deployed proxy.
+/// The part of a counter key that scopes it to the deployed proxy, from
+/// what the runtime recorded about the request, never from variables.
 pub fn proxy_scope(ctx: &MessageContext) -> String {
-    let var = |name| variable(ctx, name);
-    let (org, env) = (var("organization.name"), var("environment.name"));
-    format!("{org}|{env}|{}", var("apiproxy.name"))
+    let info = ctx.info();
+    format!("{}|{}|{}", info.organization, info.environment, info.proxy)
 }
