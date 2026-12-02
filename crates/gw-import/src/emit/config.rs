@@ -37,6 +37,7 @@ fn named(list: &[Value], name: &Value) -> bool {
 impl Config {
     pub fn add(&mut self, record: Record) {
         match record {
+            Record::Kvm(name, _) if named(&self.kvms, &Value::String(name.clone())) => {}
             Record::Kvm(name, entries) => {
                 let entry: Vec<Value> = entries
                     .into_iter()

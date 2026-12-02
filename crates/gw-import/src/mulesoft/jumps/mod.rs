@@ -20,6 +20,7 @@ macro_rules! jumps {
 }
 
 mod ip;
+mod jwt_claims;
 mod nested;
 mod quota;
 
@@ -33,4 +34,7 @@ jumps! {
     "xml-threat-protection" => xml_threat_protection,
     "rate-limiting" => rate_limiting,
     "spike-control" => spike_control,
+    "jwt-validation" => jwt_validation,
+    "client-id-enforcement" => client_id_enforcement,
+    "message-logging" => message_logging,
 }
