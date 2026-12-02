@@ -9,6 +9,7 @@ pub mod jumps;
 mod meta;
 mod plugins;
 mod routes;
+mod service_target;
 mod services;
 mod upstreams;
 mod url;
