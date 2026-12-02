@@ -1,4 +1,5 @@
 use super::Metrics;
+use crate::deployment::Rebuild;
 use crate::feed::{LoadError, SnapshotLoader};
 use crate::spec::DeploymentSpec;
 use async_trait::async_trait;
@@ -25,8 +26,12 @@ impl SnapshotLoader for CountedLoader {
         loaded
     }
 
-    async fn apply(&self, spec: &mut DeploymentSpec, change: &Change) -> Result<(), LoadError> {
-        let applied = self.inner.apply(spec, change).await;
+    async fn apply_scoped(
+        &self,
+        spec: &mut DeploymentSpec,
+        change: &Change,
+    ) -> Result<Rebuild, LoadError> {
+        let applied = self.inner.apply_scoped(spec, change).await;
         self.metrics.reload(applied.is_ok());
         applied
     }

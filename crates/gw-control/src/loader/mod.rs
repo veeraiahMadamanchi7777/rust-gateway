@@ -109,10 +109,6 @@ impl SnapshotLoader for StoreLoader {
         })
     }
 
-    async fn apply(&self, spec: &mut DeploymentSpec, change: &Change) -> Result<(), LoadError> {
-        self.apply_change(spec, change).await.map(|_| ())
-    }
-
     async fn apply_scoped(
         &self,
         spec: &mut DeploymentSpec,

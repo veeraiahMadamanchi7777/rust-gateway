@@ -102,7 +102,10 @@ impl StoreLoader {
                 spec.environments.sort_by(|a, b| a.name.cmp(&b.name));
             }
             (false, true) => spec.environments.retain(|e| e.name != name),
-            _ => return Ok(Rebuild::Wiring),
+            // Its properties (`features.SSLInfo.Enforce`) are compiled
+            // into every target of the environment.
+            (true, true) => return Ok(Rebuild::Environment(name.to_string())),
+            (false, false) => return Ok(Rebuild::Wiring),
         }
         spec.env_groups = self.env_groups(&names(spec)).await?;
         Ok(Rebuild::Wiring)

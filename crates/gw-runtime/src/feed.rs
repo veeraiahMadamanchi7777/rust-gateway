@@ -17,22 +17,17 @@ pub struct LoadError(pub String);
 pub trait SnapshotLoader: Send + Sync {
     async fn load_all(&self) -> Result<DeploymentSpec, LoadError>;
 
-    /// Bring `spec` up to date after one change. The default reloads
-    /// everything; a loader may reload only the affected record.
-    async fn apply(&self, spec: &mut DeploymentSpec, _change: &Change) -> Result<(), LoadError> {
-        *spec = self.load_all().await?;
-        Ok(())
-    }
-
-    /// As [`apply`](Self::apply), and say how much of the deployment the
-    /// change touched, so the rest keeps its compiled form. The default
-    /// asks for everything to be rebuilt.
+    /// Bring `spec` up to date after one change and say how much of the
+    /// deployment it touched, so the rest keeps its compiled form. This is
+    /// the only change method, so a wrapper that forwards it cannot lose
+    /// the scope. The default, for a loader that cannot scope, reloads
+    /// everything and asks for everything to be rebuilt.
     async fn apply_scoped(
         &self,
         spec: &mut DeploymentSpec,
-        change: &Change,
+        _change: &Change,
     ) -> Result<Rebuild, LoadError> {
-        self.apply(spec, change).await?;
+        *spec = self.load_all().await?;
         Ok(Rebuild::Everything)
     }
 }

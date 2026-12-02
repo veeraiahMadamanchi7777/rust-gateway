@@ -118,3 +118,35 @@ async fn a_revision_that_cannot_build_is_refused_and_the_old_one_keeps_serving()
     assert!(error.contains("weather-backend-2"), "{error}");
     assert_eq!(gw.get(&path).await.status(), 200);
 }
+
+/// A one-policy proxy on `/v1/second`, unrelated to weatherapi.
+fn second_proxy(dir: &Path) -> PathBuf {
+    let root = dir.join("second/apiproxy");
+    std::fs::create_dir_all(root.join("proxies")).unwrap();
+    let write = |path: &str, text: &str| std::fs::write(root.join(path), text).unwrap();
+    write("second.xml", "<APIProxy revision=\"1\" name=\"second\"><ProxyEndpoints><ProxyEndpoint>default</ProxyEndpoint></ProxyEndpoints></APIProxy>");
+    write("proxies/default.xml", "<ProxyEndpoint name=\"default\"><HTTPProxyConnection><BasePath>/v1/second</BasePath></HTTPProxyConnection><RouteRule name=\"none\"/></ProxyEndpoint>");
+    dir.join("second")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn deploying_one_proxy_keeps_the_others_compiled_form() {
+    let (gw, _backend, key) = deployed().await;
+    let path = format!("/v1/weather/current?apikey={key}");
+    assert!(eventually(|| async { gw.get(&path).await.status() == 200 }).await);
+    let weather = |gw: &Gw| {
+        let deployment = gw.instance.gateway.deployment();
+        let env = deployment.environment("test").unwrap();
+        let found = env.proxies.iter().find(|p| p.name == "weatherapi");
+        found.unwrap().clone()
+    };
+    let before = weather(&gw);
+
+    deploy(&gw, second_proxy(gw.dir.path())).await;
+    assert!(eventually(|| async { gw.get("/v1/second").await.status() == 200 }).await);
+    let after = weather(&gw);
+    assert!(
+        std::sync::Arc::ptr_eq(&before, &after),
+        "weatherapi was recompiled when another proxy was deployed"
+    );
+}

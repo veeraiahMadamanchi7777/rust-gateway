@@ -17,7 +17,7 @@ mod variables;
 pub use post_client::AfterSend;
 pub use step_runner::StepRunner;
 
-use crate::deployment::DeploymentHandle;
+use crate::deployment::{Deployment, DeploymentHandle};
 use gw_core::ports::BodyStream;
 use gw_core::{Fault, Message};
 use std::sync::Arc;
@@ -49,6 +49,11 @@ pub struct Gateway {
 impl Gateway {
     pub fn new(handle: Arc<DeploymentHandle>) -> Self {
         Gateway { handle }
+    }
+
+    /// The deployment in service now.
+    pub fn deployment(&self) -> Arc<Deployment> {
+        self.handle.load()
     }
 
     pub async fn handle(&self, request: Message, client: ClientInfo) -> Handled {

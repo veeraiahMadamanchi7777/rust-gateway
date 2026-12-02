@@ -26,6 +26,8 @@ pub struct Instance {
     /// The record store, for tests that write records the management
     /// API does not serve yet.
     pub entities: Arc<dyn gw_core::ports::EntityStore>,
+    /// Serves the traffic; tests read the deployment in service from it.
+    pub gateway: Arc<Gateway>,
     server: ServerHandle,
     tasks: Vec<JoinHandle<()>>,
 }
@@ -145,7 +147,7 @@ impl Instance {
         let feeds = follow_feeds(config, &stores, counted, builder.clone(), records);
         let (gateway, progress, mut tasks) = feeds.await?;
         let traffic = bind(config.traffic.listen, "traffic").await?;
-        let server = gw_runtime::serve(traffic, gateway, tls(config)?);
+        let server = gw_runtime::serve(traffic, gateway.clone(), tls(config)?);
         let check = Arc::new(BuildCheck::new(loader.clone(), builder));
         let state = management_state(config, &stores, writes.clone(), check)?;
         let state = state.with_trace(observe.trace.clone());
@@ -158,6 +160,7 @@ impl Instance {
             progress,
             loader,
             entities: writes,
+            gateway,
             server,
             tasks,
         })
