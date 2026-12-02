@@ -12,9 +12,9 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
   Background:
     Given the file "crates/gw-policies/tests/fixtures/jwt/jwks.json" is kept as "jwks"
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-jwt-validation (jwtKeyOrigin jwks, jwksUrl, validateAudClaim, supportedAudiences)
-  @assumed @jump-mulesoft-jwt-validation
-  # Assumed: MuleSoft docs not reachable from the build environment; the token is taken from the bearer Authorization header, checked against the JWKS and the audience, and a missing or invalid token is answered 401
+  # MuleSoft: policies-included-jwt-validation.adoc (jwtOrigin httpBearerAuthenticationHeader, jwtKeyOrigin jwks, jwksUrl, validateAudClaim, supportedAudiences; 400 - Token was not provided; 401 - claims validation failed)
+  # Corrected: the docs answer a call without a token 400, not 401
+  @jump-mulesoft-jwt-validation
   Scenario: jwt-validation with a JWKS URL and an audience
     Given this MuleSoft export:
       """
@@ -61,7 +61,45 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
       | Authorization | Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImtleS0xIiwidHlwIjoiSldUIn0.eyJzdWIiOiJhZGEiLCJhdWQiOiJiaWxsaW5nLWFwaSIsImlzcyI6Imh0dHBzOi8vaWRwLmV4YW1wbGUuY29tIiwiZXhwIjo0MTAyNDQ0ODAwfQ.LxqPyQ8Vn56aYAAsuYYbJhhWm5CcKK4rAzoObFkYkXWGZpwOdkyhRYTvKehyndr68yz3k-I3CTLQnWGr-6jDu_tQExtRO6LkbqDWhfvUhIiZLsryMWfmT9J6uUj955cs2TUpMe-II57VnrBM_K3nOHEC4Akfzz0ZDdyZFGMaesM-s0tcqFktsPgK7akBLjj9uS9CG-KEcsRJ9JoG7-yQ_1f7_bSnKRjHpJillTlr0lGmphvkIJM1Xu0sEinofIFMIHdiRzeI2PAtjSgi7vjQ5UPYOtrfTQj6elOK1j5olPwzHvYabKneq36DmoQRdbdXYy8lIA527fBQgTrDyEgXFg |
     Then the response status is 401
     When I send GET /orders/1
+    Then the response status is 400
+
+  # MuleSoft: policies-included-jwt-validation.adoc (jwtExpression default #[attributes.headers['jwt']]; JWT Key: the PEM public key without the header and footer for RSA; 400 - Token was not provided)
+  @jump-mulesoft-jwt-validation
+  Scenario: jwt-validation with an RSA key given as text, read from the jwt header by default
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+        policies:
+        - policyRef: {name: jwt-validation-flex}
+          config:
+            jwtOrigin: customExpression
+            signingMethod: rsa
+            signingKeyLength: 256
+            jwtKeyOrigin: text
+            textKey: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv0a/ywRMMvxdmWoAi6ReGRny6tF1BFeioK7AsbVCVS4/xI+FmIAKrh6kYb952eskt84Ro9M3dGQD2nFpr7CBBlIH0Gcoof22SF9b8u3NATm3FaW2HPuzbmqJ8CFvzNP6rhUxdxFXut99fustgwFrIWxUlGzD9d1D7cVtLyJ6JLqcilELUj2PqMMdmBRriEZ5zhSIVIonoQoA7i9joibjd/26o4wWyol08TJB2iAb5HViQWpjsQ2t53ZxUOBKQyE8oVxvgK7G3j8DZL7q2HevJoHuNqBuTkvR5rW6ih17IF2d3CMpzj+GGvnFQIpj/IbXBqKvrnrrYxXOCu+OtN8LswIDAQAB
+            skipClientIdValidation: true
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "policy jwt-validation (API instance orders)" as "translated"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /orders/1 with headers:
+      | name | value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+      | jwt  | eyJhbGciOiJSUzI1NiIsImtpZCI6ImtleS0xIiwidHlwIjoiSldUIn0.eyJzdWIiOiJhZGEiLCJhdWQiOiJvcmRlcnMtYXBpIiwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20iLCJjbGllbnRfaWQiOiJzaG9wLWNsaWVudCIsImV4cCI6NDEwMjQ0NDgwMH0.CWPutOqJR1NeIPpNdxGnRvCn_NrqhuhJeoLUCbeczVWBAbzoNautfHiy8zTltNW99CCqNqxfLhNX2UwTQOk35GuG8uIX_JIr6GFUwZrT_Jb7Pb2KG2SMJjRqgTwt73_mjqrMsDukiWPxStShUgyRY7BNDqofLvnBLBm08Ylu-8N2yOH0ruTZ2Jh7uGgo2P6rQ-qwNGAhczn3fwX-C9EyiwpgHA4tS91HwyOmK0zavyc8Z6Zuy9MZoygON9ENQRUmHrxjy_gwbSVr6DW0v-qCJPYMmBrWNQvl0p4pIh_PIL2RGgXm265PveLL3FZ7MI1yH_XthBAax8lgnqVONZ8Ldg |
+    Then the response status is 200
+    When I send GET /orders/1 with headers:
+      | name | value                                                                                                                                                       |
+      | jwt  | eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZGEiLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbSIsImV4cCI6NDEwMjQ0NDgwMH0.TiT4I0ZKLahQe4-7UT_VjJUqJc6H0JafJ16KqgPG30w |
     Then the response status is 401
+    When I send GET /orders/1
+    Then the response status is 400
 
   # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-jwt-validation (jwtKeyOrigin text, textKey, signingMethod hmac, validateCustomClaim, mandatoryCustomClaims)
   @assumed @jump-mulesoft-jwt-validation
