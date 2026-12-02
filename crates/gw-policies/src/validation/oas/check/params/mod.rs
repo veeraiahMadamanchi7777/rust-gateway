@@ -3,7 +3,7 @@
 //! match their schemas, and, as `<AllowUnspecifiedParameters>` says,
 //! parameters the specification does not define may be refused.
 
-mod coerce;
+pub mod coerce;
 mod extract;
 mod unspecified;
 

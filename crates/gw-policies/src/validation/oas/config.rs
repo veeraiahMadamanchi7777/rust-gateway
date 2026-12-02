@@ -10,7 +10,6 @@ use std::sync::Arc;
 
 /// `<Options>`. Every `AllowUnspecifiedParameters` child defaults to true.
 pub struct Options {
-    #[allow(dead_code)] // read by the body check, the next step
     pub validate_body: bool,
     pub allow_header: bool,
     pub allow_query: bool,

@@ -4,7 +4,9 @@
 //! only; nothing is fetched.
 
 mod arrays;
+mod combinators;
 mod formats;
+mod objects;
 mod scalars;
 mod strings;
 
@@ -54,13 +56,27 @@ impl<'a> At<'a> {
         }
     }
 
+    /// The same place, for a schema applied through a combinator.
+    pub fn nested(&self) -> At<'a> {
+        At {
+            path: self.path.clone(),
+            depth: self.depth + 1,
+            validator: self.validator,
+        }
+    }
+
     pub fn spec(&self) -> &'a Spec {
         self.validator.spec
     }
 
     /// A failure at this place.
     pub fn fail<T>(&self, reason: impl std::fmt::Display) -> Result<T, String> {
-        Err(format!("[Path '{}'] {reason}", self.path))
+        let path = if self.path.is_empty() {
+            "/"
+        } else {
+            &self.path
+        };
+        Err(format!("[Path '{path}'] {reason}"))
     }
 
     pub fn check(&self, schema: &Value, value: &Value) -> Result<(), String> {
@@ -73,6 +89,8 @@ impl<'a> At<'a> {
         }
         scalars::check(self, schema, value)?;
         strings::check(self, schema, value)?;
-        arrays::check(self, schema, value)
+        arrays::check(self, schema, value)?;
+        objects::check(self, schema, value)?;
+        combinators::check(self, schema, value)
     }
 }
