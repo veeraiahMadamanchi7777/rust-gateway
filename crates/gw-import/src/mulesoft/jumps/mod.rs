@@ -21,6 +21,7 @@ macro_rules! jumps {
 
 mod ip;
 mod nested;
+mod quota;
 
 jumps! {
     "cors" => cors,
@@ -30,4 +31,6 @@ jumps! {
     "header-removal" => header_removal,
     "json-threat-protection" => json_threat_protection,
     "xml-threat-protection" => xml_threat_protection,
+    "rate-limiting" => rate_limiting,
+    "spike-control" => spike_control,
 }
