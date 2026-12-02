@@ -20,6 +20,7 @@ macro_rules! jumps {
 }
 
 jumps! {
+    "acl" => acl,
     "cors" => cors,
     "key-auth" => key_auth,
     "rate-limiting" => rate_limiting,

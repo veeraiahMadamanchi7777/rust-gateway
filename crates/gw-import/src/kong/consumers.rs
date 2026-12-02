@@ -3,6 +3,7 @@
 //! reported, never copied into the report.
 
 use super::Reading;
+use crate::emit::config::Record;
 use crate::fields::Fields;
 use crate::model::{Consumer, Scope};
 use crate::report::Entry;
@@ -69,6 +70,7 @@ pub fn read(value: &Value, cx: &mut Reading) {
     }
     let mut notes = Vec::new();
     let keys = keys(&mut fields, &mut notes);
+    let groups = groups(&mut fields);
     let plugins = fields.value("plugins").unwrap_or_default();
     for plugin in plugins.as_array().into_iter().flatten() {
         let found = (plugin.clone(), Scope::Global, Some(name.clone()));
@@ -79,10 +81,42 @@ pub fn read(value: &Value, cx: &mut Reading) {
     }
     notes.extend(fields.unread_notes());
     cx.report.add(Entry::with_notes(label, notes));
-    let consumer = Consumer {
-        name,
-        keys,
-        groups: Vec::new(),
-    };
+    let consumer = Consumer { name, keys, groups };
     cx.export.consumers.push(consumer);
+}
+
+/// The consumer's `acls`: the groups the `acl` plugin checks.
+fn groups(fields: &mut Fields) -> Vec<String> {
+    let acls = fields.value("acls").unwrap_or_default();
+    let found = acls.as_array().into_iter().flatten();
+    let names = found.filter_map(|a| a["group"].as_str().map(str::to_string));
+    let mut groups: Vec<String> = Vec::new();
+    for name in names {
+        if !groups.contains(&name) {
+            groups.push(name);
+        }
+    }
+    groups
+}
+
+/// Every consumer, those the top-level lists name included, and the
+/// key value map of their groups (`kong-acl-groups`: app name to
+/// `admin, anon`, as Kong writes X-Consumer-Groups).
+pub fn read_all(fields: &mut Fields, cx: &mut Reading) {
+    let mut consumers = super::list(fields, "consumers");
+    super::credentials::attach(fields, &mut consumers, cx);
+    for consumer in &consumers {
+        read(consumer, cx);
+    }
+    let entries: Vec<(String, String)> = cx
+        .export
+        .consumers
+        .iter()
+        .filter(|c| !c.groups.is_empty())
+        .map(|c| (c.name.clone(), c.groups.join(", ")))
+        .collect();
+    if !entries.is_empty() {
+        let map = super::ACL_GROUPS.to_string();
+        cx.export.records.push(Record::Kvm(map, entries));
+    }
 }
