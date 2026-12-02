@@ -122,3 +122,33 @@ pub fn read(docs: &[&Value], cx: &mut Reading) {
         other(doc, cx);
     }
 }
+
+/// What a configuration without an `ApiInstance` holds, and what it
+/// needs: `: it has 1 PolicyBinding and 1 Service, for the API instance
+/// `x`; import it with the file that defines ...`. Empty when it holds
+/// neither.
+pub fn fragments(docs: &[&Value]) -> String {
+    let count = |k: &str| docs.iter().filter(|d| kind(d) == k).count();
+    let (bindings, services) = (count("PolicyBinding"), count("Service"));
+    if bindings + services == 0 {
+        return String::new();
+    }
+    let targets: BTreeSet<String> = docs
+        .iter()
+        .filter(|d| kind(d) == "PolicyBinding")
+        .filter_map(|d| d["spec"]["targetRef"]["name"].as_str())
+        .map(|n| format!("`{n}`"))
+        .collect();
+    let named = match targets.is_empty() {
+        true => String::new(),
+        false => format!(
+            ", for the API instance {}",
+            Vec::from_iter(targets).join(", ")
+        ),
+    };
+    format!(
+        ": it has {bindings} PolicyBinding and {services} Service{named}; import it with \
+         the file that defines the API instance (`import mulesoft <directory>` reads every \
+         file of the directory)"
+    )
+}

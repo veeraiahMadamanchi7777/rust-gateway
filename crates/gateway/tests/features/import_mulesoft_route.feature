@@ -459,3 +459,70 @@ Feature: import mulesoft translates the route and route-weighted policies
     When I send GET /orders/1
     Then the response status is 200
     And the response header "x-debugged" is absent
+
+  # MuleSoft: flex-local-publish-api-multiple-services.adoc (the configuration directory can contain multiple configuration files)
+  # MuleSoft: policies-included-traffic-management-route.adoc (the ApiInstance, the PolicyBinding and the Service as three resources)
+  Scenario: A directory whose files each hold one resource imports as one configuration
+    Given the MuleSoft file "api.yaml":
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: ingress-http}
+      spec:
+        address: http://0.0.0.0:8080/api
+      """
+    And the MuleSoft file "route.yaml":
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: PolicyBinding
+      metadata: {name: ingress-route}
+      spec:
+        targetRef: {name: ingress-http}
+        policyRef: {name: route}
+        config:
+          destinationPath: /orders
+          destinationRef: {name: orders-svc}
+        rules:
+        - path: /v1(/.*)
+      """
+    And the MuleSoft file "service.yaml":
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: Service
+      metadata: {name: orders-svc}
+      spec:
+        address: https://orders.svc.local:443/
+      """
+    When I import the MuleSoft files as one directory
+    Then the import exit code is 0
+    And the import report lists "policy route (binding ingress-route)" as "translated"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /api/v1/items
+    Then the response status is 200
+    And the backend received a request with path "/orders/items"
+
+  @gateway-only
+  Scenario: A file of bindings and services alone is refused, naming the API instance it needs
+    Given the MuleSoft file "route.yaml":
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: PolicyBinding
+      metadata: {name: ingress-route}
+      spec:
+        targetRef: {name: ingress-http}
+        policyRef: {name: route}
+        config:
+          destinationRef: {name: orders-svc}
+      ---
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: Service
+      metadata: {name: orders-svc}
+      spec:
+        address: https://orders.svc.local:443/
+      """
+    When I import the MuleSoft files as one directory
+    Then the import fails
+    And the import error mentions "1 PolicyBinding and 1 Service"
+    And the import error mentions "the API instance `ingress-http`"
+    And the import error mentions "import it with the file that defines"

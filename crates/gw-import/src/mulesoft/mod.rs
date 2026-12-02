@@ -72,7 +72,10 @@ pub fn read(docs: &[(String, Value)]) -> Result<(Export, Report), String> {
         manager::read(managed, &mut cx)?;
     }
     if cx.instances.is_empty() {
-        return Err("the export holds no API instance".into());
+        return Err(format!(
+            "the export holds no API instance{}",
+            flex::fragments(&flex)
+        ));
     }
     let raws = std::mem::take(&mut cx.policies);
     let plugins = policies::resolve(raws, &mut cx.instances, &mut cx.report);
