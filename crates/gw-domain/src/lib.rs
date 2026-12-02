@@ -5,7 +5,8 @@
 //! key value maps.
 //! Also `SslInfo`, the TLS settings of a target endpoint, a target server
 //! or a ServiceCallout, resolved against those stores, and [`balancer`], the
-//! load-balancing algorithms both share.
+//! load-balancing algorithms both share, and [`sigv4`], AWS Signature
+//! Version 4 for the calls of either.
 //! The control plane's records (environments, groups, bundles, revisions,
 //! deployments, flow hooks) are in [`records`].
 //! The policies, the runtime, the management API and the control plane
@@ -18,6 +19,7 @@ pub mod kvm_cache;
 pub mod kvm_record;
 pub mod records;
 pub mod repo;
+pub mod sigv4;
 mod ssl_info;
 mod target_server;
 
