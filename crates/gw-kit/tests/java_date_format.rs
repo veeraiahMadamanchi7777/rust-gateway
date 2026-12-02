@@ -104,9 +104,20 @@ fn zone_ids() {
     assert_eq!(offset("GMT+0900"), Some(32_400));
     assert_eq!(offset("EST"), Some(-18_000));
     assert_eq!(offset("MST"), Some(-25_200));
-    assert_eq!(offset("Europe/Paris"), None, "not in the built-in list");
+    // A region of the tz database: Paris was at +01:00 on 1970-01-01.
+    assert_eq!(offset("Europe/Paris"), Some(3_600));
     assert_eq!(
         TimeZone::parse("GMT+05:30").unwrap().abbreviation(0),
         "GMT+05:30"
     );
+}
+
+#[test]
+fn a_tz_database_region_gives_its_offset_and_abbreviation_at_that_instant() {
+    let format = JavaDateFormat::parse("HH:mm Z z").unwrap();
+    let london = TimeZone::parse("Europe/London").unwrap();
+    // 2023-07-04T13:42:17Z and 2023-01-07T13:42:17Z.
+    assert_eq!(format.format(1_688_478_137_376, &london), "14:42 +0100 BST");
+    assert_eq!(format.format(1_673_098_937_376, &london), "13:42 +0000 GMT");
+    assert!(TimeZone::parse("Nowhere/Atlantis").is_none());
 }

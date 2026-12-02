@@ -1,7 +1,7 @@
-//! The few `java.util.TimeZone` IDs the gateway understands, without a
-//! time zone database: UTC and GMT, fixed offsets (`GMT+05:30`), and the
-//! United States zones with their current daylight saving rule (since
-//! 2007: second Sunday of March to first Sunday of November).
+//! `java.util.TimeZone` IDs: UTC and GMT, fixed offsets (`GMT+05:30`), the
+//! short United States IDs with their current daylight saving rule (since
+//! 2007: second Sunday of March to first Sunday of November), and every
+//! region ID of the tz database (`Europe/London`), which is built in.
 
 use crate::civil_time::{civil_from_days, days_from_civil};
 
@@ -15,6 +15,8 @@ pub struct TimeZone {
     /// daylight saving time.
     daylight: Option<(&'static str, &'static str)>,
     name: String,
+    /// A tz database zone, which then gives the offset and abbreviation.
+    region: Option<jiff::tz::TimeZone>,
 }
 
 /// `(ids, standard offset in hours, standard and daylight abbreviations)`.
@@ -84,6 +86,7 @@ impl TimeZone {
             offset: 0,
             daylight: None,
             name: "UTC".to_string(),
+            region: None,
         }
     }
 
@@ -99,7 +102,11 @@ impl TimeZone {
                 name: daylight
                     .map_or(ids[0], |(standard, _)| standard)
                     .to_string(),
+                region: None,
             });
+        }
+        if id.contains('/') {
+            return Self::region(id);
         }
         let rest = id.strip_prefix("GMT").or_else(|| id.strip_prefix("UTC"))?;
         let offset = fixed(rest)?;
@@ -108,7 +115,26 @@ impl TimeZone {
             offset,
             daylight: None,
             name: format!("GMT{sign}{:02}:{:02}", abs / HOUR, abs % HOUR / 60),
+            region: None,
         })
+    }
+
+    /// A region ID of the tz database, such as `Europe/London`.
+    fn region(id: &str) -> Option<Self> {
+        let zone = jiff::tz::db().get(id).ok()?;
+        Some(TimeZone {
+            offset: 0,
+            daylight: None,
+            name: id.to_string(),
+            region: Some(zone),
+        })
+    }
+
+    fn region_info(&self, epoch_seconds: i64) -> Option<(i32, String)> {
+        let zone = self.region.as_ref()?;
+        let instant = jiff::Timestamp::from_second(epoch_seconds).ok()?;
+        let info = zone.to_offset_info(instant);
+        Some((info.offset().seconds(), info.abbreviation().to_string()))
     }
 
     fn in_daylight_time(&self, epoch_seconds: i64) -> bool {
@@ -126,14 +152,20 @@ impl TimeZone {
 
     /// Seconds east of UTC at a point in time.
     pub fn offset_at(&self, epoch_seconds: i64) -> i32 {
+        if let Some((offset, _)) = self.region_info(epoch_seconds) {
+            return offset;
+        }
         self.offset + i32::from(self.in_daylight_time(epoch_seconds)) * HOUR
     }
 
-    /// `UTC`, `PST` or `PDT`, `GMT+05:30`.
-    pub fn abbreviation(&self, epoch_seconds: i64) -> &str {
+    /// `UTC`, `PST` or `PDT`, `GMT+05:30`, `BST`.
+    pub fn abbreviation(&self, epoch_seconds: i64) -> String {
+        if let Some((_, abbreviation)) = self.region_info(epoch_seconds) {
+            return abbreviation;
+        }
         match self.daylight {
-            Some((_, daylight)) if self.in_daylight_time(epoch_seconds) => daylight,
-            _ => &self.name,
+            Some((_, daylight)) if self.in_daylight_time(epoch_seconds) => daylight.to_string(),
+            _ => self.name.clone(),
         }
     }
 }

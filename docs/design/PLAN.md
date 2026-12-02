@@ -139,7 +139,6 @@ Run it as two sessions, traffic first.
 | # | Item | Where | Apigee page |
 |---|---|---|---|
 | C6 | AppGroup in AccessEntity (`appgroup` entity, `appgroupname` identifier); the keys are done (VerifyAPIKey, OAuthV2) | `mediation/access_entity`, `gw_domain::entities::AppGroup` | `api-platform/publish/organizing-client-app-ownership` |
-| C10 | JavaScript: IANA time zones in `crypto.dateFormat` (needs `gw-kit`; `<SSLInfo>` for `httpClient` and `apigee.edge.flowhook.name` are done) | `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |
 | C11 | The remaining `supported` tables written as paths (the matching takes path entries; MessageLogging and JavaScript are converted) | `crates/gw-policies/src/supported/` | MIGRATION.md |
 
 Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and

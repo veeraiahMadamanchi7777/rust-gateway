@@ -190,7 +190,8 @@ Files: `javascript_policy.feature`, `javascript_object_model.feature`, `javascri
 | `properties` (the JS-1 and JS-2 examples), read-only between requests | covered (read-only `@assumed`): `javascript_object_model.feature` |
 | `print()` (the debug example) | covered (output kept in `javascript.{policy}.print`, `@assumed`: no Debug tool) |
 | `crypto.getSHA1`, `getSHA256`, `getSHA512`, `getMD5`, `getHash`, `update`, `digest`, `digest64`; the crypto sample | covered: `javascript_object_model.feature` |
-| `crypto.dateFormat(format, [timezone], [time])` with the page's patterns | covered: `javascript_object_model.feature` (zones: UTC, GMT offsets, US zones) |
+| `crypto.dateFormat(format, [timezone], [time])` with the page's patterns | covered: `javascript_object_model.feature` (zones: UTC, GMT offsets, US zones, every tz database region ID) |
+| `crypto.dateFormat` with a tz database region ID (`Europe/London`, `Asia/Kolkata`) | covered: `javascript_object_model.feature` |
 | `httpClient.get`, `send`, `Request`, the exchange (`isComplete`, `waitForComplete`, `isSuccess`, `isError`, `getResponse`, `getError`), callbacks, parallel requests | covered: `javascript_httpclient.feature` |
 | 4xx/5xx is not an `isError()`; a refused connection is | covered: `javascript_httpclient.feature` |
 | `Request(url, verb, headers, body)`; waiting counts towards `timeLimit` | covered (`@assumed`): `javascript_httpclient.feature` |

@@ -213,8 +213,9 @@ Policies
   `message_logging::trust_also`. `BufferMessage` and file rotation are Apigee Edge
   elements the current page does not document; they are not acted on. Lines are dropped
   when the buffer of 2500 is full.
-- JavaScript: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, E4X syntax, and time zones
-  beyond UTC, fixed offsets and the US zones in `crypto.dateFormat` (needs `gw-kit`).
+- JavaScript: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, E4X syntax. `crypto.dateFormat`
+  takes UTC, GMT offsets, the short US IDs and every region ID of the built-in tz database;
+  an unknown ID is an error, where Java falls back to GMT.
   The policy's `<SSLInfo>` applies to every `httpClient` call to an `https` URL, resolved
   per request against the environment's records.
 - Not acted on and reported by `migrate-check`: a disabled Syslog `SSLInfo` block.

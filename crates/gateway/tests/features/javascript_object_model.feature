@@ -702,6 +702,32 @@ Feature: The JavaScript object model: context, request, response, properties, pr
       Then the backend received a request with header "X-Out" equal to "2023-07-185 13:42:17.376|2023-07-185 06:42:17.376|2023-07-185 06:42:27.376|7|Tue, 4 Jul 2023 13:42:17 +0000|2023-07-04T13:42:17.376+0000"
 
     # Apigee: reference/javascript-object-model#crypto-date-time-support
+    # timezone: "The underlying implementation for this parameter is
+    # java.util.TimeZone", which takes the tz database's region IDs; the
+    # offsets and abbreviations are the tz database's for that instant.
+    Scenario: crypto.dateFormat takes a time zone ID of the tz database
+      Given this policy XML:
+        """
+        <Javascript name="JS-1" timeLimit="200">
+          <Source>
+        var time = 1688478137376; // 2023-07-04T13:42:17.376Z
+        var winter = 1673098937376; // 2023-01-07T13:42:17.376Z
+        var parts = [
+          crypto.dateFormat('HH:mm Z z', 'Europe/London', time),
+          crypto.dateFormat('HH:mm Z z', 'Europe/London', winter),
+          crypto.dateFormat('HH:mm Z', 'Asia/Kolkata', time),
+          crypto.dateFormat('yyyy-MM-dd HH:mm Z', 'Australia/Sydney', time)
+        ];
+        context.setVariable("out", parts.join("|"));
+          </Source>
+        </Javascript>
+        """
+      And a proxy "js" with base path "/js" that runs "JS-1, AM-Out" on the request
+      And the inline bundle is deployed to "test"
+      When I send GET /js
+      Then the backend received a request with header "X-Out" equal to "14:42 +0100 BST|13:42 +0000 GMT|19:12 +0530|2023-07-04 23:42 +1000"
+
+    # Apigee: reference/javascript-object-model#crypto-date-time-support
     # "Get the current time, down to milliseconds", in UTC by default.
     Scenario: crypto.dateFormat without a time formats the current time in UTC
       Given this policy XML:
