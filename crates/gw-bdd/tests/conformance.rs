@@ -43,3 +43,11 @@ fn a_source_above_the_feature_or_the_rule_covers_its_scenarios() {
         "Feature: Q\n  @gateway-only\n  Rule: r\n    Scenario: a\n  Rule: s\n    Scenario: b\n";
     assert_eq!(unsourced_in("f", rule), ["f: Scenario: b"]);
 }
+
+#[test]
+fn an_import_scenario_may_cite_the_source_gateways_documentation() {
+    let kong = "Feature: K\n  # Kong: app/_kong_plugins/cors/index.md\n  Scenario: a\n";
+    assert!(unsourced_in("f", kong).is_empty());
+    let other = "Feature: K\n  # Nginx: somewhere\n  Scenario: a\n";
+    assert_eq!(unsourced_in("f", other), ["f: Scenario: a"]);
+}

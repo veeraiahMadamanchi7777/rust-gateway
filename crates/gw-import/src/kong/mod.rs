@@ -116,6 +116,11 @@ pub fn read(doc: &Value) -> Result<(Export, Report), String> {
     let top = list(&mut fields, "plugins");
     entities::top_level_plugins(&top, &mut cx);
     entities::plugins(&mut cx);
+    if fields.value("partials").is_some() {
+        let remark = "settings shared by the plugins that link them; each such plugin is \
+                      reported with them";
+        cx.report.add(Entry::translated_with("`partials`", remark));
+    }
     for name in fields.unread() {
         let reason = "this kit does not translate these Kong entities";
         cx.report

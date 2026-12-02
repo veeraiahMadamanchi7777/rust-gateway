@@ -39,6 +39,7 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     let id = identifier(cfg)?;
     let shared = cfg.string("policy").is_some_and(|p| p != "local");
     cfg.covered(&REDIS);
+    cfg.covered(&["partials"]); // a linked partial holds Redis settings
     if cfg.string("policy").as_deref() == Some("redis") {
         out.approximated("the counters are in the gateway's own store; Kong's Redis settings are not used");
     }
