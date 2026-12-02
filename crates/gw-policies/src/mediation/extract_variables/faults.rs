@@ -1,4 +1,3 @@
-use gw_core::{Fault, MessageContext};
 use gw_kit::FaultSpec;
 
 pub const EXECUTION_FAILED: FaultSpec = FaultSpec::from_code(
@@ -38,24 +37,6 @@ pub const UNABLE_TO_CAST: FaultSpec = FaultSpec::from_code(
 );
 
 /// A fault waiting for the policy name: what the parts of the policy
-/// return, so that they need no access to the context.
-#[derive(Debug)]
-pub struct Failure {
-    fault: FaultSpec,
-    args: Vec<String>,
-}
-
-impl Failure {
-    pub fn new(fault: FaultSpec, args: &[&str]) -> Self {
-        Failure {
-            fault,
-            args: args.iter().map(|arg| arg.to_string()).collect(),
-        }
-    }
-
-    /// Build the fault and set `extractvariables.<policy>.failed`.
-    pub fn raise(&self, ctx: &mut MessageContext, policy: &str) -> Fault {
-        let args: Vec<&str> = self.args.iter().map(String::as_str).collect();
-        self.fault.raise(ctx, policy, &args)
-    }
-}
+/// return, so that they need no access to the context. `raise` sets
+/// `extractvariables.<policy>.failed`.
+pub type Failure = gw_kit::Refusal;

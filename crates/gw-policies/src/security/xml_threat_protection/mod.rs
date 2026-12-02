@@ -18,15 +18,12 @@ use gw_kit::{ElementReader, FaultSpec, MessageRef, ResponseFrom};
 use limits::Limits;
 use std::sync::Arc;
 
-gw_kit::fault_catalog! { "steps.xmlthreatprotection" =>
+gw_kit::fault_catalog! { "steps.xmlthreatprotection", failed = "xmlattack" =>
     EXECUTION_FAILED: ExecutionFailed, 500, "XMLThreatProtection[{0}]: Execution failed. reason: XMLThreatProtection[{0}]: {1}";
     INVALID_XML_PAYLOAD: InvalidXMLPayload, 500, "XMLThreatProtection[{0}]: Execution failed. reason: XMLThreatProtection[{0}]: {1}";
     SOURCE_UNAVAILABLE: SourceUnavailable, 500, "XMLThreatProtection[{0}]: Source {1} is not available";
     NON_MESSAGE_VARIABLE: NonMessageVariable, 500, "XMLThreatProtection[{0}]: Variable {1} does not resolve to a Message";
 }
-
-/// Prefix of the `xmlattack.<policy>.failed` variable.
-const FAMILY: &str = "xmlattack";
 
 struct XmlThreatProtection {
     name: String,
@@ -66,7 +63,7 @@ impl XmlThreatProtection {
     }
 
     fn fail(&self, ctx: &mut MessageContext, spec: FaultSpec, detail: &str) -> Fault {
-        spec.fail(ctx, FAMILY, &self.name, &[&self.name, detail])
+        spec.raise(ctx, &self.name, &[&self.name, detail])
     }
 }
 

@@ -1,3 +1,4 @@
+use super::Refusal;
 use gw_core::ports::StoreError;
 use gw_core::{Fault, MessageContext};
 
@@ -15,6 +16,9 @@ pub struct FaultSpec {
     pub name: &'static str,
     pub status: u16,
     pub message: &'static str,
+    /// The prefix of the `<family>.<policy>.failed` variable when it is
+    /// not the family in the code; `""` takes it from the code.
+    pub failed: &'static str,
 }
 
 impl FaultSpec {
@@ -29,7 +33,20 @@ impl FaultSpec {
             name,
             status,
             message,
+            failed: "",
         }
+    }
+
+    /// The same fault, setting `<family>.<policy>.failed` when raised.
+    pub const fn failed_as(mut self, family: &'static str) -> Self {
+        self.failed = family;
+        self
+    }
+
+    /// The fault with the values for its message, raised later by whoever
+    /// knows the policy and holds the context.
+    pub fn with(&self, args: &[&str]) -> Refusal {
+        Refusal::new(*self, args)
     }
 
     /// Declare a fault by its full code, such as
@@ -62,7 +79,10 @@ impl FaultSpec {
     /// The policy family in the code (`assignmessage` in
     /// `steps.assignmessage.X`), which prefixes `<family>.<policy>.failed`.
     pub fn family(&self) -> &'static str {
-        self.prefix.rsplit('.').next().unwrap_or("")
+        match self.failed {
+            "" => self.prefix.rsplit('.').next().unwrap_or(""),
+            family => family,
+        }
     }
 
     /// Build the fault for a policy, filling the message placeholders.
@@ -75,14 +95,13 @@ impl FaultSpec {
     }
 
     /// As [`fault`](Self::fault), and also set `<family>.<policy>.failed`
-    /// with the family taken from the code, as Apigee does when a policy
-    /// fails.
+    /// with the catalog's family, as Apigee does when a policy fails.
     pub fn raise(&self, ctx: &mut MessageContext, policy: &str, args: &[&str]) -> Fault {
         self.fail(ctx, self.family(), policy, args)
     }
 
-    /// As [`raise`](Self::raise), for a policy whose `.failed` family is not
-    /// the one in its code (such as `jsonattack`).
+    /// As [`raise`](Self::raise) with the family given here. Prefer
+    /// declaring the family in the catalog (`failed = "..."`).
     pub fn fail(
         &self,
         ctx: &mut MessageContext,
@@ -107,18 +126,28 @@ pub fn store_fault(policy: &str, error: StoreError) -> Fault {
     .from_policy(policy)
 }
 
-/// Declare the faults of one policy family in one place:
+/// Declare the faults of one policy family in one place. The optional
+/// `failed = "..."` names the `<family>.<policy>.failed` variable's family
+/// when it differs from the code's:
 ///
 /// ```
 /// gw_kit::fault_catalog! { "policies.ratelimit" =>
 ///     SPIKE_ARREST_VIOLATION: SpikeArrestViolation, 429, "Spike arrest violation. Allowed rate : {0}";
 /// }
 /// assert_eq!(SPIKE_ARREST_VIOLATION.code(), "policies.ratelimit.SpikeArrestViolation");
+/// gw_kit::fault_catalog! { "steps.jsonthreatprotection", failed = "jsonattack" =>
+///     EXECUTION_FAILED: ExecutionFailed, 500, "{0}";
+/// }
+/// assert_eq!(EXECUTION_FAILED.family(), "jsonattack");
 /// ```
 #[macro_export]
 macro_rules! fault_catalog {
     ($prefix:literal => $($konst:ident : $name:ident, $status:literal, $message:literal;)+) => {
+        $crate::fault_catalog! { $prefix, failed = "" => $($konst : $name, $status, $message;)+ }
+    };
+    ($prefix:literal, failed = $failed:literal => $($konst:ident : $name:ident, $status:literal, $message:literal;)+) => {
         $(pub const $konst: $crate::FaultSpec =
-            $crate::FaultSpec::new($prefix, stringify!($name), $status, $message);)+
+            $crate::FaultSpec::new($prefix, stringify!($name), $status, $message)
+                .failed_as($failed);)+
     };
 }

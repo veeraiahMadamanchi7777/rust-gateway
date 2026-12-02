@@ -89,7 +89,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
 
 impl Hmac {
     fn fail(&self, ctx: &mut MessageContext, spec: FaultSpec, detail: &str) -> Fault {
-        spec.fail(ctx, "hmac", &self.name, &[&self.name, detail])
+        spec.raise(ctx, &self.name, &[&self.name, detail])
     }
 
     /// The message to sign: the template, with its variables resolved.

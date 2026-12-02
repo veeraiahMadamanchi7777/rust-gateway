@@ -7,7 +7,7 @@ use gw_kit::{ElementReader, FaultSpec, MessageRef, ResponseFrom};
 use serde_json::Value;
 use std::sync::Arc;
 
-gw_kit::fault_catalog! { "steps.jsonthreatprotection" =>
+gw_kit::fault_catalog! { "steps.jsonthreatprotection", failed = "jsonattack" =>
     EXECUTION_FAILED: ExecutionFailed, 500, "JSONThreatProtection[{0}]: Execution failed. reason: JSONThreatProtection[{0}]: {1}";
     SOURCE_UNAVAILABLE: SourceUnavailable, 500, "JSONThreatProtection[{0}]: Source {1} is not available";
     NON_MESSAGE_VARIABLE: NonMessageVariable, 500, "JSONThreatProtection[{0}]: Variable {1} does not resolve to a Message";
@@ -84,7 +84,7 @@ impl Limits {
 
 impl JsonThreatProtection {
     fn fail(&self, ctx: &mut MessageContext, spec: FaultSpec, detail: &str) -> Fault {
-        spec.fail(ctx, "jsonattack", &self.name, &[&self.name, detail])
+        spec.raise(ctx, &self.name, &[&self.name, detail])
     }
 }
 

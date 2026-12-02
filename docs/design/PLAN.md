@@ -82,7 +82,7 @@ None of these changes behaviour unless the row says so. One commit each.
 
 | # | Item | REVIEW.md | Behaviour |
 |---|---|---|---|
-| R5.3 | Faults: the `.failed` family declared in the catalog, one `raise`, one shared "fault with its detail" type instead of eight private ones | 7 | none if each family string is carried over |
+| R5.3 | Faults, the rest: the catalog's `failed = "..."` family and `gw_kit::Refusal` exist and the security policies, RegularExpressionProtection and ExtractVariables use them. Left, to do after merging `claude/phase-a` (which edits these files): `traffic/*`, `jwt`, `oauth_v2` / `security/faults.rs` (VerifyAPIKey), and the `(FaultSpec, String)` pairs of ServiceCallout, XMLThreatProtection, JSONToXML, XMLToJSON; then drop `FaultSpec::fail`. `from_code` stays: `gw-kit/tests/fault_catalog.rs` uses it | 7 | none |
 | R5.4 | One list of what a change of each `EntityKind` feeds, matched exhaustively; remove `EntityKind::KeystoreAlias`; a `Rebuild::SharedFlows` variant instead of an empty-name sentinel | 9 | caches gain the safety net |
 | R5.5 | Duplicates: one JSONPath engine, load-balancing algorithms shared by targets and ServiceCallout, one `Environment` constructor, fake stores folded into `gw-testkit`, `gw_bundle::XPath` renamed, `roxmltree` on one version | 10 | JSONPath: RegularExpressionProtection accepts more expressions |
 | R5.6 | Move the 12 gateway scenarios out of `gw-runtime/tests/features` into `gateway`; drop the `gw-runtime -> gw-bdd` dev-dependency | 13 | none |

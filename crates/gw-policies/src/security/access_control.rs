@@ -7,12 +7,10 @@ use gw_kit::{variable_text, ElementReader};
 use std::net::IpAddr;
 use std::sync::Arc;
 
-gw_kit::fault_catalog! { "accesscontrol" =>
+gw_kit::fault_catalog! { "accesscontrol", failed = "acl" =>
     IP_DENIED_ACCESS: IPDeniedAccess, 403, "Access Denied for client ip : {0}";
     INVALID_IP_IN_VARIABLE: InvalidIPAddressInVariable, 500, "Invalid IP address in variable {0}";
 }
-
-const FAMILY: &str = "acl";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
@@ -119,7 +117,7 @@ impl AccessControl {
             let parsed = variable_text(ctx, variable).and_then(|text| text.trim().parse().ok());
             return match parsed {
                 Some(ip) => Ok(vec![Some(ip)]),
-                None => Err(INVALID_IP_IN_VARIABLE.fail(ctx, FAMILY, &self.name, &[variable])),
+                None => Err(INVALID_IP_IN_VARIABLE.raise(ctx, &self.name, &[variable])),
             };
         }
         let header = ctx.request.headers.get_all("X-Forwarded-For").join(",");
@@ -155,7 +153,7 @@ impl Policy for AccessControl {
         for ip in self.addresses(ctx)? {
             if self.decide(ctx, ip) == Action::Deny {
                 let shown = ip.map(|ip| ip.to_string()).unwrap_or_default();
-                return Err(IP_DENIED_ACCESS.fail(ctx, FAMILY, &self.name, &[&shown]));
+                return Err(IP_DENIED_ACCESS.raise(ctx, &self.name, &[&shown]));
             }
         }
         Ok(())

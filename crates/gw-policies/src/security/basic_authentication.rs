@@ -9,12 +9,10 @@ use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Variables};
 use gw_kit::{set_variable, strip_scheme, variable_text, ElementReader, MessageReach};
 use std::sync::Arc;
 
-gw_kit::fault_catalog! { "steps.basicauthentication" =>
+gw_kit::fault_catalog! { "steps.basicauthentication", failed = "BasicAuthentication" =>
     INVALID_SOURCE: InvalidBasicAuthenticationSource, 500, "Source variable : {0} for basic authentication decode policy is not valid";
     UNRESOLVED_VARIABLE: UnresolvedVariable, 500, "Unresolved variable : {0}";
 }
-
-const FAMILY: &str = "BasicAuthentication";
 
 enum Operation {
     Encode { assign_to: String, create_new: bool },
@@ -78,7 +76,7 @@ impl BasicAuthentication {
     fn read(&self, ctx: &mut MessageContext, name: &str) -> Result<Option<String>, Fault> {
         match variable_text(ctx, name) {
             None if !self.ignore_unresolved => {
-                Err(UNRESOLVED_VARIABLE.fail(ctx, FAMILY, &self.name, &[name]))
+                Err(UNRESOLVED_VARIABLE.raise(ctx, &self.name, &[name]))
             }
             found => Ok(found),
         }
@@ -111,7 +109,7 @@ impl BasicAuthentication {
             .and_then(|bytes| String::from_utf8(bytes).ok());
         let pair = decoded.as_deref().and_then(|text| text.split_once(':'));
         let Some((user, password)) = pair else {
-            return Err(INVALID_SOURCE.fail(ctx, FAMILY, &self.name, &[source]));
+            return Err(INVALID_SOURCE.raise(ctx, &self.name, &[source]));
         };
         // A read-only variable is left as it is: the page names no fault.
         let flow = MessageReach::FlowMessages;

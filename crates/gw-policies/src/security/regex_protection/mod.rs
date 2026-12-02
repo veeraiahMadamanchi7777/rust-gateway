@@ -16,7 +16,7 @@ mod xml;
 
 use async_trait::async_trait;
 use config::{Check, RegexConfig};
-use faults::{Failure, FAMILY, NON_MESSAGE_VARIABLE, SOURCE_NOT_AVAILABLE, THREAT_DETECTED};
+use faults::{Failure, NON_MESSAGE_VARIABLE, SOURCE_NOT_AVAILABLE, THREAT_DETECTED};
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef};
 use gw_kit::{variable_text, MessageRef, ResponseFrom};
 use std::sync::Arc;
@@ -60,9 +60,6 @@ impl Policy for RegexProtection {
             }
             None => Err(Failure::new(SOURCE_NOT_AVAILABLE, &[source, &config.name])),
         };
-        found.map_err(|failure| {
-            let args: Vec<&str> = failure.args.iter().map(String::as_str).collect();
-            failure.spec.fail(ctx, FAMILY, &config.name, &args)
-        })
+        found.map_err(|failure| failure.raise(ctx, &config.name))
     }
 }

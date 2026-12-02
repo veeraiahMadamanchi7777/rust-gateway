@@ -51,7 +51,7 @@ impl Cors {
         {
             Some(variable) => {
                 let args = [self.0.name.as_str(), variable.as_str()];
-                Err(UNRESOLVED_VARIABLE.fail(ctx, "cors", &self.0.name, &args))
+                Err(UNRESOLVED_VARIABLE.raise(ctx, &self.0.name, &args))
             }
             None => Ok(template.render(ctx)),
         }
