@@ -19,6 +19,7 @@ the gap means removing the tag, not changing the bundle.
 | `soap-orders` | ExtractVariables `XMLPayload` with namespaces and XPath |
 | `kong/` | not bundles: Kong decK exports, input for `rust-gateway import kong` (see `kong/README.md`) |
 | `maven-mock` | a Maven deploy plugin project: `apiproxy/` with the plugin's sample `config.json` beside it (per-environment token replacement at packaging) |
+| `petstore-oas` | OASValidation with a `resources/oas` YAML specification (`ValidateMessageBody`, `AllowUnspecifiedParameters`), a FaultRule on `OASValidation.{policy}.failed` |
 
 Add a bundle when a session meets Apigee configuration that is not
 covered here; see `docs/design/MIGRATION.md`.
