@@ -214,8 +214,8 @@ Policies
 - JavaScript: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, the policy's `<SSLInfo>`, E4X
   syntax, `apigee.edge.flowhook.name`, and time zones beyond UTC, fixed offsets and the US
   zones in `crypto.dateFormat`.
-- Not acted on and reported by `migrate-check`: AccessControl `IgnoreTrueClientIPHeader`,
-  AssignMessage `AssignVariable/PropertySetRef`, a disabled Syslog `SSLInfo` block.
+- Not acted on and reported by `migrate-check`: AssignMessage
+  `AssignVariable/PropertySetRef` (needs `gw-kit`), a disabled Syslog `SSLInfo` block.
 - The `supported` tables match by element name, not full path (see `MIGRATION.md`).
 
 Management API

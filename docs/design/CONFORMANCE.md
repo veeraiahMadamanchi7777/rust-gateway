@@ -1284,6 +1284,10 @@ Signed JWTs are pinned by unit tests in `crates/gw-policies/tests/security/jwt_*
 
 ## Not yet tabled
 
+AccessControl `<IgnoreTrueClientIPHeader>`: read and checked as a boolean; True-Client-IP
+is not evaluated whatever it says, as the page notes for Apigee (covered:
+`gw-policies/tests/security/access_control.rs`).
+
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication,
 AccessControl, CORS, HMAC,
 JSONThreatProtection, AssertCondition, the management API resources without a section above.

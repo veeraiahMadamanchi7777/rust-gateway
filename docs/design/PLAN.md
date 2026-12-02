@@ -146,7 +146,7 @@ Run it as two sessions, traffic first.
 |---|---|---|---|
 | C6 | AppGroup app keys in VerifyAPIKey and OAuthV2; AppGroup in AccessEntity | `security/{consumer,product_match,verify_api_key}.rs`, `gw-domain/src/entities`, `mediation/access_entity` | `api-platform/publish/organizing-client-app-ownership` |
 | C7 | XPath `$variable` references (ExtractVariables, RegularExpressionProtection) | `crates/gw-kit/src/xml/xpath/` (shared crate) | `reference/policies/extract-variables-policy` |
-| C8 | AccessControl `IgnoreTrueClientIPHeader`; AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets) | `security/access_control.rs`, `gw-kit/src/message/message_mutator/assign_variable.rs` | the two policy pages |
+| C8 | AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets and `gw-kit`; AccessControl `IgnoreTrueClientIPHeader` is done) | `gw-kit/src/message/message_mutator/assign_variable.rs` | `reference/policies/assign-message-policy` |
 | C9 | MessageLogging: Syslog `KeyStore` / `TrustStore` from the environment's keystores; `BufferMessage`; file rotation | `extension/message_logging/` | `reference/policies/message-logging-policy` |
 | C10 | JavaScript: `apigee.edge.flowhook.name`, the policy's `<SSLInfo>` for `httpClient`, IANA time zones in `crypto.dateFormat` | `extension/javascript/`, `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |
 | C11 | The `supported` tables match by full element path, not name | `crates/gw-policies/src/supported/`, `crates/gateway/src/migrate/` | MIGRATION.md |

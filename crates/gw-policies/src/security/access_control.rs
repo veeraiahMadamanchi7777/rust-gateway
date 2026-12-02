@@ -85,6 +85,9 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
             ))
         }
     };
+    // Apigee does not evaluate True-Client-IP whatever this says; the value
+    // is only checked.
+    reader.bool("IgnoreTrueClientIPHeader", true)?;
     Ok(Arc::new(AccessControl {
         name: def.name.clone(),
         client_ip_variable: reader.text("ClientIPVariable").map(str::to_string),

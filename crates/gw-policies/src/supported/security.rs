@@ -15,6 +15,7 @@ pub const POLICIES: &[PolicySupport] = &[
             "SourceAddress@mask",
             "ValidateBasedOn",
             "ClientIPVariable",
+            "IgnoreTrueClientIPHeader",
         ],
     },
     PolicySupport {
