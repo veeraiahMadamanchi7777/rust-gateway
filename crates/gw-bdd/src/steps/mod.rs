@@ -20,6 +20,7 @@ pub mod files;
 pub mod header_values;
 pub mod import;
 pub mod import_files;
+pub mod import_mulesoft;
 pub mod inline;
 pub mod inline_import;
 pub mod inline_short;

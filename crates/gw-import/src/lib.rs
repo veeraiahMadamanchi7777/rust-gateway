@@ -13,6 +13,7 @@ pub mod generic;
 pub mod jump;
 pub mod kong;
 pub mod model;
+pub mod mulesoft;
 pub mod node;
 pub mod out;
 pub mod place;
@@ -32,6 +33,7 @@ use std::path::Path;
 pub enum Kind {
     Generic,
     Kong,
+    Mulesoft,
 }
 
 impl Kind {
@@ -40,6 +42,7 @@ impl Kind {
         match self {
             Kind::Generic => Registry::new("generic"),
             Kind::Kong => kong::jumps::registry(),
+            Kind::Mulesoft => mulesoft::jumps::registry(),
         }
     }
 
@@ -47,6 +50,7 @@ impl Kind {
         match self {
             Kind::Generic => "generic",
             Kind::Kong => "Kong",
+            Kind::Mulesoft => "MuleSoft",
         }
     }
 }
@@ -100,19 +104,54 @@ fn reachable(export: &Export, report: &mut Report) -> Vec<Plugin> {
     kept
 }
 
+/// Every document of each file (a YAML stream may hold several), with
+/// the file's name.
+fn documents(files: &[(String, String)]) -> Result<Vec<(String, Value)>, String> {
+    use serde::Deserialize;
+    let mut found = Vec::new();
+    for (file, text) in files {
+        for doc in serde_yaml_ng::Deserializer::from_str(text) {
+            let value = Value::deserialize(doc)
+                .map_err(|e| format!("`{file}` is not YAML or JSON: {e}"))?;
+            if !value.is_null() {
+                found.push((file.clone(), value));
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn read(kind: Kind, files: &[(String, String)]) -> Result<(Export, Report), String> {
+    if kind == Kind::Mulesoft {
+        return mulesoft::read(&documents(files)?);
+    }
+    let [(_, text)] = files else {
+        return Err(format!("a {} export is one file", kind.title()));
+    };
+    let doc = parse(text)?;
+    match kind {
+        Kind::Generic => generic::read(&doc),
+        _ => kong::read(&doc),
+    }
+}
+
 /// Translate the export in `text`; `file` names it in the report.
 pub fn import(kind: Kind, text: &str, file: &str, env: &str) -> Result<Import, String> {
-    let doc = parse(text)?;
-    let (export, mut report) = match kind {
-        Kind::Generic => generic::read(&doc)?,
-        Kind::Kong => kong::read(&doc)?,
-    };
-    report.source = format!("{} export `{file}`", kind.title());
+    import_files(kind, &[(file.to_string(), text.to_string())], env)
+}
+
+/// Translate an export of several files, `(name, text)` each.
+pub fn import_files(kind: Kind, files: &[(String, String)], env: &str) -> Result<Import, String> {
+    let (mut export, mut report) = read(kind, files)?;
+    let names: Vec<String> = files.iter().map(|(name, _)| format!("`{name}`")).collect();
+    report.source = format!("{} export {}", kind.title(), names.join(", "));
     let plugins = reachable(&export, &mut report);
     let outcome = translate::translate(&kind.registry(), plugins, &mut report);
     let placement = place::place(&outcome.translated, &export.apis);
     let source = report.source.clone();
-    let emitted = emit::emit(&export, &placement, outcome.records, &source, env);
+    let mut records = std::mem::take(&mut export.records);
+    records.extend(outcome.records);
+    let emitted = emit::emit(&export, &placement, records, &source, env);
     Ok(Import {
         files: emitted.files,
         report,

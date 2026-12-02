@@ -15,6 +15,9 @@ pub enum Source {
     Generic,
     /// A decK declarative file (`deck gateway dump`), format 3.0.
     Kong,
+    /// Flex Gateway declarative YAML and API Manager JSON: a file, or a
+    /// directory of `.yaml`, `.yml` and `.json` files.
+    Mulesoft,
 }
 
 impl From<Source> for Kind {
@@ -22,6 +25,7 @@ impl From<Source> for Kind {
         match source {
             Source::Generic => Kind::Generic,
             Source::Kong => Kind::Kong,
+            Source::Mulesoft => Kind::Mulesoft,
         }
     }
 }
@@ -31,7 +35,7 @@ pub struct Args {
     /// What the export comes from.
     #[arg(value_enum)]
     pub kind: Source,
-    /// The export file (YAML or JSON).
+    /// The export file (YAML or JSON); for `mulesoft`, also a directory.
     pub path: PathBuf,
     /// The output directory; created, and refused when it is not empty.
     #[arg(long)]
@@ -45,15 +49,39 @@ fn empty_or_missing(dir: &Path) -> bool {
     std::fs::read_dir(dir).map_or(true, |mut entries| entries.next().is_none())
 }
 
+fn read(path: &Path) -> Result<(String, String), String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let file = path.file_name().unwrap_or_default().to_string_lossy();
+    Ok((file.to_string(), text))
+}
+
+/// The export's files: the file, or a directory's YAML and JSON files
+/// by name.
+fn files(path: &Path) -> Result<Vec<(String, String)>, String> {
+    if !path.is_dir() {
+        return Ok(vec![read(path)?]);
+    }
+    let entries = std::fs::read_dir(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let wanted = |p: &PathBuf| {
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or_default();
+        matches!(ext, "yaml" | "yml" | "json")
+    };
+    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(wanted).collect();
+    paths.sort();
+    if paths.is_empty() {
+        return Err(format!("{} holds no YAML or JSON file", path.display()));
+    }
+    paths.iter().map(|p| read(p)).collect()
+}
+
 /// Read, translate and write; the import, or why it failed.
 pub fn import(args: &Args) -> Result<gw_import::Import, String> {
-    let text = std::fs::read_to_string(&args.path)
-        .map_err(|e| format!("cannot read {}: {e}", args.path.display()))?;
+    let files = files(&args.path)?;
     if !empty_or_missing(&args.out) {
         return Err(format!("{} is not empty", args.out.display()));
     }
-    let file = args.path.file_name().unwrap_or_default().to_string_lossy();
-    let imported = gw_import::import(args.kind.into(), &text, &file, &args.env)?;
+    let imported = gw_import::import_files(args.kind.into(), &files, &args.env)?;
     imported
         .write(&args.out)
         .map_err(|e| format!("cannot write {}: {e}", args.out.display()))?;
