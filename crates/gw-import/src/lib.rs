@@ -113,6 +113,7 @@ pub fn import(kind: Kind, text: &str, file: &str, env: &str) -> Result<Import, S
     let placement = place::place(&outcome.translated, &export.apis);
     let source = report.source.clone();
     let emitted = emit::emit(&export, &placement, outcome.records, &source, env);
+    report.secrets = emitted.secrets;
     Ok(Import {
         files: emitted.files,
         report,

@@ -12,6 +12,7 @@ workspace = true
 gw-core.workspace = true
 serde_json = { version = "1", features = ["preserve_order"] }
 serde_yaml_ng = "0.10"
+uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 gw-bundle.workspace = true

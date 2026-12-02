@@ -3,6 +3,7 @@
 //! model. One file per kind of Kong entity; the plugin translations are
 //! the jumps in `jumps/`.
 
+mod consumers;
 mod entities;
 pub mod jumps;
 mod plugins;
@@ -30,6 +31,8 @@ pub(crate) struct Reading {
     pub route_refs: BTreeMap<String, Scope>,
     /// Service ids to names.
     pub service_refs: BTreeMap<String, String>,
+    /// Consumer names and ids to names.
+    pub consumer_refs: BTreeMap<String, String>,
 }
 
 impl Reading {
@@ -107,6 +110,9 @@ pub fn read(doc: &Value) -> Result<(Export, Report), String> {
     let routes = list(&mut fields, "routes");
     entities::services(&services, routes, &mut cx);
     report_upstreams(&mut cx);
+    for consumer in list(&mut fields, "consumers") {
+        consumers::read(&consumer, &mut cx);
+    }
     let top = list(&mut fields, "plugins");
     entities::top_level_plugins(&top, &mut cx);
     entities::plugins(&mut cx);

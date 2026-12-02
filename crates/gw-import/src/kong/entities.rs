@@ -40,6 +40,7 @@ pub fn services(services: &[Value], mut routes: Vec<Value>, cx: &mut Reading) {
 /// The scope a top-level plugin's `service`, `route` and `consumer` give it.
 fn scope(value: &Value, cx: &Reading) -> Result<(Scope, Option<String>), String> {
     let consumer = reference(&value["consumer"]);
+    let consumer = consumer.map(|c| cx.consumer_refs.get(&c).cloned().unwrap_or(c));
     if let Some(route) = reference(&value["route"]) {
         let found = cx.route_refs.get(&route).cloned();
         return found

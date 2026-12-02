@@ -1608,6 +1608,7 @@ dependencies = [
  "gw-core",
  "serde_json",
  "serde_yaml_ng",
+ "uuid",
 ]
 
 [[package]]

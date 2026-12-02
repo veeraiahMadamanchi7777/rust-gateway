@@ -91,6 +91,14 @@ fn consumer_condition(consumer: &str) -> String {
     format!("developer.app.name = \"{consumer}\"")
 }
 
+/// Two optional step conditions, joined.
+fn both(a: Option<&str>, b: Option<&str>) -> Option<String> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(format!("({a}) and ({b})")),
+        (a, b) => a.or(b).map(str::to_string),
+    }
+}
+
 fn owner(plugin: &Plugin) -> Owner {
     match (&plugin.scope, &plugin.consumer) {
         (Scope::Global, None) => Owner::Shared,
@@ -150,7 +158,7 @@ pub fn place(translated: &[Translated], apis: &[Api]) -> Placement {
                 let name = planned.policy.attribute("name").unwrap_or_default();
                 let step = Step {
                     name: name.to_string(),
-                    condition: condition.clone(),
+                    condition: both(condition.as_deref(), planned.condition.as_deref()),
                 };
                 let key = (planned.stage, item.plugin.order, index, seq);
                 let bucket = bucket_key(&target, planned.stage.on_request());

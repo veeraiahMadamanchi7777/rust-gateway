@@ -4,6 +4,7 @@
 pub mod bundle;
 pub mod config;
 mod flow;
+pub mod identity;
 pub mod proxy;
 pub mod routes;
 mod shared_flow;
@@ -22,6 +23,8 @@ pub type Files = BTreeMap<String, String>;
 #[derive(Debug, Default, Clone)]
 pub struct Emitted {
     pub files: Files,
+    /// How many credentials went to the config files.
+    pub secrets: usize,
     /// The bundle directories, in the order to deploy them: shared flows
     /// first.
     pub bundles: Vec<String>,
@@ -78,6 +81,7 @@ pub fn emit(
     for record in records {
         config.add(record);
     }
+    emitted.secrets = identity::emit(export, env, &mut config);
     config.write(env, &mut emitted.files);
     emitted
 }

@@ -4,4 +4,4 @@ pub use crate::emit::config::Record;
 pub use crate::fields::Fields;
 pub use crate::jump::{Skip, Stage};
 pub use crate::node::Node;
-pub use crate::out::Out;
+pub use crate::out::{Out, PolicyRef};

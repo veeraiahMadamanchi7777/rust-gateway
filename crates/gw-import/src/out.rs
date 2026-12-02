@@ -13,6 +13,24 @@ use std::collections::BTreeSet;
 pub struct Planned {
     pub stage: Stage,
     pub policy: Node,
+    /// A step condition of the jump's own, such as which header is set.
+    pub condition: Option<String>,
+}
+
+/// The policy just added: its name, and a step condition if it needs one.
+pub struct PolicyRef<'p>(&'p mut Planned);
+
+impl PolicyRef<'_> {
+    /// The policy's name, for a later policy that reads its variables.
+    pub fn name(&self) -> &str {
+        self.0.policy.attribute("name").unwrap_or_default()
+    }
+
+    /// Run the policy only when `condition` holds.
+    pub fn when(self, condition: impl Into<String>) -> Self {
+        self.0.condition = Some(condition.into());
+        self
+    }
 }
 
 /// The jump's side of one plugin's translation.
@@ -70,9 +88,14 @@ impl<'a> Out<'a> {
     }
 
     /// Add a policy of `kind` (`VerifyAPIKey`) at `stage`; `build` fills
-    /// in its configuration. Returns the policy's name, for a later policy
-    /// that reads its variables (`ratelimit.<name>.available.count`).
-    pub fn policy(&mut self, stage: Stage, kind: &str, build: impl FnOnce(&mut Node)) -> String {
+    /// in its configuration. The result gives the policy's name and can
+    /// add a step condition: `out.policy(..).when("request.header.x != null")`.
+    pub fn policy(
+        &mut self,
+        stage: Stage,
+        kind: &str,
+        build: impl FnOnce(&mut Node),
+    ) -> PolicyRef<'_> {
         let name = self.unique(kind);
         let mut policy = Node::new(kind);
         policy
@@ -81,8 +104,12 @@ impl<'a> Out<'a> {
             .attr("name", &name);
         policy.push(leaf("DisplayName", &name));
         build(&mut policy);
-        self.policies.push(Planned { stage, policy });
-        name
+        self.policies.push(Planned {
+            stage,
+            policy,
+            condition: None,
+        });
+        PolicyRef(self.policies.last_mut().expect("just pushed"))
     }
 
     /// The translation differs from the source in this way; the plugin is
