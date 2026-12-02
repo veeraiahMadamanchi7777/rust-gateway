@@ -6,7 +6,8 @@
 | [TOUR.md](TOUR.md) | Read this first: how the code is organised, and which file to open to follow a request, a deployment or a policy. |
 | [REVIEW.md](REVIEW.md) | An independent, critical review of the design as built (a snapshot). |
 | [PLAN.md](PLAN.md) | What is left to build, phase by phase, with a prompt to hand each phase to a session. |
-| [DESIGN.md](DESIGN.md) | The design and build plan: rules for file size and reuse, design patterns, the reusable kit, crate layout, order of work. |
+| [DESIGN.md](DESIGN.md) | The design as built: rules for file size and reuse, design patterns, the kit, crate layout, scaling, Apigee compatibility. |
+| [HISTORY.md](HISTORY.md) | The original build plan, kept as written. |
 | [walkthrough.mp4](walkthrough.mp4) | Two-minute video of the design (1080p, on-screen captions, no audio). |
 | [walkthrough.html](walkthrough.html) | The same walkthrough as an animated page with play, seek and chapter controls. Open it in a browser. |
 | [walkthrough-scenes.png](walkthrough-scenes.png) | One still from each part of the walkthrough. |

@@ -69,7 +69,8 @@ gateway loads (such as `integration-endpoints/`) are listed as unsupported.
 ## The table of what each policy reads
 
 `crates/gw-policies/src/supported/` holds one entry per policy, one file per
-category (`traffic.rs`, `security.rs`, `mediation.rs`, `extension.rs`):
+category or family (`traffic.rs`, `security.rs`, `jwt.rs`, `oauth.rs`, `extension.rs`, and the
+`mediation/` and `xml_security/` directories):
 
 ```rust
 PolicySupport {

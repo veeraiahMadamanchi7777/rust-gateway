@@ -2,8 +2,8 @@
 
 Read this first if you are new to the repository. It says how the gateway is put
 together, where each thing lives, and which file to open to follow a request, a
-deployment or a policy. [DESIGN.md](DESIGN.md) is the original plan with its tables kept
-up to date; [REVIEW.md](REVIEW.md) is a critical second opinion on what was built.
+deployment or a policy. [DESIGN.md](DESIGN.md) is the design as built ([HISTORY.md](HISTORY.md)
+the original plan); [REVIEW.md](REVIEW.md) is a critical second opinion on what was built.
 
 ## The idea in five sentences
 

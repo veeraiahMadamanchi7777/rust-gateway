@@ -72,8 +72,7 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 - Traffic: Quota (`Distributed`, `Synchronous`, `AsynchronousConfiguration`; exact
   rolling window on stores with a window log, memory and Redis; a rejected request is not
   counted), ResetQuota, SpikeArrest (smoothing at no finer than one millisecond), the cache
-  policies (`CacheLookupTimeoutInSeconds`, `UseResponseCacheHeaders`), KeyValueMapOperations
-  (with a read cache that management API writes and the change feed invalidate).
+  policies (`CacheLookupTimeoutInSeconds`, `UseResponseCacheHeaders`).
 - Security: VerifyAPIKey and OAuthV2 (every documented operation: authorization code,
   implicit, password, client credentials, refresh, `VerifyAccessToken`, `InvalidateToken`,
   `ValidateToken`, JWT access tokens), GetOAuthV2Info, SetOAuthV2Info, DeleteOAuthV2Info,
@@ -88,7 +87,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   invalidation is not kept. `<CacheExpiryInSeconds>` (default 180) bounds the age, capped
   by `entity_cache_seconds` (default 180, 0 = off). Token records are not cached. Missing
   records are cached too; at most 100 000 entries.
-- Mediation: AssignMessage, RaiseFault, ExtractVariables (including `XMLPayload`),
+- Mediation: KeyValueMapOperations (with a read cache that management API writes and the
+  change feed invalidate), AssignMessage, RaiseFault, ExtractVariables (including `XMLPayload`),
   JSONToXML, XMLToJSON, AccessEntity (every documented identifier of developer, app,
   API product and consumer key).
 - Extension: JavaScript (the documented object model, including `httpClient` and

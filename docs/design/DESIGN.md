@@ -1,233 +1,129 @@
-# Rust API gateway modelled on Apigee — reuse-first plan
+# Design
 
-## Context
+An API gateway in Rust that runs Apigee bundles (XML, or the YAML equivalent) unchanged, with
+Apigee's management API, embedded JavaScript, and memory, file or Redis storage. This page
+describes the design as it is in the code. What works and what is missing is in
+[STATUS.md](STATUS.md); how to find your way around is in [TOUR.md](TOUR.md); the plan it was
+first built from is in [HISTORY.md](HISTORY.md).
 
-The goal is unchanged: an API gateway in Rust with Apigee's features and configuration format
-(XML bundles plus a YAML equivalent, management API, embedded JavaScript, files + memory with
-optional Redis). The feature scope and phase contents approved earlier still stand.
+## Rules every file follows
 
-New direction from the user:
+- **Size:** at most 200 lines per source file and 40 per function, checked by
+  `scripts/check-sizes.sh` (part of `scripts/check-all.sh`); clippy's `too_many_lines` and
+  `cognitive_complexity` are set to deny in the workspace.
+  Tests live in the crate's `tests/` directory or a sibling `tests.rs`.
+- **One concept per module.** A policy is one module: a file, or a directory when it is large
+  (OAuthV2, JWT and JavaScript are directories). A type that outgrows one file gets a module
+  directory, and every `impl` of it lives there. A directory over about 12 files gets
+  subfolders by concept.
+- **Shared before second use.** Code two modules need goes into `gw-kit` (building blocks) or
+  `gw-domain` (records). The duplicates still left are listed in PLAN.md.
 
-1. **No huge files.** Reusability is the main goal.
-2. **Build the reusable pieces first**, with clear design patterns, before any feature.
-3. **A video** that explains the design and how the code base works.
-
-State of the repo: step 1 is done (`gw-core`, `gw-expr`, size checks), and the storage ports from
-step 2 are written. See "Scaling" and "Apigee build and deploy compatibility" below for the two
-additions made after the first version of this plan.
-
-## Rules for every file
-
-- **Size:** at most 200 lines per source file and 40 lines per function. Tests live in a sibling
-  `tests.rs` or the crate's `tests/` directory, never at the bottom of the file they test.
-- **One concept per file.** One policy per file, one load-balancing algorithm per file, one
-  validation rule per file.
-- **No copy-paste.** Anything needed by two modules moves into `gw-kit` (below) before the second
-  use is written.
-- **Enforced, not just promised:** `scripts/check-sizes.sh` fails the build over the limits, and
-  clippy runs with `too_many_lines` and `cognitive_complexity` as errors. Both run in CI and in
-  the verification step of every phase.
-
-## Design patterns and where each is used
+## Patterns and where they are used
 
 | Pattern | Where | What it buys |
 |---|---|---|
-| **Ports and adapters** | Traits in `gw-core::ports`: `EntityStore`, `BlobStore`, `ChangeFeed`, `CounterStore`, `CacheStore`, `Clock` (built), `HttpClient`, `LogSink` (step 2). Adapters: memory, file, Redis, hyper. | Runtime and policies never name a concrete store or client; tests use fakes; Redis is a drop-in. |
-| **Registry + factory** | `PolicyRegistry` maps a policy kind (`"SpikeArrest"`) to a `PolicyFactory`, or to a `DeployedPolicyFactory` that also receives the `DeployContext` (organization, environment, proxy, the bundle's other policies). | Adding a policy is one new file and one `register` line. Nothing else changes. |
-| **Strategy** | `Balancer` (round robin, weighted, least connections), `QuotaWindow` (calendar, rolling, flexi), `HealthProbe` (TCP, HTTP), `ElementSource` (XML, YAML), `BundleSource` (directory, zip). | Each variant is a small file behind one trait. |
-| **Pipeline (chain of steps)** | One `StepRunner` executes a list of steps. | The same code runs proxy flows, target flows, fault rules, shared flows and flow hooks. |
-| **Composite** | `VariableScope`: a chain of `VariableProvider`s, one per namespace (`request.*`, `response.*`, `system.*`, custom). | New variable namespaces plug in without touching the context. |
-| **Observer** | `FlowObserver` receives step, flow and fault events. | Trace, metrics and access log are observers; the engine contains no logging code. |
-| **Rule objects** | `ValidationRule` trait, one rule per file, run over a loaded bundle. | Validation grows by adding files. |
-| **Immutable snapshot + atomic swap** | A deployment is an immutable `Arc<Deployment>` swapped with `arc-swap`. | Hot deploys with no locks on the request path. |
-| **Typed reader** | `ElementReader` turns an `Element` into typed fields with uniform errors (file, element path, reason). | Every policy parses its config the same way in a few lines. |
+| **Ports and adapters** | Traits in `gw-core::ports`: `EntityStore`, `BlobStore`, `ChangeFeed`, `CounterStore` (with the window log), `CacheStore`, `TokenStore`, `Clock`, `HttpClient`, `FlowInvoker`. Adapters in `gw-store` (memory, file, Redis) and in the gateway (hyper). | The runtime and the policies name no concrete store; tests use fakes; Redis is a configuration switch. |
+| **Registry and factory** | `PolicyRegistry` maps a policy kind to a `PolicyFactory` (`fn(&PolicyDef)`) or a deployed factory that also receives the `DeployContext` (organization, environment, proxy, the bundle's other policies). Policies also register response finalizers (`on_response`; the CORS headers). | A new policy is a module, a `register` line, a `supported/` entry, its scenarios and its CONFORMANCE.md rows. |
+| **Strategy** | `Balancer` (round robin, weighted, least connections), `HealthProbe` (TCP, HTTP), `ElementSource` (XML, YAML), `BundleSource` (directory, zip), `WindowKind` (calendar, rolling, flexi). | Each variant is a small file behind one trait or enum. |
+| **Pipeline** | One `StepRunner` executes a list of compiled steps. | The same code runs proxy and target flows, fault rules, shared flows and flow hooks. |
+| **Observer** | `FlowObserver` receives request, step, flow, target and fault events. | Metrics, access log, analytics log and debug trace are observers; the engine has no logging code. |
+| **Rule objects** | `ValidationRule`, one rule per file, run over a loaded bundle. | Validation grows by adding files. |
+| **Immutable snapshot, atomic swap** | A deployment is an `Arc` snapshot swapped with `arc-swap`; a change rebuilds only what it touched (`Rebuild`). | Hot deploys with no lock on the request path. |
+| **Typed reader** | `ElementReader` turns an `Element` into typed fields with uniform errors (file, element path, reason). | Every policy parses its configuration the same way. |
 
-## Reusable kit (`gw-kit`) — built before any policy
+Variables: `MessageContext` resolves Apigee's built-in names (`request.*`, `response.*`,
+`system.*`, `apiproxy.*`, ...) in one match (`gw-core/src/context_variables.rs`), from the
+messages and from `RequestInfo`, which only the runtime sets. Read-only names cannot be
+written by a bundle (`gw-core/src/read_only.rs`).
 
-Each item is used by at least two features, which is why it is shared. The kit is grouped
-into folders by job (`crates/gw-kit/src/<group>/`); every public name is importable from the
-crate root.
+## The kit (`gw-kit`)
 
-| Group | Kit module | Used by |
+Building blocks used by at least two features, in folders by job; every public name is
+importable from the crate root.
+
+| Group | Pieces | Used by |
 |---|---|---|
-| `config` | `ElementReader` (required/optional text, bool, int, duration, template) | every policy, endpoints, target servers |
-| `config` | `RefOrValue<T>` — the `<X ref="var">default</X>` idiom | Quota, SpikeArrest, caches, JWT, KVM, ServiceCallout |
-| `config` | `render_strict`, `render_checked` — templates whose variables must resolve | AssignMessage, RaiseFault, ServiceCallout, ExtractVariables |
-| `config` | `inner_content` — a `<Payload>` as it was written (from `Element::raw`, entities decoded; text or rebuilt XML when there is no raw content) | AssignMessage, RaiseFault, ServiceCallout request |
-| `message` | `MessageMutator` — Add / Set / Copy / Remove of headers, query, form, payload, status, verb | AssignMessage, RaiseFault, ServiceCallout request, fault responses |
-| `message` | `MessageRef` — resolve `request`, `response`, `message` or a named custom message | ExtractVariables, threat protection, transforms, JavaScript |
-| `message` | `set_variable` (`MessageReach`) — write a flow variable so that message names change the message | AssignMessage, JavaScript, BasicAuthentication |
-| `message` | `PatternExtractor` — `{name}` capture patterns; `JsonPath`; `form`; `ConversionIo` | ExtractVariables, path matching, JSONToXML, XMLToJSON |
-| `faults` | `FaultSpec` and `fault_catalog!` — name, error code, status, message per fault | every policy |
-| `traffic` | `RateWindow` + `CounterStore` | SpikeArrest, Quota, ResetQuota |
-| `traffic` | `CacheKeyBuilder` + `CacheStore` | ResponseCache, PopulateCache, LookupCache, InvalidateCache |
-| `crypto` | `CredentialSource` — read a key or token from header, query or variable | VerifyAPIKey, OAuthV2, BasicAuthentication, JWT |
-| `crypto` | `JwtCodec`; `jwe` (`encrypt`, `decrypt`, `header`, `JweKey`, `PemKey`): encrypted JWTs on josekit's RustCrypto backends | VerifyJWT, GenerateJWT, DecodeJWT, OAuthV2 |
-| `time` | `civil_time`, `parse_http_date`, `JavaDateFormat`, `TimeZone` | Quota, caches, JWT, JavaScript `crypto.dateFormat`, MessageLogging |
-| `xml` | `XPath`, `XmlDoc` — XPath 1.0 over `roxmltree`, with declared namespace prefixes (what is and is not supported: `gw-kit/src/xml/xpath/mod.rs`) | ExtractVariables, RegularExpressionProtection |
+| `config` | `ElementReader`; `RefOrValue<T>` (`<X ref="var">default</X>`); `render_strict`, `render_checked`; `inner_content` | every policy, endpoints, target servers |
+| `message` | `MessageMutator` (Add / Set / Copy / Remove); `MessageRef`; `set_variable`, `try_set_variable`; `PatternExtractor`; `JsonPath` (over `serde_json_path`); `form`; `ConversionIo` | AssignMessage, RaiseFault, ServiceCallout, ExtractVariables, JavaScript, threat protection, transforms |
+| `faults` | `FaultSpec`, `fault_catalog!` (with the `.failed` family), `Refusal` | every policy |
+| `traffic` | `RateWindow`, `CacheKeyBuilder` | Quota, SpikeArrest, ResetQuota, the cache policies |
+| `crypto` | `CredentialSource`; `JwtCodec`; `jwe` (encrypted JWTs on josekit's RustCrypto backends) | VerifyAPIKey, OAuthV2, BasicAuthentication, the JWT policies |
+| `time` | `civil_time`, `parse_http_date`, `JavaDateFormat`, `TimeZone` | Quota, caches, JWT, JavaScript, MessageLogging |
+| `xml` | `XPath`, `XmlDoc` (XPath 1.0 over `roxmltree`) | ExtractVariables, RegularExpressionProtection |
 
-Outbound HTTP goes through the `HttpClient` port in `gw-core`, not a kit module. The records
-several crates share (consumer records, keystores, target servers), `SslInfo` (`<SSLInfo>`,
-used by targets and ServiceCallout) and `kvm_cache` (the KVM read cache keys the policy, the
-management API and the gateway's change feed agree on) are in `gw-domain`, not the kit.
-`gw-testkit` (dev only) holds the mock backend, test CA, fake clock and in-memory services
-every crate's tests use.
+Records several crates share (developers, apps, products, keys, tokens, keystores,
+references, target servers, control-plane records, the KVM record), `SslInfo`, the consumer
+cache and the typed repository (`repo`) are in `gw-domain`. `gw-testkit` (dev only) holds the
+mock backend, test CA, fake clock and in-memory services.
 
-## Crate layout
+## Crates
 
-Dependencies point one way only, top to bottom:
+Dependencies point one way, top to bottom (normal dependencies; tests may use more):
 
 ```
-gw-core      values, Element, Fault, message + context types (RequestInfo,
-             read-only variables), ports (traits)
-gw-expr      conditions, templates, path/glob patterns           -> core
-gw-bundle    typed bundle model, XML/YAML loaders, validation    -> core, expr
-gw-domain    shared records: consumers, tokens, keystores,
-             references, TLS stores, target servers; their cache,
-             the KVM read cache keys, SslInfo                    -> core, expr
-gw-store     memory, file and Redis adapters for the ports       -> core
-gw-kit       the reusable building blocks above, by group        -> core, expr
-gw-policies  one file per policy, built from kit pieces          -> core, expr, domain, kit, store
-gw-runtime   listener, router, StepRunner, targets, observers    -> core, expr, bundle, domain
-gw-control   control-plane records, StoreLoader, VersionCheck    -> core, bundle, runtime
-gw-mgmt      management REST API                                 -> core, bundle, domain,
-                                                                    control, runtime
-gateway      binary: wiring (registry, adapters, config, hooks)  -> all of the above
-gw-testkit   shared test helpers (dev-dependency)                -> core, store
-gw-bdd       Cucumber harness and step library (dev-dependency)  -> gateway and below
+gw-core      values, Element, Message, MessageContext, RequestInfo, Fault,
+             Policy, PolicyRegistry, DeployContext, LocalState, ports
+gw-expr      conditions, templates, path and glob patterns       -> core
+gw-bundle    bundle model, XML/YAML loaders, validation, zip      -> core, expr
+gw-domain    shared records, repository, consumer cache, SslInfo  -> core, expr
+gw-store     memory, file and Redis adapters for the ports        -> core
+gw-kit       building blocks, by group                            -> core, expr
+gw-policies  the policies                                         -> core, expr, domain, kit
+gw-runtime   listener, router, StepRunner, targets, observers     -> core, expr, bundle, domain
+gw-control   StoreLoader, BuildCheck, VersionCheck                -> core, bundle, domain, runtime
+gw-mgmt      management REST API                                  -> core, bundle, domain,
+                                                                     control, runtime
+gateway      the binary and its wiring; the scenarios             -> all of the above
+gw-testkit   test helpers (dev only)                              -> core, store
+gw-bdd       Cucumber harness and step library (dev only)         -> gateway and below
 ```
 
-The runtime does not depend on gw-kit; the CORS headers reach it as a response finalizer
-the security policies register in the registry (`PolicyRegistry::on_response`).
+`gw-policies` does not depend on `gw-runtime` or `gw-store`: policies see the `Policy` trait,
+the context and the ports, which is what makes them testable alone. The runtime does not
+depend on `gw-kit`.
 
-`gw-policies` never depends on `gw-runtime`: policies see only the `Policy` trait and the
-context from `gw-core`. That is what makes them testable alone and safe to write in parallel.
+## Several instances that agree
 
-## Scaling: several instances that agree
-
-The first plan kept API keys, products and deployments in local files, so a second instance would
-not see a key created or a proxy deployed on the first. This section closes that gap.
-
-**Shape: a control plane and a data plane, as in Apigee.**
+A control plane and a data plane, as in Apigee:
 
 ```
 management API  --writes-->  EntityStore + BlobStore  --ChangeFeed-->  every gateway instance
 (control plane)              (system of record)                        (data plane, in-memory snapshot)
 ```
 
-- **Writes** go through the management API into the `EntityStore` (records) and the `BlobStore`
-  (bundle archives). Each write carries the version the writer expects (`Expected::Absent`,
-  `Expected::Version(n)`), so two management instances cannot silently overwrite each other.
-- **Reads on the request path never touch the store.** Each gateway instance holds an immutable
-  in-memory snapshot and serves every request from it.
-- **Propagation** is the `ChangeFeed`. Every instance subscribes; on a change it reloads only the
-  affected record and swaps a new snapshot in atomically. A `Resync` event (sent after a reconnect
-  or when a subscriber falls behind) makes the instance reload everything, so a missed message
-  cannot leave an instance stale for good.
-- **Start-up:** an instance loads the full snapshot before it accepts traffic, and reports ready
-  only then, so a load balancer never routes to a half-configured instance.
+- Writes go through the management API into the `EntityStore` (records) and the `BlobStore`
+  (bundle archives), each with the version the writer expects (`Expected::Absent`,
+  `Expected::Version(n)`), so two writers cannot silently overwrite each other.
+- The request path reads the in-memory snapshot, not the store (consumer records go through
+  a per-instance cache; tokens through the `TokenStore`, which is not on the feed).
+- Every instance follows the `ChangeFeed`; a change reloads only the record it names and
+  swaps a new snapshot in. A `Resync` reloads everything, and `VersionCheck` compares record
+  versions periodically to catch a change the feed lost.
+- An instance loads its full snapshot before it accepts traffic.
 
-**Adapters, chosen by configuration at start-up (strategy behind the ports):**
-
-| Port | Single instance | Several instances |
+| Port | One instance | Several instances |
 |---|---|---|
-| `EntityStore`, `BlobStore` | JSON files in the data directory | Redis |
-| `ChangeFeed` | in-process channel | Redis pub/sub, plus a periodic version check as a safety net |
+| `EntityStore`, `BlobStore`, `TokenStore` | memory or JSON files | Redis |
+| `ChangeFeed` | in-process channel (and a directory scan for the file store) | Redis pub/sub plus the version check |
 | `CounterStore`, `CacheStore` | memory | Redis |
 
-Redis is used for the shared case because it is the one optional service already chosen; it must
-run with persistence switched on, since it then holds the API keys. A PostgreSQL adapter can be
-added later behind the same traits without touching the runtime, the policies or the management
-API.
-
-**State that stays per instance on purpose:** load-balancer failure counts and health checks
-(each instance judges the backends it can reach) and SpikeArrest smoothing (as in Apigee).
-
-**Code:** the ports are in `crates/gw-core/src/ports/` (built): `EntityStore`, `BlobStore`,
-`ChangeFeed`, `CounterStore`, `CacheStore`, `Clock`. Adapters go in `gw-store` in step 4; the
-snapshot builder and the feed subscriber go in `gw-runtime`.
+Redis must run with persistence, since it holds the API keys. Per-instance state on purpose:
+load-balancer failure counts, health checks and SpikeArrest smoothing (`LocalState`).
 
 ## Apigee build and deploy compatibility
 
-Reading of the requirement: what an existing Apigee build produces and deploys must work against
-this gateway without being rewritten. Three parts:
-
-1. **Bundle archives.** A zip with `apiproxy/` or `sharedflowbundle/` at its root, as produced by
-   the Apigee Maven deploy plugin or `apigeecli`, is accepted as it is, both by the CLI and by the
-   import API. `BundleSource` (directory, zip) covers this in step 3.
-2. **Management API shape.** Import and deploy use Apigee's paths and parameters:
-   `POST /v1/organizations/{org}/apis?action=import&name={name}` with the zip as the body,
-   `POST /v1/organizations/{org}/environments/{env}/apis/{api}/revisions/{rev}/deployments`,
-   `DELETE` on the same path to undeploy, and the same for `sharedflows`. Tooling that can be
-   pointed at a different API host can then deploy here; for tooling that cannot,
-   `rust-gateway deploy` does the same calls.
-3. **Environment configuration files.** The JSON files Apigee build tooling keeps beside the
-   proxies (target servers, KVMs, caches, flow hooks, references per environment; API products,
-   developers and developer apps per organization) are loaded by `rust-gateway apply <dir>` and
-   written through the same `EntityStore`. Per-environment token replacement at package time
-   (the deploy plugin's `config.json`) is applied by the same command.
-
-Not yet verified against the tools themselves: the exact file names and directory layout of the
-configuration files, and the request format each tool sends on import. Those are checked against
-the tools' documentation and a real build when step 3 and the management API are written, and
-this section is corrected if they differ.
-
-## Order of work
-
-**Step 0 – Design video** (details below). Made first, from this plan, so the design is agreed
-before code is written.
-
-**Step 1 – Core and expressions.** Split `gw-model` into `gw-core` and `gw-expr`.
-`condition.rs` becomes `condition/{lexer,parser,ast,eval,compare}.rs`; patterns move to
-`pattern/{glob,path}.rs`; `template.rs` becomes `template/{parse,render}.rs` plus
-`functions/{string,hash,encode,random}.rs` behind a small function registry. Existing tests move
-to `tests/`. Add the size check script and clippy settings.
-
-**Step 2 – Ports and contracts.** In `gw-core`: `Policy` trait, `MessageContext`, `Message`,
-`Fault`, `VariableProvider`, `FlowObserver`, and the port traits. No implementations yet. This is
-the interface every later piece builds against.
-
-**Step 3 – Bundle.** `gw-bundle`: `ElementSource` (XML, YAML), `BundleSource` (directory, zip),
-typed model (one file per type: proxy endpoint, target endpoint, flow, step, fault rule, route
-rule, policy definition), validation rules, `validate` and `convert` commands.
-
-**Step 4 – Kit, stores, testkit.** Everything in the kit table, the memory and file adapters, and
-`gw-testkit`. Each kit module ships with its own tests.
-
-**Step 5 onward – Features, as already approved,** now assembled from the kit: runtime core,
-targets, policies, shared flows and flow hooks, management API, operations. Steps 5+ are where
-parallel sessions become safe, because the contracts from step 2 are fixed.
-
-A feature may not start until the kit pieces it needs exist. If a feature needs something new
-that a second feature will also need, it goes into the kit first.
-
-## The design video
-
-- **Form:** an animated walkthrough of about two to three minutes, with on-screen captions and no
-  voice-over (there is no speech tool in this environment). Delivered two ways: as an MP4 file
-  (rendered here with headless Chromium and `ffmpeg`, both installed) and as an animated page
-  linked from the existing design canvas.
-- **Scenes:**
-  1. What the gateway is: client, gateway, backends.
-  2. The crate layers and the one-way dependency rule.
-  3. Loading a bundle: XML or YAML → `Element` → typed model → validation → deployment snapshot.
-  4. One request, step by step through the pipeline, with the flow order lighting up in turn.
-  5. Anatomy of a policy: registry → factory → `ElementReader` → kit pieces → `execute`.
-  6. What happens on a fault: the two FaultRule directions and the default rule.
-  7. Ports and adapters: memory today, Redis by swapping one adapter.
-  8. Adding a new policy: one file, one register line.
-- **Honesty note in the video:** scenes describe the planned design; parts already built
-  (conditions, templates) are marked as built.
-- The video is regenerated at the end of the build so it matches the final code.
+- **Bundles:** a zip with `apiproxy/` or `sharedflowbundle/` at its root, as the Maven deploy
+  plugin or `apigeecli` produces it, is accepted as it is by the CLI and by the import API.
+- **Management API:** Apigee's paths and parameters (import, revisions, deploy, undeploy,
+  for proxies and shared flows), so tooling that can point at another host deploys here;
+  `rust-gateway deploy` makes the same calls for tooling that cannot.
+- **Environment configuration:** `rust-gateway apply <dir>` loads the config plugin's JSON
+  files (target servers, KVMs, caches, flow hooks, references, keystores; API products,
+  developers and apps) through the same store.
 
 ## Verification
 
-- `cargo test --workspace`, `cargo clippy --workspace -- -D warnings`, `cargo fmt --check`.
-- `scripts/check-sizes.sh` reports no file over 200 lines and no function over 40.
-- A dependency check (`cargo tree` per crate) confirms `gw-policies` does not depend on
-  `gw-runtime` and nothing depends upward.
-- After step 1 the 11 existing tests still pass unchanged in their new location.
-- Kit modules: each has tests using `gw-testkit` fakes only, with no network.
-- Video: the MP4 plays end to end; I check the frames of each scene before sending it.
-- Feature-phase verification stays as approved earlier (integration tests against a mock
-  backend, management API tests, manual `curl` check).
+- `./scripts/check-all.sh`: every test and scenario, `cargo fmt --check` and the size rules.
+- Expected values in scenarios come from Apigee's documentation, cited per scenario, or are
+  tagged `@assumed` with the reason ([BDD.md](BDD.md)).

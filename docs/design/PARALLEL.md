@@ -5,8 +5,7 @@ longer frozen (a change to `gw-core` is made by its owner and reported, see PLAN
 single-owner rule for shared crates below still holds.
 
 Five sessions built on the contracts in `gw-core`, `gw-expr`, `gw-bundle::model`
-and `gw-kit::ElementReader`. Those are frozen: do not rename or remove anything in
-them. If a contract is missing something, propose the addition (new method with a
+and `gw-kit::ElementReader`. During that build they were frozen (no longer: see above). If a contract is missing something, propose the addition (new method with a
 default, new field, new file) to the crate's owner, as described below, and say so
 in your final report.
 
