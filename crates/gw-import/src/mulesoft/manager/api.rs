@@ -6,6 +6,7 @@ use super::super::instance::{Instance, Way};
 use super::super::{paths, Reading};
 use super::tiers::slug;
 use crate::fields::Fields;
+use crate::model::Upstream;
 use crate::report::Entry;
 use serde_json::Value;
 
@@ -84,9 +85,10 @@ fn instance(fields: &mut Fields, name: &str, notes: &mut Vec<String>) -> Result<
     let way = Way {
         service: "default".into(),
         path: String::new(),
-        upstream: format!("{origin}{path}"),
+        upstream: Upstream::Url(format!("{origin}{path}")),
         methods: Vec::new(),
         hosts: Vec::new(),
+        exact: false,
     };
     instance.add(way)?;
     if let Some(timeout) = endpoint.int("responseTimeout") {

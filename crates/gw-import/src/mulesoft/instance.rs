@@ -7,6 +7,7 @@
 //! own, with the same routes and the matching upstream path.
 
 use super::paths::join;
+use super::upstreams::{extended, same, slug, under};
 use crate::model::{Api, Route, Upstream};
 
 pub struct Instance {
@@ -21,32 +22,17 @@ pub struct Way {
     pub service: String,
     /// After the listener's path.
     pub path: String,
-    pub upstream: String,
+    pub upstream: Upstream,
     pub methods: Vec<String>,
     pub hosts: Vec<String>,
+    /// Only the path itself, nothing under it (`/checkout()`).
+    pub exact: bool,
 }
 
 /// The path every route of a proxy of this kit takes.
 pub fn base_of(api: &Api) -> &str {
     let first = api.routes.first().and_then(|r| r.paths.first());
     first.map_or("/", String::as_str)
-}
-
-fn url_of(api: &Api) -> &str {
-    match &api.upstream {
-        Upstream::Url(url) => url,
-        Upstream::Servers(_) => "",
-    }
-}
-
-/// True when `prefix` is a whole-segment prefix of `path`.
-fn under(path: &str, prefix: &str) -> bool {
-    prefix == "/" || path.starts_with(&format!("{prefix}/"))
-}
-
-fn slug(path: &str) -> String {
-    let keep = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
-    path.chars().map(keep).collect()
 }
 
 impl Instance {
@@ -71,14 +57,14 @@ impl Instance {
 
     fn proxy_for(&mut self, path: &str, way: &Way) -> Result<usize, String> {
         match self.apis.iter().position(|a| base_of(a) == path) {
-            Some(i) if url_of(&self.apis[i]) == way.upstream => Ok(i),
+            Some(i) if same(&self.apis[i].upstream, &way.upstream) => Ok(i),
             Some(_) => Err(format!("the path `{path}` already goes to another service")),
             None => {
                 let name = match self.apis.is_empty() {
                     true => self.name.clone(),
                     false => self.fresh(format!("{}-{}", self.name, way.service)),
                 };
-                let upstream = Upstream::Url(way.upstream.clone());
+                let upstream = way.upstream.clone();
                 let (routes, properties) = (Vec::new(), Vec::new());
                 let api = Api {
                     name,
@@ -110,6 +96,7 @@ impl Instance {
             methods: way.methods,
             hosts: way.hosts,
             strip_path: true,
+            pattern: way.exact.then(|| "/".to_string()),
             ..Route::default()
         });
         Ok(())
@@ -131,8 +118,7 @@ impl Instance {
         };
         let mut api = parent.clone();
         api.name = self.fresh(format!("{}{}", parent.name, slug(&rest)));
-        let url = format!("{}{rest}", url_of(parent).trim_end_matches('/'));
-        api.upstream = Upstream::Url(url);
+        api.upstream = extended(&parent.upstream, &rest);
         api.routes
             .iter_mut()
             .for_each(|r| r.paths = vec![path.clone()]);
@@ -174,6 +160,7 @@ impl Instance {
         let route = Route {
             name: words.join("-"),
             paths: every.paths.clone(),
+            pattern: every.pattern.clone(),
             methods: methods.to_vec(),
             hosts: hosts.to_vec(),
             strip_path: true,

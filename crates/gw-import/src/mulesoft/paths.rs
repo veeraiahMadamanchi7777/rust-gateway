@@ -44,6 +44,41 @@ pub fn forwarded(regex: &str) -> Option<(String, String)> {
     (literal(prefix) && literal(kept)).then(|| (format!("{prefix}{kept}"), kept.into()))
 }
 
+/// Where a route rule's path sends a call: the prefix it matches after
+/// the listener's path, the part of it put after `destinationPath`, and
+/// whether it takes only the prefix itself.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Forward {
+    pub prefix: String,
+    pub kept: String,
+    pub exact: bool,
+}
+
+/// A route rule's path, in the forms MuleSoft documents: `/api(/.*)`
+/// (the captured part follows `destinationPath`), `/api/.*` and `.*`
+/// (no group: the whole path follows), `(.*)` and `/checkout()` (an
+/// empty group: nothing follows, and only that path matches).
+pub fn routed(regex: &str) -> Option<Forward> {
+    let forward = |prefix: &str, kept: &str, exact| {
+        (literal(prefix) && literal(kept)).then(|| Forward {
+            prefix: prefix.into(),
+            kept: kept.into(),
+            exact,
+        })
+    };
+    if let Some(prefix) = regex.strip_suffix("()") {
+        return forward(prefix, "", true);
+    }
+    if regex == "(.*)" || regex == ".*" {
+        return forward("", "", false);
+    }
+    if let Some((prefix, kept)) = forwarded(regex) {
+        return forward(&prefix, &kept, false);
+    }
+    let prefix = regex.strip_suffix("/.*")?;
+    forward(prefix, prefix, false)
+}
+
 /// The path prefix a policy rule's path selects: `/admin/.*`,
 /// `/admin(/.*)`, `/admin(/.*)?` and the forms of [`forwarded`]; `.*`
 /// and `/.*` select every path (`""`).
@@ -94,5 +129,17 @@ mod tests {
             found,
             Some(("https://h.example.com:8443".into(), "/v1".into()))
         );
+    }
+
+    #[test]
+    fn routes() {
+        let whole = routed("/api/.*").expect("a whole path");
+        assert_eq!(
+            (whole.prefix.as_str(), whole.kept.as_str()),
+            ("/api", "/api")
+        );
+        assert!(routed("/checkout()").expect("an empty group").exact);
+        assert_eq!(routed("(.*)").map(|f| f.prefix), Some("".into()));
+        assert_eq!(routed("/v1(/.)/items(/.)"), None);
     }
 }

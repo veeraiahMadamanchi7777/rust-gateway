@@ -17,6 +17,7 @@ use super::super::instance::{Instance, Way};
 use super::super::{paths, rules, Reading};
 use super::{binding, name};
 use crate::fields::Fields;
+use crate::model::Upstream;
 use crate::report::Entry;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -57,22 +58,11 @@ fn ways(route: &Value, service: &str, url: &(String, String)) -> Result<Vec<Way>
     if let Some(field) = fields.unread().into_iter().chain(config.unread()).next() {
         return Err(format!("`{field}` on the route is not translated"));
     }
-    let way = |rule: rules::Rule| {
-        let regex = rule.path.unwrap_or("(/.*)".into());
-        let reason = format!("the path `{regex}` is not of the form `/prefix(/.*)`; add a conditional flow for it by hand");
-        let (prefix, kept) = paths::forwarded(&regex).ok_or(reason)?;
-        let upstream = format!("{}{}{destination}{kept}", url.0, url.1);
-        let (methods, hosts) = (rule.methods, rule.hosts);
-        let service = service.to_string();
-        Ok(Way {
-            service,
-            path: prefix,
-            upstream,
-            methods,
-            hosts,
-        })
-    };
-    rules.into_iter().map(way).collect()
+    let base = Upstream::Url(format!("{}{}{destination}", url.0, url.1));
+    rules
+        .into_iter()
+        .map(|rule| super::route::way(rule, service, &base))
+        .collect()
 }
 
 struct Context<'a> {

@@ -5,6 +5,7 @@
 
 mod api_instance;
 mod binding;
+mod route;
 
 use super::Reading;
 use crate::fields::Fields;
@@ -103,8 +104,17 @@ pub fn read(docs: &[&Value], cx: &mut Reading) {
     for doc in known.iter().filter(|d| kind(d) == "ApiInstance") {
         api_instance::read(doc, &addresses, &mut used, &custom, cx);
     }
+    let bindings = known.iter().filter(|d| kind(d) == "PolicyBinding");
+    let (routes, bindings): (Vec<_>, Vec<_>) = bindings.partition(|d| route::is_route(d));
+    let mut found = route::Services {
+        addresses: &addresses,
+        used: &mut used,
+    };
+    for doc in routes {
+        route::read(doc, &mut found, cx);
+    }
     report_services(services, &used, cx);
-    for doc in known.iter().filter(|d| kind(d) == "PolicyBinding") {
+    for doc in bindings {
         binding::read(doc, &custom, cx);
     }
     let rest = ["Service", "ApiInstance", "PolicyBinding"];

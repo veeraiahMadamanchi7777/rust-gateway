@@ -13,6 +13,7 @@ mod paths;
 mod policies;
 mod refusals;
 mod rules;
+mod upstreams;
 
 use crate::emit::config::Record;
 use crate::model::Export;
