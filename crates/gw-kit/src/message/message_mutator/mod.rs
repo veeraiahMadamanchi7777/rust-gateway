@@ -17,6 +17,7 @@ mod version;
 use crate::MessageRef;
 use gw_core::{ConfigError, Element, Message, MessageContext};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Why a mutation could not be applied. Each policy maps these to its own
 /// fault catalog.
@@ -52,7 +53,7 @@ impl MessageMutator {
     pub fn from_element(
         policy: &str,
         element: &Element,
-        resources: &Resources,
+        resources: &Arc<Resources>,
     ) -> Result<Self, ConfigError> {
         let mut actions = Vec::new();
         for child in &element.children {

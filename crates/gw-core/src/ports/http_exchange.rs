@@ -79,29 +79,26 @@ pub struct Answer {
     pub body: Option<BodyStream>,
 }
 
-const TLS: &str = "TLS handshake failed: ";
-const TOO_BIG: &str = "Body buffer overflow";
-
 impl HttpError {
-    /// The TLS handshake with the backend failed (a `Connect` error).
+    /// The TLS handshake with the backend failed.
     pub fn tls(reason: &str) -> HttpError {
-        HttpError::Connect(format!("{TLS}{reason}"))
+        HttpError::Tls(reason.to_string())
     }
 
     /// The reason given to [`tls`](Self::tls), when this is such an error.
     pub fn tls_reason(&self) -> Option<&str> {
         match self {
-            HttpError::Connect(text) => text.strip_prefix(TLS),
+            HttpError::Tls(reason) => Some(reason),
             _ => None,
         }
     }
 
-    /// A buffered body went over its limit (an `Io` error).
+    /// A buffered body went over its limit.
     pub fn too_big() -> HttpError {
-        HttpError::Io(TOO_BIG.to_string())
+        HttpError::TooBig
     }
 
     pub fn is_too_big(&self) -> bool {
-        matches!(self, HttpError::Io(text) if text == TOO_BIG)
+        matches!(self, HttpError::TooBig)
     }
 }

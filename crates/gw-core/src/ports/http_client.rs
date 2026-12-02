@@ -11,6 +11,12 @@ pub enum HttpError {
     Timeout(Duration),
     #[error("i/o error: {0}")]
     Io(String),
+    /// The TLS handshake with the backend failed.
+    #[error("could not connect: TLS handshake failed: {0}")]
+    Tls(String),
+    /// A buffered body went over its limit.
+    #[error("i/o error: Body buffer overflow")]
+    TooBig,
 }
 
 /// One outbound HTTP call. `url` is absolute; the message supplies the

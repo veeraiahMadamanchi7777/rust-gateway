@@ -35,13 +35,9 @@ pub fn error_response(status: u16) -> Fault {
 }
 
 pub fn of_io(error: HttpError) -> Fault {
-    if let Some(reason) = error.tls_reason() {
-        return handshake_failed(reason);
-    }
-    if error.is_too_big() {
-        return too_big(502);
-    }
     match error {
+        HttpError::Tls(reason) => handshake_failed(&reason),
+        HttpError::TooBig => too_big(502),
         HttpError::Timeout(_) => gateway_timeout(),
         HttpError::Connect(_) | HttpError::Io(_) => unavailable("ServiceUnavailable"),
     }

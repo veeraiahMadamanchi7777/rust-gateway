@@ -6,6 +6,7 @@ use super::set::SetSpec;
 use super::{Action, Resources};
 use crate::ElementReader;
 use gw_core::{ConfigError, Element};
+use std::sync::Arc;
 
 /// Elements Apigee documents that this gateway cannot honour, refused by
 /// name so a bundle using them is not deployed to behave differently:
@@ -19,7 +20,7 @@ const NOT_SUPPORTED: [(&str, &str); 2] = [
 pub fn action(
     policy: &str,
     element: &Element,
-    resources: &Resources,
+    resources: &Arc<Resources>,
 ) -> Result<Option<Action>, ConfigError> {
     let reader = ElementReader::new(policy, element);
     refuse_unsupported(reader)?;

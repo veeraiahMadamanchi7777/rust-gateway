@@ -27,7 +27,10 @@ enum Source {
 type Res<T> = Result<T, MutateError>;
 
 impl AssignVariable {
-    pub fn parse(reader: ElementReader<'_>, resources: &Resources) -> Result<Self, ConfigError> {
+    pub fn parse(
+        reader: ElementReader<'_>,
+        resources: &Arc<Resources>,
+    ) -> Result<Self, ConfigError> {
         let name = reader.text("Name").map(str::trim).filter(|n| !n.is_empty());
         let invalid = "InvalidVariableName: <Name> is required and must not be empty";
         let name = name
@@ -39,7 +42,7 @@ impl AssignVariable {
             let url = reader
                 .template("ResourceURL")?
                 .expect("ResourceURL has text");
-            Source::Resource(url, Arc::new(resources.clone()))
+            Source::Resource(url, Arc::clone(resources))
         } else if let Some(variable) = template_ref {
             Source::TemplateRef(variable.to_string(), reader.template("Template")?)
         } else if let Some(template) = reader.template("Template")? {
