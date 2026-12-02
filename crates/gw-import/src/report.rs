@@ -114,7 +114,7 @@ impl Report {
         for entry in found {
             writeln!(f, "- {}", entry.object)?;
             for note in &entry.notes {
-                writeln!(f, "  - {note}")?;
+                writeln!(f, "  - {}", note.replace('\n', "\n    "))?;
             }
         }
         Ok(())

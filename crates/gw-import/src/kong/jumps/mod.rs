@@ -20,4 +20,6 @@ jumps! {
     "cors" => cors,
     "key-auth" => key_auth,
     "rate-limiting" => rate_limiting,
+    "pre-function" => pre_function,
+    "post-function" => post_function,
 }

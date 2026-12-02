@@ -46,6 +46,13 @@ fn export(world: &mut GatewayWorld, kind: String, step: &Step) {
     world.import.source = Some((source(&kind), text));
 }
 
+/// An export file in the repository, such as `compat/kong/shop.yaml`.
+#[given(regex = r#"^the (generic|Kong) export "([^"]+)"$"#)]
+fn export_file(world: &mut GatewayWorld, kind: String, path: String) {
+    let text = std::fs::read_to_string(crate::harness::repo_path(&path)).expect("the export");
+    world.import.source = Some((source(&kind), text));
+}
+
 #[when("I import it")]
 fn import(world: &mut GatewayWorld) {
     let (kind, text) = world.import.source.clone().expect("no export was given");

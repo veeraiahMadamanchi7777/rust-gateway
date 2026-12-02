@@ -38,8 +38,8 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     cfg.defaults(&[("error_message", "API rate limit exceeded"), ("path", "null")]);
     let id = identifier(cfg)?;
     let shared = cfg.string("policy").is_some_and(|p| p != "local");
+    cfg.covered(&REDIS);
     if cfg.string("policy").as_deref() == Some("redis") {
-        cfg.covered(&REDIS);
         out.approximated("the counters are in the gateway's own store; Kong's Redis settings are not used");
     }
     if !cfg.bool("hide_client_headers").unwrap_or(false) {

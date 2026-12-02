@@ -17,6 +17,7 @@ the gap means removing the tag, not changing the bundle.
 | `mtls-backend` | target `SSLInfo` (two-way TLS, key store and trust store through references), `keepalive.timeout.millis` |
 | `data-manager` | a plain pass-through proxy, the target of ServiceCallout's `LocalTargetConnection` samples (`service_callout.feature`) |
 | `soap-orders` | ExtractVariables `XMLPayload` with namespaces and XPath |
+| `kong/` | not bundles: Kong decK exports, input for `rust-gateway import kong` (see `kong/README.md`) |
 | `maven-mock` | a Maven deploy plugin project: `apiproxy/` with the plugin's sample `config.json` beside it (per-environment token replacement at packaging) |
 
 Add a bundle when a session meets Apigee configuration that is not
