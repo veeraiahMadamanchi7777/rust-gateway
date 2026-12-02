@@ -18,6 +18,8 @@ struct Flight {
     sent: Option<Instant>,
     /// When the backend call began and ended, once it has.
     target: Option<(Instant, Instant)>,
+    /// The status the backend answered with.
+    target_status: Option<u16>,
 }
 
 impl Flight {
@@ -27,6 +29,7 @@ impl Flight {
             last: now,
             sent: None,
             target: None,
+            target_status: None,
         }
     }
 }
@@ -48,6 +51,9 @@ pub struct Summary {
     /// was none), and from the backend's answer to the end.
     pub request_processing: Duration,
     pub response_processing: Duration,
+    /// The status the backend answered with; `None` when the request
+    /// never reached it.
+    pub target_status: Option<u16>,
 }
 
 #[derive(Default)]
@@ -89,6 +95,7 @@ impl Flights {
     /// The backend answered; how long it took, when its sending was seen.
     pub fn target_answered(&self, ctx: &MessageContext) -> Option<Duration> {
         self.with(ctx, |flight, now, _| {
+            flight.target_status = Some(ctx.response.status);
             let sent = flight.sent.take()?;
             flight.target = Some((sent, now));
             flight.last = now;
@@ -103,10 +110,12 @@ impl Flights {
         let mut flights = self.shard(id).lock().unwrap_or_else(|e| e.into_inner());
         let flight = flights.remove(&id)?;
         let total = now.duration_since(flight.started);
+        let target_status = flight.target_status;
         Some(match flight.target {
             None => Summary {
                 total,
                 request_processing: total,
+                target_status,
                 ..Summary::default()
             },
             Some((sent, answered)) => Summary {
@@ -114,6 +123,7 @@ impl Flights {
                 target: Some(answered.duration_since(sent)),
                 request_processing: sent.duration_since(flight.started),
                 response_processing: now.duration_since(answered),
+                target_status,
             },
         })
     }

@@ -253,8 +253,9 @@ Tooling
   apigeecli's export/import folder layout is not documented and not supported.
 - Proxy endpoint properties outside Apigee's reference (such as `allow.http10`) are not
   judged by `migrate-check`.
-- Analytics: `total_response_time` is measured from the first flow, not the client's first
-  byte; target host, IP and response-code dimensions are not written.
+- Analytics: `total_response_time` is measured from when the request's headers are read,
+  not the client's first byte; `target_ip` is not written (the HTTP client port does not
+  report the backend's address).
 
 ## Assumed, not verified against Apigee
 

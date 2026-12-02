@@ -1,8 +1,10 @@
 //! One JSON record per finished request, with the fields Apigee
 //! analytics records, named as its analytics reference names them
 //! (dimensions such as `apiproxy` and `developer_app`, metrics such as
-//! `total_response_time`). Times are in milliseconds. `fault_name` is
-//! this gateway's addition.
+//! `total_response_time`). Times are in milliseconds, measured from the
+//! moment the request's headers were read. `fault_name` is this gateway's
+//! addition. `target_ip` is not written: the HTTP client port does not
+//! report the backend's address.
 
 use super::access_log::LogSink;
 use super::text;
@@ -66,18 +68,30 @@ fn timings(times: &Summary, record: &mut Map<String, Value>) {
     put("response_processing_latency", times.response_processing);
 }
 
+/// The target dimensions: the host of the URL the request was sent to,
+/// and the status the backend returned (null when it was never reached).
+fn target(ctx: &MessageContext, times: &Summary, record: &mut Map<String, Value>) {
+    let url = text(ctx, "target.url");
+    let host = url.parse::<http::Uri>().ok();
+    let host = host.as_ref().and_then(http::Uri::host).unwrap_or(NOT_SET);
+    record.insert("target_host".into(), json!(host));
+    record.insert("target_response_code".into(), json!(times.target_status));
+}
+
 fn record(ctx: &MessageContext, times: &Summary) -> Map<String, Value> {
     let mut record = Map::new();
     dimensions(ctx, &mut record);
     timings(times, &mut record);
+    target(ctx, times, &mut record);
     let fault = ctx.fault.as_ref();
     let code = fault.map_or(NOT_SET, |f| f.code.as_str());
     let flow = fault.map(|_| text(ctx, "current.flow.name"));
     let mut put = |name: &str, value: Value| record.insert(name.into(), value);
     put("message_id", json!(text(ctx, "messageid")));
+    let received = text(ctx, "client.received.start.timestamp");
     put(
         "client_received_start_timestamp",
-        json!(text(ctx, "system.timestamp")),
+        json!(received.parse::<u64>().ok()),
     );
     put("request_verb", json!(ctx.request.verb));
     put("request_uri", json!(ctx.request.uri()));

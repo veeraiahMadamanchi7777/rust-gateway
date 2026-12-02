@@ -212,16 +212,17 @@ Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and
 
 ## Phase D: analytics and the deployment branch (about 1 hour)
 
-D1 to D5 are done (deployment change reports, attachment paging, debug session filters,
-`selfsignedcert` / encrypted / `pkcs12` aliases, `apply --options`).
+D1 to D6 are done (deployment change reports, attachment paging, debug session filters,
+`selfsignedcert` / encrypted / `pkcs12` aliases, `apply --options`, analytics target
+host and response code). `target_ip` is still missing: the HTTP client port
+(`gw_core::ports::Answer`) does not report the backend's address, a `gw-core` change.
 
 | # | Item | Where | Notes |
 |---|---|---|---|
-| D6 | Analytics: target host, IP and response code; response time from the client's first byte | `gw-runtime/src/observe/` | `api-platform/analytics/analytics-reference` |
 | D7 | `apply`: aliases in the `selfsignedcert` and `pkcs12` formats, now that the management API takes them | `crates/gateway/src/apply/tls.rs` | the plugin's `aliases.json` sample; today they are reported as not applied (`@gateway-only` scenario in `apply_config.feature`, which would change) |
 | D8 | `ci/docker-k8s-scaling`: merge it, keeping `main`'s Dockerfile and moving the branch's compose, Kubernetes and workflow files to the config path `/etc/rust-gateway/` | repository root | a decision, then a merge |
 
-Prompt: `Phase D of docs/design/PLAN.md, items D6 and D7; D8: <your decision>.`
+Prompt: `Phase D of docs/design/PLAN.md, item D7; D8: <your decision>.`
 
 ## Phase E: the API-key slowdown (cap it at 2 hours)
 

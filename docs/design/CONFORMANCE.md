@@ -1066,8 +1066,10 @@ request, with Apigee's dimension and metric names. Scenarios are in
 | `is_error`, `ax_edge_execution_fault_code` | covered |
 | Metrics `total_response_time`, `target_response_time`, `request_processing_latency`, `response_processing_latency` (milliseconds) | covered (lower bounds only) |
 | `developer` (`org@@@id` form), `target_url`, `client_ip`, `request_uri`, `ax_execution_fault_flow_name` | written, not-covered |
-| `total_response_time` from the client's first byte | not-supported: measured from the first flow to the end of PostClientFlow |
-| `target_host`, `target_ip`, `target_response_code`, `target_basepath`, `target_error`, `policy_error`, `ax_cache_*`, `ax_ua_*`, `ax_resolved_client_ip`, `proxy_client_ip`, `x_apigee_mintng_*`, `access_token`, `environment group`, date dimensions | not-supported |
+| `target_host` (host of the URL sent to), `target_response_code` (`null` when the target was never reached, error statuses included otherwise) | covered |
+| `client_received_start_timestamp` (from `client.received.start.timestamp`, milliseconds since the epoch) | covered (present only) |
+| `total_response_time` from the client's first byte | partial: measured from when the request's headers are read (the HTTP server does not report the first byte) to the end of PostClientFlow |
+| `target_ip`, `target_basepath`, `target_error`, `policy_error`, `ax_cache_*`, `ax_ua_*`, `ax_resolved_client_ip`, `proxy_client_ip`, `x_apigee_mintng_*`, `access_token`, `environment group`, date dimensions | not-supported |
 
 ## Prometheus metrics (gateway-only)
 
