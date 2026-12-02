@@ -5,6 +5,7 @@
 // Removed once the checks that read these land.
 #![allow(dead_code)]
 
+mod check;
 mod config;
 mod faults;
 mod spec;
@@ -17,7 +18,6 @@ use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
 use gw_kit::ElementReader;
 use spec::Spec;
 use std::sync::Arc;
-use subject::Subject;
 
 struct OasValidation {
     name: String,
@@ -48,19 +48,14 @@ impl OasValidation {
         spec: Option<Arc<Spec>>,
     ) -> Result<(), Failure> {
         let subject = subject::subject(ctx, &self.source)?;
-        let Some(spec) = spec else {
-            let reason = format!("The OpenAPI Specification '{url}' does not exist");
-            return Err(Failure::Invalid {
-                reason,
-                response: subject.response,
-            });
+        let outcome = match spec {
+            Some(spec) => check::validate(&spec, &subject, &self.options),
+            None => Err(format!("The OpenAPI Specification '{url}' does not exist")),
         };
-        self.validate(&spec, &subject)
-    }
-
-    fn validate(&self, _spec: &Spec, _subject: &Subject) -> Result<(), Failure> {
-        let _ = &self.options;
-        Ok(())
+        outcome.map_err(|reason| Failure::Invalid {
+            reason,
+            response: subject.response,
+        })
     }
 }
 

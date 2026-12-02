@@ -16,6 +16,7 @@ pub mod convert;
 pub mod debug_data;
 pub mod encrypted_keys;
 pub mod eventually;
+pub mod fault_string_block;
 pub mod files;
 pub mod header_values;
 pub mod inline;

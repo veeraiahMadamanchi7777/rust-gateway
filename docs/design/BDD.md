@@ -238,6 +238,7 @@ the management API)
 - `Then the fault name is "<QuotaViolation>"` (last part of `fault.detail.errorcode`)
 - `Then the fault code is "<policies.ratelimit.QuotaViolation>"`
 - `Then the fault string is "<text>"`
+- `Then the fault string is:` + docstring (`steps/fault_string_block.rs`): for a string holding both kinds of quotes
 - `Given the response JSON at "<path>" is kept as "<name>"` (then `${name}`)
 
 **Management API** (`steps/management.rs`; paths relative to `/v1/organizations/acme`)

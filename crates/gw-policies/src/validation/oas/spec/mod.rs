@@ -4,13 +4,16 @@
 mod parse;
 mod patterns;
 pub mod pointer;
+mod routes;
 
 use patterns::Patterns;
+use routes::Routes;
 use serde_json::Value;
 
 pub struct Spec {
     pub doc: Value,
     pub patterns: Patterns,
+    pub routes: Routes,
 }
 
 impl Spec {
@@ -19,13 +22,23 @@ impl Spec {
     pub fn compile(bytes: &[u8], json: bool) -> Result<Spec, String> {
         let doc = parse::document(bytes, json)?;
         version(&doc)?;
-        if !doc.get("paths").is_some_and(Value::is_object) {
+        let Some(paths) = doc.get("paths").and_then(Value::as_object) else {
             return Err("the document has no `paths` object".to_string());
-        }
+        };
+        let routes = Routes::build(paths)?;
         references(&doc, &doc)?;
         let mut patterns = Patterns::default();
         patterns.collect(&doc)?;
-        Ok(Spec { doc, patterns })
+        Ok(Spec {
+            doc,
+            patterns,
+            routes,
+        })
+    }
+
+    /// Follow `$ref` from `value` to what it names.
+    pub fn deref<'a>(&'a self, value: &'a Value) -> &'a Value {
+        pointer::deref(&self.doc, value)
     }
 }
 
