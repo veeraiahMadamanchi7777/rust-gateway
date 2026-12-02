@@ -2,6 +2,7 @@
 //! one line each in the list below. A registered jump needs a scenario
 //! tagged `@jump-aws-<name>` (`tests/jumps.rs` fails otherwise).
 
+mod lambda_invoke;
 mod params;
 mod responses;
 mod templates;

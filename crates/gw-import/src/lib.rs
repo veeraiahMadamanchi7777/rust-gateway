@@ -16,12 +16,15 @@ pub mod kong;
 pub mod model;
 pub mod mulesoft;
 pub mod node;
+mod options;
 pub mod out;
 pub mod place;
 mod place_fault;
 pub mod prelude;
 pub mod report;
 pub mod translate;
+
+pub use options::Options;
 
 use emit::Files;
 use jump::Registry;
@@ -128,7 +131,7 @@ fn documents(files: &[(String, String)]) -> Result<Vec<(String, Value)>, String>
 
 /// The export read, and the files the reader writes itself (AWS: the
 /// definitions request validators check, under `resources/oas`).
-fn read(kind: Kind, files: &[(String, String)]) -> Result<(Export, Report, Files), String> {
+fn read(kind: Kind, files: &[(String, String)], options: &Options) -> Result<Read, String> {
     if kind == Kind::Mulesoft {
         let (export, report) = mulesoft::read(&documents(files)?)?;
         return Ok((export, report, Files::new()));
@@ -137,7 +140,7 @@ fn read(kind: Kind, files: &[(String, String)]) -> Result<(Export, Report, Files
         let docs = files
             .iter()
             .map(|(name, text)| Ok((name.clone(), aws::parse(text)?)));
-        return aws::read(&docs.collect::<Result<Vec<_>, String>>()?);
+        return aws::read(&docs.collect::<Result<Vec<_>, String>>()?, options);
     }
     let [(_, text)] = files else {
         return Err(format!("a {} export is one file", kind.title()));
@@ -152,12 +155,20 @@ fn read(kind: Kind, files: &[(String, String)]) -> Result<(Export, Report, Files
 
 /// Translate the export in `text`; `file` names it in the report.
 pub fn import(kind: Kind, text: &str, file: &str, env: &str) -> Result<Import, String> {
-    import_files(kind, &[(file.to_string(), text.to_string())], env)
+    let files = [(file.to_string(), text.to_string())];
+    import_files(kind, &files, env, &Options::default())
 }
 
+type Read = (Export, Report, Files);
+
 /// Translate an export of several files, `(name, text)` each.
-pub fn import_files(kind: Kind, files: &[(String, String)], env: &str) -> Result<Import, String> {
-    let (mut export, mut report, extra) = read(kind, files)?;
+pub fn import_files(
+    kind: Kind,
+    files: &[(String, String)],
+    env: &str,
+    options: &Options,
+) -> Result<Import, String> {
+    let (mut export, mut report, extra) = read(kind, files, options)?;
     let names: Vec<String> = files.iter().map(|(name, _)| format!("`{name}`")).collect();
     report.source = format!("{} export {}", kind.title(), names.join(", "));
     let plugins = reachable(&export, &mut report);

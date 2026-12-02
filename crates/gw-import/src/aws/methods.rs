@@ -45,8 +45,7 @@ fn integration_of(
 ) -> Result<integration::Read, String> {
     let found = fields.value("x-amazon-apigateway-integration");
     let found = found.ok_or(integration::missing(method.api.template))?;
-    let urls = &cx.function_urls;
-    integration::read(method.resource, &method.verb, &found, method.api, urls)
+    integration::read((method.resource, &method.verb), &found, method.api, cx)
 }
 
 impl Method<'_> {
@@ -123,10 +122,13 @@ fn route(method: &Method, value: &Value, cx: &mut Reading) -> Option<Route> {
     let mut plugins = plugins;
     plugins.splice(at..at, validator);
     cx.export.plugins.extend(plugins);
-    let mut notes = read.notes;
+    if let Some(invoked) = &read.invoked {
+        super::lambda_report::used(invoked, method.api, method.label(), cx);
+    }
+    let mut notes = read.notes.clone();
     notes.extend(fields.unread_notes());
     cx.report.add(Entry::with_notes(label, notes));
-    Some(Route {
+    let route = Route {
         name: method.route_name(),
         paths: vec![method.api.base_path.clone()],
         methods: match method.verb.as_str() {
@@ -135,9 +137,10 @@ fn route(method: &Method, value: &Value, cx: &mut Reading) -> Option<Route> {
         },
         strip_path: true,
         pattern: Some(pattern(method.resource)),
-        destination: read.destination,
+        destination: read.destination.clone(),
         ..Route::default()
-    })
+    };
+    Some(super::lambda_target::signed(route, &read))
 }
 
 /// Every method of one resource.

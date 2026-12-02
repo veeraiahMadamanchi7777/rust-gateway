@@ -4,7 +4,7 @@
 use super::flow::pre_and_post;
 use super::route_extra::{own_target_policies, own_target_steps, own_url};
 use super::routes::Endpoint;
-use crate::model::{Algorithm, Api, Route, Servers, Upstream};
+use crate::model::{Algorithm, Api, AwsSigning, Route, Servers, Upstream, AWS_KEY_VARIABLES};
 use crate::node::{leaf, Node};
 use serde_json::{json, Value};
 
@@ -31,10 +31,21 @@ fn wanted<'a>(endpoints: &[Endpoint<'a>]) -> Vec<Wanted<'a>> {
 
 /// The policies the target endpoints of a route with a URL of its own
 /// run before the call (a URL built at call time).
+/// Policies several target endpoints share (the same name) are written
+/// once.
 pub fn own_policies(endpoints: &[Endpoint]) -> Vec<Node> {
     let each = wanted(endpoints).into_iter();
-    each.flat_map(|(name, route, _)| own_target_policies(&name, route))
-        .collect()
+    let all = each.flat_map(|(name, route, _)| own_target_policies(&name, route));
+    let mut unique: Vec<Node> = Vec::new();
+    for policy in all {
+        if !unique
+            .iter()
+            .any(|u| u.attribute("name") == policy.attribute("name"))
+        {
+            unique.push(policy);
+        }
+    }
+    unique
 }
 
 fn joined(base: &str, extra: &str) -> String {
@@ -67,7 +78,20 @@ fn load_balancer(servers: &Servers) -> Node {
     balancer
 }
 
-fn connection(api: &Api, own: Option<&str>, extra: &str) -> Node {
+/// The gateway's `<Authentication><AwsSigV4>`, keys from variables.
+fn aws_sigv4(signing: &AwsSigning) -> Node {
+    let mut authentication = Node::new("Authentication");
+    let sigv4 = authentication.child("AwsSigV4");
+    sigv4.push(leaf("Region", &signing.region));
+    sigv4.push(leaf("Service", &signing.service));
+    let names = ["AccessKeyId", "SecretAccessKey", "SessionToken"];
+    for (name, variable) in names.iter().zip(AWS_KEY_VARIABLES) {
+        sigv4.child(*name).attr("ref", variable);
+    }
+    authentication
+}
+
+fn connection(api: &Api, route: &Route, own: Option<&str>, extra: &str) -> Node {
     let mut connection = Node::new("HTTPTargetConnection");
     match (own, &api.upstream) {
         (Some(url), _) => {
@@ -81,9 +105,18 @@ fn connection(api: &Api, own: Option<&str>, extra: &str) -> Node {
             connection.push(leaf("Path", joined(&servers.path, extra)));
         }
     }
-    if !api.properties.is_empty() {
+    if let (Some(signing), Some(_)) = (&route.signing, own) {
+        connection.push(aws_sigv4(signing));
+    }
+    let own_properties = own.map(|_| route.target_properties.as_slice());
+    let all: Vec<&(String, String)> = api
+        .properties
+        .iter()
+        .chain(own_properties.unwrap_or(&[]))
+        .collect();
+    if !all.is_empty() {
         let properties = connection.child("Properties");
-        for (name, value) in &api.properties {
+        for (name, value) in all {
             properties.child("Property").attr("name", name).text(value);
         }
     }
@@ -95,11 +128,12 @@ pub fn target_endpoints(api: &Api, endpoints: &[Endpoint]) -> Vec<Node> {
     let make = |(name, route, extra): Wanted| {
         let mut node = Node::new("TargetEndpoint");
         node.attr("name", &name);
-        let (pre, post) = pre_and_post(&own_target_steps(&name, route), &[]);
+        let (request, response) = own_target_steps(&name, route);
+        let (pre, post) = pre_and_post(&request, &response);
         node.push(pre);
         node.push(Node::new("Flows"));
         node.push(post);
-        node.push(connection(api, own_url(route).as_deref(), &extra));
+        node.push(connection(api, route, own_url(route).as_deref(), &extra));
         node
     };
     wanted(endpoints).into_iter().map(make).collect()

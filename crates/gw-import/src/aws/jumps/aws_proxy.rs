@@ -1,4 +1,5 @@
-//! An `aws_proxy` (Lambda proxy) integration whose function has a
+//! An `aws_proxy` (Lambda proxy) integration. Without a function URL it
+//! is a signed call to Lambda's Invoke API (`lambda_invoke.rs`). With a
 //! function URL, given in the import's `lambdaFunctionUrls` file: the
 //! reader has made that URL the route's target, and the request goes to
 //! it as it came, path and query included. Nothing builds a Lambda event:
@@ -8,8 +9,7 @@
 
 use crate::prelude::*;
 
-const URL_AUTH: &str = "the function URL must use auth type NONE: one with AWS_IAM needs \
-                        Signature Version 4, which the gateway does not send (plan item G3)";
+const URL_AUTH: &str = "the function URL must use auth type NONE (the call to it is not signed)";
 
 const V2: &str = "the function URL gives the function a payload format 2.0 event built from \
                   the request the gateway forwards: `routeKey` is `$default`, `rawPath` is the \
@@ -31,6 +31,9 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     cfg.covered(&["cacheNamespace", "contentHandling", "connectionType"]);
     cfg.defaults(&[("timeoutInMillis", "29000"), ("timeoutInMillis", "30000")]);
     cfg.defaults(&[("cacheKeyParameters", "[]")]);
+    if let Some(invoke) = cfg.value(crate::aws::lambda::KEY) {
+        return super::lambda_invoke::jump(cfg, out, invoke);
+    }
     let version = cfg.value("payloadFormatVersion");
     let version = version.map(|v| v.as_str().map_or(v.to_string(), str::to_string));
     out.approximated(match version.as_deref() {

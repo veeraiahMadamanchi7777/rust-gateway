@@ -25,6 +25,7 @@ fn import_path(world: &mut GatewayWorld, path: String) {
         more: Vec::new(),
         out: dir.path().join("out"),
         env: "test".into(),
+        lambda_endpoint: None,
     };
     world.import.outcome = Some(gateway::import::import(&args));
     world.import.dir = Some(dir);
@@ -53,6 +54,7 @@ fn import_dir(world: &mut GatewayWorld) {
         more: Vec::new(),
         out: dir.path().join("out"),
         env: "test".into(),
+        lambda_endpoint: None,
     };
     world.import.outcome = Some(gateway::import::import(&args));
     world.import.dir = Some(dir);

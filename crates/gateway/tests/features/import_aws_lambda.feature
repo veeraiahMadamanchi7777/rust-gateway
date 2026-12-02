@@ -1,10 +1,9 @@
-# `rust-gateway import aws`: Lambda and AWS service integrations. Invoking
-# Lambda or calling an AWS service directly needs AWS Signature Version 4
-# on outbound calls, which the gateway does not have (plan item G3, a
-# decision for the owner). Until then a Lambda proxy integration is
-# translated when the import is given the function's URL, in a file of
-# the form `{"lambdaFunctionUrls": {"<function name, ARN or logical id>":
-# "<URL>"}}`; the others are reported one line per function or service.
+# `rust-gateway import aws`: Lambda and AWS service integrations. A Lambda
+# proxy integration goes to the function's URL when the import is given
+# one, in a file of the form `{"lambdaFunctionUrls": {"<function name, ARN
+# or logical id>": "<URL>"}}`; without one it is a signed call to Lambda's
+# Invoke API (`import_aws_lambda_invoke.feature`). What is not translated
+# is reported one line per function or service.
 # The AWS documentation could not be read from the build environment
 # (docs.aws.amazon.com is not on its network allowlist), so the
 # expectations are tagged; the integration forms are those of AWS's
@@ -91,7 +90,7 @@ Feature: import aws translates Lambda proxy integrations to function URLs
   # AWS: docs.aws.amazon.com/apigateway/latest/developerguide/integrating-api-with-aws-services-lambda.html
   @assumed
   # Assumed: AWS docs not reachable from the build environment; Lambda and AWS service integrations are signed with Signature Version 4, and a Lambda custom (non-proxy) integration maps the request with VTL templates
-  Scenario: Without a function URL, Lambda functions and AWS services are reported once each with their methods
+  Scenario: Without a function URL, a Lambda proxy is invoked signed; custom integrations and AWS services are reported once each with their methods
     Given this AWS export:
       """
       openapi: "3.0.1"
@@ -131,11 +130,11 @@ Feature: import aws translates Lambda proxy integrations to function URLs
       """
     When I import it
     Then the import exit code is 1
-    And the import report lists "Lambda function orders" as "not translated"
-    And the import report mentions "invoked by `POST /orders`, `GET /orders`"
+    And the import report lists "Lambda function orders" as "translated"
+    And the import report mentions "invoked by `POST /orders`, `GET /orders` through Lambda's Invoke API"
     And the import report lists "Lambda function reports" as "not translated"
     And the import report mentions "a Lambda custom integration"
     And the import report lists "AWS service sqs (path)" as "not translated"
-    And the import report mentions "4 of 5 methods need AWS Signature Version 4 or a Lambda function URL"
+    And the import report mentions "2 of 5 methods call Lambda or an AWS service in a way that is not translated"
     And the import report lists "method GET /ping" as "translated"
     And every imported bundle passes migrate-check

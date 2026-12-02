@@ -85,9 +85,18 @@ fn policy(kind: &str, name: String) -> Node {
     node
 }
 
-/// For a URL built at call time: the path parameters into variables
-/// (`pathparam.id`), then `target.url` from the template.
+/// The policies of a route's own target endpoint: for a URL built at
+/// call time, the path parameters into variables (`pathparam.id`) and
+/// `target.url` from the template; then the route's own, request side
+/// first.
 pub fn own_target_policies(target: &str, route: &Route) -> Vec<Node> {
+    let mut policies = template_policies(target, route);
+    let own = &route.target_policies;
+    policies.extend(own.request.iter().chain(&own.response).cloned());
+    policies
+}
+
+fn template_policies(target: &str, route: &Route) -> Vec<Node> {
     let Destination::Template(template) = &route.destination else {
         return Vec::new();
     };
@@ -114,12 +123,17 @@ pub fn own_target_policies(target: &str, route: &Route) -> Vec<Node> {
     policies
 }
 
-/// The steps of those policies, for the target endpoint's PreFlow.
-pub fn own_target_steps(target: &str, route: &Route) -> Vec<Step> {
-    let policies = own_target_policies(target, route);
+/// The steps of those policies: the target endpoint's PreFlow request,
+/// and its PostFlow response.
+pub fn own_target_steps(target: &str, route: &Route) -> (Vec<Step>, Vec<Step>) {
     let step = |p: &Node| Step {
         name: p.attribute("name").unwrap_or_default().to_string(),
         condition: None,
     };
-    policies.iter().map(step).collect()
+    let own = &route.target_policies;
+    let request = template_policies(target, route)
+        .into_iter()
+        .chain(own.request.clone());
+    let request = request.map(|p| step(&p)).collect();
+    (request, own.response.iter().map(step).collect())
 }

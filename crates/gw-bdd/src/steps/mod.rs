@@ -6,6 +6,7 @@
 pub mod analytics;
 pub mod apply;
 pub mod backend;
+pub mod backend_json;
 pub mod backend_received;
 pub mod big_bodies;
 pub mod bundles;

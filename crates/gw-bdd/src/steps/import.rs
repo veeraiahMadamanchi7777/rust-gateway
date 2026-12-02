@@ -15,6 +15,8 @@ pub struct ImportRun {
     pub source: Option<(Source, String)>,
     /// More files of the export, by file name (`steps/import_aws.rs`).
     pub more: Vec<(String, String)>,
+    /// `--lambda-endpoint` (`steps/import_aws.rs`).
+    pub lambda_endpoint: Option<String>,
     pub dir: Option<tempfile::TempDir>,
     pub outcome: Option<Result<Import, String>>,
 }
@@ -72,6 +74,7 @@ fn import(world: &mut GatewayWorld) {
         more: more.collect(),
         out: dir.path().join("out"),
         env: "test".into(),
+        lambda_endpoint: world.import.lambda_endpoint.clone(),
     };
     world.import.outcome = Some(gateway::import::import(&args));
     world.import.dir = Some(dir);

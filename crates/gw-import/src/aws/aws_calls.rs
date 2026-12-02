@@ -1,8 +1,7 @@
 //! The methods that invoke Lambda or call another AWS service and cannot
-//! be translated (no function URL, or not a proxy integration): reported
-//! once per function or service, with the methods that use it, rather
-//! than once per method. Direct calls need AWS Signature Version 4 on
-//! outbound calls, plan item G3.
+//! be translated (a template's function ARN, an invocation role, VTL
+//! templates): reported once per function or service, with the methods
+//! that use it and why, rather than once per method.
 
 use super::aws_target::{self, Target};
 use super::Reading;
@@ -17,11 +16,11 @@ pub type Refusal = (Option<String>, Option<String>);
 /// alone.
 pub fn refuse(api: &str, label: String, integration: &Value, why: Refusal, cx: &mut Reading) {
     let call = match (why, target(integration)) {
-        ((Some(_), also), Some((target, kind))) => Call {
+        ((Some(reason), also), Some((target, _))) => Call {
             target,
             api: api.to_string(),
             method: label,
-            kind,
+            reason,
             also,
         },
         ((first, second), _) => {
@@ -42,8 +41,8 @@ pub struct Call {
     pub api: String,
     /// ``POST /orders``.
     pub method: String,
-    /// The integration type, `aws_proxy` or `aws`.
-    pub kind: String,
+    /// Why its integration is not translated.
+    pub reason: String,
     /// Another reason the method is not translated.
     pub also: Option<String>,
 }
@@ -64,43 +63,31 @@ pub fn target(integration: &Value) -> Option<(String, String)> {
     Some((named, kind))
 }
 
-const SIGV4: &str = "direct calls need AWS Signature Version 4 on outbound calls (plan item \
-                     G3), which the gateway does not have";
-
-const LAMBDA_URL: &str = "give the function a function URL (auth type NONE) and import a \
-                          `lambdaFunctionUrls` file that maps the function to it, or wait for G3";
-
-const CUSTOM: &str = "a Lambda custom integration (`aws`) maps the request and response with \
-                      VTL templates, which a function URL cannot take: change it to a proxy \
-                      integration, or wait for G3";
-
-const SERVICE: &str = "put an HTTP service in front of it and use an HTTP integration, or wait \
-                       for G3";
-
-/// The report's note for one function or service and its methods.
+/// The report's note for one function or service and its methods: why,
+/// once for the methods that share the reason.
 fn note(target: &str, calls: &[&Call], named_api: bool) -> Vec<String> {
     let method = |c: &&Call| match named_api {
         true => format!("`{}` (API `{}`)", c.method, c.api),
         false => format!("`{}`", c.method),
     };
-    let methods: Vec<String> = calls.iter().map(method).collect();
-    let verb = if target.starts_with("Lambda") {
-        "invoked"
-    } else {
-        "called"
+    let verb = match target.starts_with("Lambda") {
+        true => "invoked",
+        false => "called",
     };
-    let advice = match (
-        target.starts_with("Lambda"),
-        calls.iter().any(|c| c.kind == "aws"),
-    ) {
-        (true, false) => LAMBDA_URL,
-        (true, true) => CUSTOM,
-        (false, _) => SERVICE,
-    };
-    let mut notes = vec![format!(
-        "{verb} by {}; {SIGV4}: {advice}",
-        methods.join(", ")
-    )];
+    let mut reasons: Vec<&str> = Vec::new();
+    for call in calls {
+        if !reasons.contains(&call.reason.as_str()) {
+            reasons.push(&call.reason);
+        }
+    }
+    let mut notes: Vec<String> = reasons
+        .iter()
+        .map(|reason| {
+            let same = calls.iter().filter(|c| c.reason == *reason);
+            let methods: Vec<String> = same.map(method).collect();
+            format!("{verb} by {}: {reason}", methods.join(", "))
+        })
+        .collect();
     let also = calls.iter().filter_map(|c| Some((c, c.also.as_ref()?)));
     notes.extend(also.map(|(c, why)| format!("`{}` also: {why}", c.method)));
     notes
@@ -133,8 +120,8 @@ pub fn summary(cx: &Reading, api: &str, total: usize) -> Option<String> {
     let calling = cx.calls.iter().filter(|c| c.api == api).count();
     (calling > 0).then(|| {
         format!(
-            "{calling} of {total} methods need AWS Signature Version 4 or a Lambda function \
-             URL (see the Lambda functions and AWS services below)"
+            "{calling} of {total} methods call Lambda or an AWS service in a way that is not \
+             translated (see the Lambda functions and AWS services below)"
         )
     })
 }

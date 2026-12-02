@@ -3,10 +3,11 @@
 //! which the integration's jump translates.
 
 use super::aws_target::Target;
+use super::lambda::{self, Invoked};
 use super::server::ApiSeen;
-use crate::model::Destination;
+use super::Reading;
+use crate::model::{AwsSigning, Destination};
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
 
 /// An integration, read: the jump to run on what is left of it.
 pub struct Read {
@@ -17,29 +18,46 @@ pub struct Read {
     pub config: Value,
     /// How the destination differs from AWS's.
     pub notes: Vec<String>,
+    /// The Lambda function a signed call invokes.
+    pub invoked: Option<Invoked>,
 }
 
-const SIGV4: &str = "which needs AWS Signature Version 4 on outbound calls (plan item G3); \
-                     put a Lambda function URL or a load balancer in front and use an HTTP \
-                     integration, or wait for G3";
+impl Read {
+    /// The signature the route's calls need.
+    pub fn signing(&self) -> Option<AwsSigning> {
+        self.invoked.as_ref().map(lambda::signing)
+    }
+}
 
-/// What an `aws` or `aws_proxy` integration calls, for the report.
+const CUSTOM: &str = "a Lambda custom integration (`aws`) maps the request and response with \
+                      VTL templates, which the kit does not translate: change it to a proxy \
+                      integration (`aws_proxy`)";
+
+const SERVICE: &str = "an AWS service integration of type `aws` is not translated: AWS maps \
+                       its request and response with VTL templates, which the kit does not \
+                       translate";
+
+/// What an `aws` integration calls, for the report.
 fn aws_call(kind: &str, config: &Map<String, Value>) -> String {
     match super::aws_target::of(kind, config) {
-        Target::Lambda(name) => {
-            format!("its `{kind}` integration invokes the AWS Lambda function `{name}`, {SIGV4}")
+        Target::Lambda(name) => format!("{CUSTOM} (it invokes `{name}`)"),
+        Target::Service(service, action) => {
+            format!("{SERVICE} (it calls `{service}`, `{action}`)")
         }
-        Target::Service(service, action) => format!(
-            "its `{kind}` integration calls the AWS service `{service}` (`{action}`), {SIGV4}"
-        ),
-        Target::Unknown(what) => format!("its `{kind}` integration calls AWS ({what}), {SIGV4}"),
+        Target::Unknown(what) => format!("{SERVICE} ({what})"),
     }
 }
 
 fn refused(kind: &str, config: &Map<String, Value>) -> Option<String> {
     let vpc = config.get("connectionType").and_then(Value::as_str) == Some("VPC_LINK");
     match kind {
-        "aws_proxy" | "aws" => Some(aws_call(kind, config)),
+        "aws" => Some(aws_call(kind, config)),
+        "aws_proxy" => Some(match super::aws_target::of(kind, config) {
+            Target::Service(service, action) => format!(
+                "an HTTP API service integration (`{service}`, `{action}`) is not translated"
+            ),
+            _ => "its `aws_proxy` integration is not translated".into(),
+        }),
         "http" | "http_proxy" if vpc => Some(
             "its integration goes through a VPC link (a private integration): infrastructure \
              outside the gateway; give the backend an address the gateway can reach"
@@ -115,29 +133,18 @@ pub fn missing(template: bool) -> &'static str {
 /// Read the integration of the method `verb` on `resource`; the reason
 /// when it cannot be translated.
 pub fn read(
-    resource: &str,
-    verb: &str,
+    (resource, verb): (&str, &str),
     integration: &Value,
     api: &ApiSeen,
-    urls: &BTreeMap<String, String>,
+    cx: &Reading,
 ) -> Result<Read, String> {
     let mut config = integration.as_object().cloned().unwrap_or_default();
     let kind = config
         .remove("type")
         .and_then(|t| t.as_str().map(str::to_lowercase));
     let kind = kind.ok_or("its integration has no `type`")?;
-    let url = (kind == "aws_proxy").then(|| super::function_urls::of(&config, urls));
-    if let Some(url) = url.flatten() {
-        config.remove("uri");
-        let destination = Destination::Url(url);
-        let config = Value::Object(config);
-        let notes = Vec::new();
-        return Ok(Read {
-            destination,
-            kind,
-            config,
-            notes,
-        });
+    if kind == "aws_proxy" && !config.contains_key("integrationSubtype") {
+        return lambda::read(config, (resource, verb), api, cx);
     }
     if let Some(reason) = refused(&kind, &config) {
         return Err(reason);
@@ -158,5 +165,6 @@ pub fn read(
         notes,
         kind,
         config: Value::Object(config),
+        invoked: None,
     })
 }

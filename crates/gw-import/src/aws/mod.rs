@@ -18,6 +18,9 @@ mod integration;
 mod intrinsic;
 pub mod jumps;
 mod keys;
+mod lambda;
+mod lambda_report;
+mod lambda_target;
 mod methods;
 mod openapi;
 mod pattern;
@@ -59,6 +62,10 @@ pub(crate) struct Reading {
     pub function_urls: BTreeMap<String, String>,
     /// The methods that call AWS and are not translated.
     pub calls: Vec<aws_calls::Call>,
+    /// `--lambda-endpoint`.
+    pub lambda_endpoint: Option<String>,
+    /// The methods that invoke Lambda, signed.
+    pub lambdas: Vec<lambda_report::Use>,
 }
 
 /// An AWS name as a proxy, flow or policy name: letters, digits, `-`
@@ -106,8 +113,14 @@ fn keys_and_plans(sorted: &files::Sorted, cx: &mut Reading) {
 
 /// The files of one import, read: each recognised by its content. The
 /// AWS CLI output comes first, as it changes how the APIs are read.
-pub fn read(files: &[(String, Value)]) -> Result<(Export, Report, Files), String> {
-    let mut cx = Reading::default();
+pub fn read(
+    files: &[(String, Value)],
+    options: &crate::Options,
+) -> Result<(Export, Report, Files), String> {
+    let mut cx = Reading {
+        lambda_endpoint: options.lambda_endpoint.clone(),
+        ..Reading::default()
+    };
     let sorted = files::sort(files)?;
     if sorted.apis.is_empty() && sorted.missing.is_empty() {
         return Err("no OpenAPI export among the files".into());
@@ -127,6 +140,7 @@ pub fn read(files: &[(String, Value)]) -> Result<(Export, Report, Files), String
     for (index, found) in sorted.apis.iter().enumerate() {
         openapi::read(index, &found.doc, &mut cx);
     }
+    lambda_report::report(&mut cx);
     aws_calls::report(&mut cx);
     others(&sorted, &mut cx);
     Ok((cx.export, cx.report, cx.files))

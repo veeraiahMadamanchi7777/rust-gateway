@@ -49,6 +49,10 @@ pub struct Args {
     /// The environment the configuration files are written for.
     #[arg(long, default_value = "test")]
     pub env: String,
+    /// AWS: call Lambda's Invoke API at this URL instead of
+    /// `https://lambda.<region>.amazonaws.com` (LocalStack, a test double).
+    #[arg(long)]
+    pub lambda_endpoint: Option<String>,
 }
 
 fn empty_or_missing(dir: &Path) -> bool {
@@ -90,7 +94,10 @@ pub fn import(args: &Args) -> Result<gw_import::Import, String> {
     if !empty_or_missing(&args.out) {
         return Err(format!("{} is not empty", args.out.display()));
     }
-    let imported = gw_import::import_files(args.kind.into(), &files, &args.env)?;
+    let options = gw_import::Options {
+        lambda_endpoint: args.lambda_endpoint.clone(),
+    };
+    let imported = gw_import::import_files(args.kind.into(), &files, &args.env, &options)?;
     imported
         .write(&args.out)
         .map_err(|e| format!("cannot write {}: {e}", args.out.display()))?;

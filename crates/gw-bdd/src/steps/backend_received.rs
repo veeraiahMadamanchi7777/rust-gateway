@@ -78,6 +78,7 @@ async fn body(world: &mut GatewayWorld, step: &Step) {
 /// The URL as the bundle named it, before it was sent to the mock backend.
 #[then(expr = "the gateway called the URL {string}")]
 async fn called(world: &mut GatewayWorld, url: String) {
+    let url = world.expand(&url);
     let called = world.gw().await.route.called();
     assert!(called.contains(&url), "`{url}` is not among {called:?}");
 }

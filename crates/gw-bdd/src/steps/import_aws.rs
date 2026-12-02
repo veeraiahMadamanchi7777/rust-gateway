@@ -32,6 +32,7 @@ fn import_dir(world: &mut GatewayWorld, dir: String) {
         more: files,
         out: out.path().join("out"),
         env: "test".into(),
+        lambda_endpoint: world.import.lambda_endpoint.clone(),
     };
     world.import.outcome = Some(gateway::import::import(&args));
     world.import.dir = Some(out);
@@ -42,4 +43,11 @@ fn import_dir(world: &mut GatewayWorld, dir: String) {
 fn file(world: &mut GatewayWorld, name: String, step: &Step) {
     let text = world.docstring(step);
     world.import.more.push((name, text));
+}
+
+/// `--lambda-endpoint`: where the import's bundles call Lambda.
+#[given(expr = "the import's Lambda endpoint is {string}")]
+async fn lambda_endpoint(world: &mut GatewayWorld, url: String) {
+    world.gw().await;
+    world.import.lambda_endpoint = Some(world.expand(&url));
 }

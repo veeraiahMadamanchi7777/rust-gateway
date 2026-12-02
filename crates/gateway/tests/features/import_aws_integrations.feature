@@ -149,8 +149,8 @@ Feature: import aws translates HTTP and mock integrations
   # AWS: docs.aws.amazon.com/apigateway/latest/developerguide/set-up-lambda-proxy-integrations.html
   # AWS: docs.aws.amazon.com/apigateway/latest/developerguide/integrating-api-with-aws-services-lambda.html
   @assumed
-  # Assumed: AWS docs not reachable from the build environment; Lambda and AWS service integrations are signed with Signature Version 4
-  Scenario: Lambda and AWS service integrations are reported as needing SigV4
+  # Assumed: AWS docs not reachable from the build environment; Lambda and AWS service integrations are signed with Signature Version 4, and an AWS service integration of type aws maps its request with VTL templates
+  Scenario: A Lambda proxy integration is invoked signed and an AWS service integration is reported
     Given this AWS export:
       """
       openapi: "3.0.1"
@@ -177,11 +177,10 @@ Feature: import aws translates HTTP and mock integrations
       """
     When I import it
     Then the import exit code is 1
-    And the import report lists "Lambda function create-order" as "not translated"
-    And the import report mentions "invoked by `POST /orders`"
+    And the import report lists "Lambda function create-order" as "translated"
+    And the import report mentions "invoked by `POST /orders` through Lambda's Invoke API in `eu-west-1`, signed with AWS Signature Version 4"
     And the import report lists "AWS service sqs (path)" as "not translated"
-    And the import report mentions "called by `POST /jobs`"
-    And the import report mentions "Signature Version 4"
+    And the import report mentions "called by `POST /jobs`: an AWS service integration of type `aws` is not translated"
     And the import report lists "method GET /ping" as "translated"
     And every imported bundle passes migrate-check
 

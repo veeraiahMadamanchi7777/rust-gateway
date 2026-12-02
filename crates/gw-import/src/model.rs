@@ -3,6 +3,7 @@
 //! scope. Nothing here is specific to one source gateway.
 
 use crate::emit::config::Record;
+use crate::node::Node;
 use serde_json::Value;
 
 /// One source gateway's export, read.
@@ -46,7 +47,39 @@ pub struct Route {
     pub pattern: Option<String>,
     /// Where the route's calls go.
     pub destination: Destination,
+    /// The route's own target endpoint signs its calls with AWS
+    /// Signature Version 4 (the gateway's `<AwsSigV4>`).
+    pub signing: Option<AwsSigning>,
+    /// Properties of the route's own target endpoint, besides the API's.
+    pub target_properties: Vec<(String, String)>,
+    /// Policies of the route's own target endpoint: its PreFlow request
+    /// and PostFlow response steps, in order (shared by the routes that
+    /// reach the same target, so they read what differs from variables).
+    pub target_policies: TargetPolicies,
 }
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TargetPolicies {
+    pub request: Vec<Node>,
+    pub response: Vec<Node>,
+}
+
+/// AWS Signature Version 4 on a route's calls: the keys are read from
+/// the flow variables [`AWS_KEY_VARIABLES`], which the route's policies
+/// fill.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AwsSigning {
+    pub region: String,
+    pub service: String,
+}
+
+/// The access key id, secret access key and session token variables an
+/// [`AwsSigning`] reads.
+pub const AWS_KEY_VARIABLES: [&str; 3] = [
+    "private.aws.access_key_id",
+    "private.aws.secret_access_key",
+    "private.aws.session_token",
+];
 
 /// Where one route's calls go.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
