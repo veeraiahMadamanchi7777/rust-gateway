@@ -5,6 +5,7 @@
 use crate::jump::Registry;
 
 mod literal;
+mod transform_values;
 
 /// `"plugin" => module`: declares the module and registers its `jump`.
 macro_rules! jumps {
@@ -25,4 +26,5 @@ jumps! {
     "pre-function" => pre_function,
     "post-function" => post_function,
     "request-termination" => request_termination,
+    "request-transformer" => request_transformer,
 }
