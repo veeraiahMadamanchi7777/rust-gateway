@@ -116,15 +116,13 @@ const TARGET_PROPERTIES: &[&str] = &[
     "allow.tls.session.resumption",
     "use.proxy.host.header.with.target.uri",
     "ignore.allow.header.for.405",
-    // Hybrid's forward proxy: there is none here.
+    "compression.algorithm",
     "use.proxy",
     "use.proxy.tunneling",
 ];
 
-/// The documented `<HTTPProxyConnection>` properties the runtime does
-/// not apply. `api.timeout`, `X-Forwarded-For`, the streaming switches
-/// and `request.payload.parse.limit` are applied; names outside Apigee's
-/// endpoint properties reference are not judged.
+/// The documented `<HTTPProxyConnection>` properties the runtime does not
+/// apply; names outside Apigee's endpoint properties reference are not judged.
 const PROXY_UNAPPLIED: &[&str] = &[
     "compression.algorithm",
     "HTTPHeader.allowDuplicates",

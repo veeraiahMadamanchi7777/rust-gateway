@@ -1684,6 +1684,7 @@ dependencies = [
  "arc-swap",
  "async-trait",
  "bytes",
+ "flate2",
  "futures-util",
  "gw-bdd",
  "gw-bundle",

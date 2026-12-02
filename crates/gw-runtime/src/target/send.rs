@@ -73,7 +73,10 @@ impl HttpTarget {
             max_response_bytes: Some(properties.response_limit),
         };
         let body = call.bodies.request.take();
-        let message = outbound(&call.ctx.request, properties, body.is_some());
+        let mut message = outbound(&call.ctx.request, properties, body.is_some());
+        if let (Some(compression), None) = (properties.compression, &body) {
+            compression.apply(&mut message);
+        }
         let request = OutboundRequest {
             url,
             message,
