@@ -2,6 +2,7 @@
 //! route's destination, decided here) and the rest of its configuration,
 //! which the integration's jump translates.
 
+use super::server::ApiSeen;
 use crate::model::Destination;
 use serde_json::{Map, Value};
 
@@ -70,21 +71,25 @@ fn renamed(uri: &str, config: &mut Map<String, Value>) -> String {
 fn http_destination(
     config: &mut Map<String, Value>,
     resource: &str,
+    api: &ApiSeen,
 ) -> Result<(Destination, Vec<String>), String> {
     let uri = config.remove("uri");
     let uri = uri.and_then(|u| u.as_str().map(str::to_string));
     let uri = uri.ok_or("its integration has no `uri`")?;
-    if uri.contains("${stageVariables.") {
-        return Err(format!(
-            "the URI `{uri}` uses stage variables, not translated yet"
-        ));
-    }
-    super::uri::destination(&renamed(&uri, config), resource)
+    let (uri, mut notes) = super::stage_vars::resolve(&uri, api)?;
+    let (destination, more) = super::uri::destination(&renamed(&uri, config), resource)?;
+    notes.extend(more);
+    Ok((destination, notes))
 }
 
 /// Read the integration of the method `verb` on `resource`; the reason
 /// when it cannot be translated.
-pub fn read(resource: &str, verb: &str, integration: &Value) -> Result<Read, String> {
+pub fn read(
+    resource: &str,
+    verb: &str,
+    integration: &Value,
+    api: &ApiSeen,
+) -> Result<Read, String> {
     let mut config = integration.as_object().cloned().unwrap_or_default();
     let kind = config
         .remove("type")
@@ -95,7 +100,7 @@ pub fn read(resource: &str, verb: &str, integration: &Value) -> Result<Read, Str
     }
     let (destination, notes) = match kind.as_str() {
         "mock" => (Destination::Answered, Vec::new()),
-        _ => http_destination(&mut config, resource)?,
+        _ => http_destination(&mut config, resource, api)?,
     };
     let method = config.get("httpMethod").and_then(Value::as_str);
     if method.is_some_and(|m| m == "ANY" || m.eq_ignore_ascii_case(verb)) {

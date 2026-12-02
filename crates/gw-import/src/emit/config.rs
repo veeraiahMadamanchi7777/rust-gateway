@@ -14,6 +14,25 @@ pub enum Record {
     Kvm(String, Vec<(String, String)>),
     /// An API product, as the management API takes it.
     Product(Value),
+    /// A key value map of another environment than the import's:
+    /// environment, name and entries.
+    EnvKvm(String, String, Vec<(String, String)>),
+    /// A developer, as the management API takes it (by `email`).
+    Developer(Value),
+    /// An app of the developer with this e-mail.
+    App(String, Value),
+    /// An imported key of the developer with this e-mail: `name` (the
+    /// app), `consumerKey`, `consumerSecret`, `apiProducts`. A secret:
+    /// written to `importKeys.json` only.
+    Key(String, Value),
+}
+
+fn kvm(name: String, entries: Vec<(String, String)>) -> Value {
+    let entry: Vec<Value> = entries
+        .into_iter()
+        .map(|(name, value)| json!({"name": name, "value": value}))
+        .collect();
+    json!({"name": name, "entry": entry})
 }
 
 /// Everything that goes to `config/`.
@@ -28,6 +47,8 @@ pub struct Config {
     pub apps: BTreeMap<String, Vec<Value>>,
     /// By developer e-mail. Secrets: these files only.
     pub keys: BTreeMap<String, Vec<Value>>,
+    /// Key value maps of other environments, by environment.
+    pub env_kvms: BTreeMap<String, Vec<Value>>,
 }
 
 fn named(list: &[Value], name: &Value) -> bool {
@@ -37,18 +58,27 @@ fn named(list: &[Value], name: &Value) -> bool {
 impl Config {
     pub fn add(&mut self, record: Record) {
         match record {
-            Record::Kvm(name, entries) => {
-                let entry: Vec<Value> = entries
-                    .into_iter()
-                    .map(|(name, value)| json!({"name": name, "value": value}))
-                    .collect();
-                self.kvms.push(json!({"name": name, "entry": entry}));
-            }
+            Record::Kvm(name, entries) => self.kvms.push(kvm(name, entries)),
             Record::Product(product) => {
                 if !named(&self.products, &product["name"]) {
                     self.products.push(product);
                 }
             }
+            Record::EnvKvm(env, name, entries) => {
+                let maps = self.env_kvms.entry(env).or_default();
+                maps.push(kvm(name, entries));
+            }
+            Record::Developer(developer) => {
+                let known = self
+                    .developers
+                    .iter()
+                    .any(|d| d["email"] == developer["email"]);
+                if !known {
+                    self.developers.push(developer);
+                }
+            }
+            Record::App(email, app) => self.apps.entry(email).or_default().push(app),
+            Record::Key(email, key) => self.keys.entry(email).or_default().push(key),
         }
     }
 
@@ -89,7 +119,14 @@ impl Config {
             format!("{env_dir}/targetServers.json"),
             json!(self.target_servers),
         );
-        put(format!("{env_dir}/kvms.json"), json!(self.kvms));
+        let mut here = self.kvms.clone();
+        for (other, maps) in &self.env_kvms {
+            match other == env {
+                true => here.extend(maps.iter().cloned()),
+                false => put(format!("env/{other}/kvms.json"), json!(maps)),
+            }
+        }
+        put(format!("{env_dir}/kvms.json"), json!(here));
         put(format!("{env_dir}/flowhooks.json"), json!(self.flowhooks));
     }
 }

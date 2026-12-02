@@ -3,6 +3,7 @@
 //! its calls go and becomes a plugin of its route for its jump.
 
 use super::pattern::{method_label, pattern, route_name};
+use super::server::ApiSeen;
 use super::{integration, Reading};
 use crate::fields::Fields;
 use crate::model::{Plugin, Route, Scope};
@@ -16,7 +17,7 @@ const ANY: &str = "x-amazon-apigateway-any-method";
 
 /// One method of one resource.
 struct Method<'a> {
-    api: &'a str,
+    api: &'a ApiSeen,
     resource: &'a str,
     /// Upper case; `ANY` for every verb.
     verb: String,
@@ -40,7 +41,7 @@ fn integration_of(method: &Method, fields: &mut Fields) -> Result<integration::R
     let found = found.ok_or(
         "it has no `x-amazon-apigateway-integration` (export with `extensions=integrations`)",
     )?;
-    integration::read(method.resource, &method.verb, &found)
+    integration::read(method.resource, &method.verb, &found, method.api)
 }
 
 impl Method<'_> {
@@ -49,7 +50,7 @@ impl Method<'_> {
         Plugin {
             label: format!("{what} `{name}` (`{}`)", self.label()),
             name: name.to_string(),
-            scope: Scope::Route(self.api.to_string(), self.route_name()),
+            scope: Scope::Route(self.api.name.clone(), self.route_name()),
             consumer: None,
             config,
             order: 0,
@@ -62,7 +63,7 @@ impl Method<'_> {
 }
 
 /// The route of a method, and its integration as a plugin.
-fn route(method: &Method, value: &Value, base: &str, cx: &mut Reading) -> Option<Route> {
+fn route(method: &Method, value: &Value, cx: &mut Reading) -> Option<Route> {
     let label = format!("method `{}`", method.label());
     let mut fields = Fields::new(value);
     defaults(&mut fields);
@@ -80,7 +81,7 @@ fn route(method: &Method, value: &Value, base: &str, cx: &mut Reading) -> Option
     cx.report.add(Entry::with_notes(label, notes));
     Some(Route {
         name: method.route_name(),
-        paths: vec![base.to_string()],
+        paths: vec![method.api.base_path.clone()],
         methods: match method.verb.as_str() {
             "ANY" => Vec::new(),
             verb => vec![verb.to_string()],
@@ -93,7 +94,7 @@ fn route(method: &Method, value: &Value, base: &str, cx: &mut Reading) -> Option
 }
 
 /// Every method of one resource.
-fn resource(api: &str, path: &str, item: &Value, base: &str, cx: &mut Reading) -> Vec<Route> {
+fn resource(api: &ApiSeen, path: &str, item: &Value, cx: &mut Reading) -> Vec<Route> {
     let mut found = Vec::new();
     let Some(item) = item.as_object() else {
         return found;
@@ -109,16 +110,16 @@ fn resource(api: &str, path: &str, item: &Value, base: &str, cx: &mut Reading) -
             resource: path,
             verb,
         };
-        found.extend(route(&method, value, base, cx));
+        found.extend(route(&method, value, cx));
     }
     found
 }
 
-/// The routes of every resource of the API `api` under `base`.
-pub fn read(api: &str, base: &str, paths: &Value, cx: &mut Reading) -> Vec<Route> {
+/// The routes of every resource of the API `api`.
+pub fn read(api: &ApiSeen, paths: &Value, cx: &mut Reading) -> Vec<Route> {
     let mut routes = Vec::new();
     for (path, item) in paths.as_object().into_iter().flatten() {
-        routes.extend(resource(api, path, item, base, cx));
+        routes.extend(resource(api, path, item, cx));
     }
     routes
 }
