@@ -291,6 +291,40 @@ Feature: import mulesoft translates policy bindings with jumps
     And the response header "Access-Control-Allow-Origin" is "https://shop.example.com"
     And the response header "Access-Control-Expose-Headers" is "x-request-id"
 
+  # MuleSoft: policies-included-cors.adoc (originGroups.origins.accessControlMaxAge default 30; allowedMethods default CONNECT, DELETE, GET, OPTIONS, PATCH, POST, PUT, TRACE)
+  @jump-mulesoft-cors
+  Scenario: An origin group without a max age or methods takes MuleSoft's documented defaults
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+        policies:
+        - policyRef: {name: cors-flex}
+          config:
+            publicResource: false
+            originGroups:
+            - origins: [https://shop.example.com]
+              headers: [Content-Type]
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "policy cors (API instance orders)" as "translated"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send OPTIONS /orders/1 with headers:
+      | name                          | value                    |
+      | Origin                        | https://shop.example.com |
+      | Access-Control-Request-Method | TRACE                    |
+    Then the response status is 200
+    And the response header "Access-Control-Allow-Methods" is "CONNECT,DELETE,GET,OPTIONS,PATCH,POST,PUT,TRACE"
+    And the response header "Access-Control-Max-Age" is "30"
+    And the backend received 0 requests
+
   # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-cors (publicResource)
   @assumed @jump-mulesoft-cors
   # Assumed: MuleSoft docs not reachable from the build environment; a public resource allows every origin and answers `*`

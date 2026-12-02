@@ -6,7 +6,11 @@
 use super::nested;
 use crate::prelude::*;
 
-const EVERY_METHOD: &str = "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS";
+/// MuleSoft's documented default of `allowedMethods`.
+const EVERY_METHOD: &str = "CONNECT,DELETE,GET,OPTIONS,PATCH,POST,PUT,TRACE";
+
+/// MuleSoft's documented default of `accessControlMaxAge`, in seconds.
+const MAX_AGE: i64 = 30;
 
 #[derive(PartialEq)]
 struct Group {
@@ -47,6 +51,7 @@ fn group(mut fields: Fields, origins: &mut Vec<String>, out: &mut Out) -> Result
 }
 
 pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
+    cfg.defaults(&[("originGroups", "[]")]);
     let public = cfg.bool("publicResource").unwrap_or(true);
     let credentials = cfg.bool("supportCredentials").unwrap_or(false);
     let mut origins = Vec::new();
@@ -65,9 +70,6 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     }
     let first = groups.into_iter().next();
     let first = first.unwrap_or(Group { methods: None, headers: None, exposed: None, max_age: None });
-    if first.max_age.is_none() {
-        out.approximated("with no `accessControlMaxAge`, preflight answers carry `Access-Control-Max-Age: 1800`");
-    }
     out.policy(Stage::Auth, "CORS", |p| {
         p.child("AllowOrigins").text(if public { "*".into() } else { origins.join(",") });
         p.child("AllowMethods").text(first.methods.unwrap_or(EVERY_METHOD.into()));
@@ -76,9 +78,7 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
         if let Some(exposed) = first.exposed {
             p.child("ExposeHeaders").text(exposed);
         }
-        if let Some(max_age) = first.max_age {
-            p.child("MaxAge").text(max_age.to_string());
-        }
+        p.child("MaxAge").text(first.max_age.unwrap_or(MAX_AGE).to_string());
         p.child("AllowCredentials").text(credentials.to_string());
         p.child("GeneratePreflightResponse").text("true");
     });
