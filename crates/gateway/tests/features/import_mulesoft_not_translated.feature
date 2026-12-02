@@ -69,3 +69,42 @@ Feature: import mulesoft names the policies it does not translate
     And the import report lists "policy schema-validation (API instance orders)" as "not translated"
     And the import report mentions "OASValidation"
     And every imported bundle passes migrate-check
+
+  # MuleSoft: policies-included-schema-validation.adoc (spec-validation-flex: source inline, spec, apiBasePath, blockOperation)
+  # MuleSoft: policies-included-injection-protection.adoc (injection-protection-flex: builtInProtections sql and xss, whose patterns are not published)
+  # MuleSoft: policies-included-dataweave-request-filter.adoc (dataweave-request-filter-flex)
+  # MuleSoft: policies-included-external-authorization.adoc (native-ext-authz-flex)
+  # MuleSoft: policies-included-openid-token-enforcement.adoc (openidconnect-access-token-enforcement-flex)
+  Scenario: Documented policies the kit does not translate are named with their page and what to do
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata: {name: orders}
+      spec:
+        address: http://0.0.0.0:8081/orders
+        services:
+          backend: {address: "https://orders.internal.example.com"}
+        policies:
+        - policyRef: {name: spec-validation-flex}
+          config: {source: inline, apiBasePath: /, blockOperation: true, spec: "{}"}
+        - policyRef: {name: injection-protection-flex}
+          config: {builtInProtections: [sql, xss], protectPathAndQuery: true, protectHeaders: false, protectBody: true, rejectRequests: true}
+        - policyRef: {name: dataweave-request-filter-flex}
+          config: {}
+        - policyRef: {name: native-ext-authz-flex}
+          config: {}
+        - policyRef: {name: openidconnect-access-token-enforcement-flex}
+          config: {}
+      """
+    When I import it
+    Then the import exit code is 1
+    And the import report lists "policy spec-validation (API instance orders)" as "not translated"
+    And the import report mentions "OASValidation policy (OASResource oas://<name>.json)"
+    And the import report lists "policy injection-protection (API instance orders)" as "not translated"
+    And the import report mentions "does not publish the patterns"
+    And the import report lists "policy dataweave-request-filter (API instance orders)" as "not translated"
+    And the import report lists "policy native-ext-authz (API instance orders)" as "not translated"
+    And the import report lists "policy openidconnect-access-token-enforcement (API instance orders)" as "not translated"
+    And the import report mentions "policies-included-openid-token-enforcement.adoc"
+    And every imported bundle passes migrate-check
