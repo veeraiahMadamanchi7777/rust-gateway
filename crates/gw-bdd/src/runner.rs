@@ -45,10 +45,32 @@ async fn known_gaps(features: &Path) {
     }
 }
 
+/// AWS's documented example keys (and the session token of AWS's
+/// signing test suite) as the process's AWS credentials, for scenarios
+/// with `<Credentials source="environment"/>`. They replace whatever the
+/// machine has, so a scenario never reads real credentials.
+fn example_aws_environment() {
+    let values = [
+        ("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
+        (
+            "AWS_SECRET_ACCESS_KEY",
+            "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+        ),
+        (
+            "AWS_SESSION_TOKEN",
+            "6e86291e8372ff2a2260956d9b8aae1d763fbf315fa00fa31553b73ebf194267",
+        ),
+    ];
+    for (name, value) in values {
+        std::env::set_var(name, value);
+    }
+}
+
 /// Run every feature under `features`; exits non-zero when a scenario
 /// that is not a known gap fails.
 pub async fn run(features: impl AsRef<Path>) {
     let features = features.as_ref();
+    example_aws_environment();
     let unsourced = crate::conformance::unsourced(features);
     if !unsourced.is_empty() {
         println!("scenarios with no `# Apigee:` reference, `@assumed` or `@gateway-only`");

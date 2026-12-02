@@ -1,135 +1,17 @@
 //! One finding per proxy endpoint, target endpoint and shared flow:
 //! partially supported when the file holds an element, attribute or
-//! target property that the loader and the runtime do not read. The
-//! tables use the syntax of `gw_policies::supported`; update them in the
-//! change that makes the gateway read something new.
+//! target property that the loader and the runtime do not read (the
+//! tables are in `endpoint_tables.rs`), unsupported when the runtime
+//! refuses a target's `<Authentication>`.
 
+use super::endpoint_tables::{
+    FLOWS, PROXY_ENDPOINT, PROXY_UNAPPLIED, TARGET_ENDPOINT, TARGET_PROPERTIES,
+};
 use super::report::{Finding, Section, Status};
 use gw_bundle::{Bundle, Document, Role};
 use gw_core::Element;
+use gw_domain::sigv4::AwsSigV4;
 use gw_policies::supported::unread_in;
-
-/// Flows, steps and fault rules, shared by every endpoint.
-const FLOWS: &[&str] = &[
-    "PreFlow",
-    "PreFlow@name",
-    "Flows",
-    "Flow",
-    "Flow@name",
-    "PostFlow",
-    "PostFlow@name",
-    "Request",
-    "Response",
-    "Step",
-    "Name",
-    "Condition",
-    "FaultRules",
-    "FaultRule",
-    "FaultRule@name",
-    "DefaultFaultRule",
-    "DefaultFaultRule@name",
-    "AlwaysEnforce",
-    "Properties",
-    "Property",
-    "Property@name",
-];
-
-/// `VirtualHost` is accepted and unused, as on Apigee X: hosts come from
-/// environment groups.
-const PROXY_ENDPOINT: &[&str] = &[
-    "PostClientFlow",
-    "PostClientFlow@name",
-    "HTTPProxyConnection",
-    "BasePath",
-    "VirtualHost",
-    "RouteRule",
-    "RouteRule@name",
-    "TargetEndpoint",
-    "URL",
-];
-
-const TARGET_ENDPOINT: &[&str] = &[
-    "HTTPTargetConnection",
-    "URL",
-    "Path",
-    "LoadBalancer",
-    "Algorithm",
-    "Server",
-    "Server@name",
-    "IsFallback",
-    "Weight",
-    "MaxFailures",
-    "RetryEnabled",
-    "ServerUnhealthyResponse",
-    "ResponseCode",
-    "HealthMonitor",
-    "IsEnabled",
-    "IntervalInSec",
-    "HTTPMonitor",
-    "TCPMonitor",
-    "ConnectTimeoutInSec",
-    "SocketReadTimeoutInSec",
-    "Port",
-    "Verb",
-    "Header",
-    "Header@name",
-    "Payload",
-    "IsSSL",
-    "SuccessResponse",
-    "LocalTargetConnection",
-    "APIProxy",
-    "ProxyEndpoint",
-    "SSLInfo",
-    "Enabled",
-    "Enforce",
-    "TrustStore",
-    "ClientAuthEnabled",
-    "KeyStore",
-    "KeyAlias",
-    "IgnoreValidationErrors",
-    "Ciphers",
-    "Cipher",
-    "Protocols",
-    "Protocol",
-    "CommonName",
-    "CommonName@wildcardMatch",
-    "UseTargetServerSSLInfo",
-];
-
-/// The `<HTTPTargetConnection>` properties the runtime applies.
-const TARGET_PROPERTIES: &[&str] = &[
-    "connect.timeout.millis",
-    "io.timeout.millis",
-    "success.codes",
-    "target.copy.pathsuffix",
-    "target.copy.queryparams",
-    "keepalive.timeout.millis",
-    "request.retain.headers",
-    "request.retain.headers.enabled",
-    "response.retain.headers",
-    "response.retain.headers.enabled",
-    "retain.queryparams",
-    "retain.queryparams.enabled",
-    "request.streaming.enabled",
-    "response.streaming.enabled",
-    "response.payload.parse.limit",
-    "allow.tls.session.resumption",
-    "use.proxy.host.header.with.target.uri",
-    "ignore.allow.header.for.405",
-    "compression.algorithm",
-    "supports.http11",
-    "use.proxy",
-    "use.proxy.tunneling",
-];
-
-/// The documented `<HTTPProxyConnection>` properties the runtime does not
-/// apply; names outside Apigee's endpoint properties reference are not judged.
-const PROXY_UNAPPLIED: &[&str] = &[
-    "compression.algorithm",
-    "HTTPHeader.allowDuplicates",
-    "HTTPHeader.multiValued",
-    "request.queryparams.ignore.content.type.charset",
-];
 
 fn property_names<'a>(endpoint: &'a Element, parent: &str) -> impl Iterator<Item = &'a str> {
     let connection = endpoint.child(parent);
@@ -167,24 +49,32 @@ fn ignored(doc: &Document) -> Vec<String> {
     found
 }
 
+/// Why a target endpoint cannot be deployed: an `<Authentication>` the
+/// runtime refuses (Google tokens, or an incomplete `<AwsSigV4>`).
+fn refused(doc: &Document) -> Option<String> {
+    let connection = doc.element.child("HTTPTargetConnection");
+    let authentication = connection.and_then(|c| c.child("Authentication"))?;
+    AwsSigV4::parse_authentication(authentication).err()
+}
+
 fn finding(bundle: &Bundle, doc: &Document) -> Finding {
     let root = format!("{}/", bundle.kind().dir());
     let ignored = ignored(doc);
-    let status = match ignored.is_empty() {
-        true => Status::Supported,
-        false => Status::Partial,
+    let (status, notes) = match (refused(doc), ignored.is_empty()) {
+        (Some(reason), _) => (Status::Unsupported, vec![reason]),
+        (None, true) => (Status::Supported, Vec::new()),
+        (None, false) => {
+            let note = format!("not read by this gateway: {}", ignored.join(", "));
+            (Status::Partial, vec![note])
+        }
     };
-    let note = format!("not read by this gateway: {}", ignored.join(", "));
     Finding {
         section: Section::Endpoints,
         name: doc.path.trim_start_matches(&root).to_string(),
         label: label(doc),
         file: doc.path.clone(),
         status,
-        notes: (status == Status::Partial)
-            .then_some(note)
-            .into_iter()
-            .collect(),
+        notes,
     }
 }
 

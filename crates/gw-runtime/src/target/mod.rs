@@ -2,6 +2,7 @@
 
 /// The load-balancing algorithms, shared with ServiceCallout.
 pub use gw_domain::balancer;
+mod balanced;
 pub mod client;
 mod codes;
 mod compression;

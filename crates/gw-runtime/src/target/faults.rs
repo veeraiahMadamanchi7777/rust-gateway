@@ -35,6 +35,14 @@ fn handshake_failed(reason: &str) -> Fault {
     Fault::new("SslHandshakeFailed", &code, 503, &message)
 }
 
+/// `<AwsSigV4>` found no credential where it was told to look; the
+/// reason names the variable, never a value. Gateway-only.
+pub fn credentials_missing(reason: &str) -> Fault {
+    let name = "AwsSigV4CredentialsMissing";
+    let message = format!("AWS Signature Version 4: {reason}");
+    Fault::new(name, &format!("{PREFIX}.{name}"), 500, &message)
+}
+
 pub fn error_response(status: u16) -> Fault {
     let message = format!("The backend answered with status {status}");
     let code = format!("{PREFIX}.ErrorResponseCode");

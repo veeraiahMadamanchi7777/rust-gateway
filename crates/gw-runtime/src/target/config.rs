@@ -1,10 +1,12 @@
 //! Reads `<HTTPTargetConnection>`: URL or LoadBalancer, Path, SSLInfo,
-//! Properties and HealthMonitor.
+//! Properties, HealthMonitor and the gateway-only
+//! `<Authentication><AwsSigV4>`.
 
 use super::pool::Pool;
 use super::properties::TargetProperties;
 use super::{health, pool_config, TargetContext};
 use gw_core::Element;
+use gw_domain::sigv4::AwsSigV4;
 use gw_domain::SslInfo;
 use gw_expr::Template;
 use std::sync::Arc;
@@ -21,6 +23,8 @@ pub struct HttpTarget {
     pub properties: TargetProperties,
     /// The endpoint's own `<SSLInfo>`; a target server's comes first.
     pub ssl: Option<Arc<SslInfo>>,
+    /// `<Authentication><AwsSigV4>`: sign each attempt last.
+    pub sigv4: Option<Arc<AwsSigV4>>,
 }
 
 fn template(text: &str) -> Result<Template, String> {
@@ -43,14 +47,31 @@ fn upstream(connection: &Element, targets: &TargetContext) -> Result<Upstream, S
     Ok(Upstream::Url(template(url)?))
 }
 
+/// `<Authentication>`, which this gateway reads only as `<AwsSigV4>`. The
+/// signature covers the body's hash, so the body cannot be streamed.
+fn sigv4(connection: &Element, properties: &TargetProperties) -> Result<Option<AwsSigV4>, String> {
+    let Some(authentication) = connection.child("Authentication") else {
+        return Ok(None);
+    };
+    let parsed = AwsSigV4::parse_authentication(authentication)?;
+    if properties.request_streaming {
+        let problem = "request.streaming.enabled cannot be used with <AwsSigV4>: \
+                       the signature covers the whole body";
+        return Err(format!("<HTTPTargetConnection>: {problem}"));
+    }
+    Ok(Some(parsed))
+}
+
 pub fn parse(connection: &Element, targets: &TargetContext) -> Result<HttpTarget, String> {
     let ssl = connection
         .child("SSLInfo")
         .map(SslInfo::parse)
         .transpose()?;
+    let properties = TargetProperties::parse(connection)?;
     Ok(HttpTarget {
+        sigv4: sigv4(connection, &properties)?.map(Arc::new),
         upstream: upstream(connection, targets)?,
-        properties: TargetProperties::parse(connection)?,
+        properties,
         ssl: ssl.map(Arc::new),
     })
 }
@@ -62,6 +83,7 @@ impl HttpTarget {
             upstream: Upstream::Url(template(url)?),
             properties: TargetProperties::defaults(),
             ssl: None,
+            sigv4: None,
         })
     }
 

@@ -2,6 +2,7 @@
 //! gateway runs as it is, runs in part, or cannot run. The rules are in
 //! `docs/design/MIGRATION.md`.
 
+mod endpoint_tables;
 mod endpoints;
 mod files;
 mod lines;

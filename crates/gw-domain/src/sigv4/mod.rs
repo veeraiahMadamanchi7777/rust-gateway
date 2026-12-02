@@ -8,11 +8,15 @@
 //! query-string (presigned URL) form is not built.
 
 mod canonical;
+mod element;
 mod encode;
 mod key;
+mod resolve;
 mod time;
 
+pub use element::{AwsSigV4, CredentialSource, Setting};
 pub use key::sha256_hex;
+pub use resolve::{process_environment, Environment, Resolved};
 pub use time::amz_date;
 
 use gw_core::Headers;
