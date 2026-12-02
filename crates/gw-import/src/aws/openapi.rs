@@ -34,6 +34,7 @@ pub fn read(index: usize, doc: &Value, cx: &mut Reading) {
         "servers",
         "security",
         "components",
+        "externalDocs",
     ]);
     fields.defaults(&[("x-amazon-apigateway-api-key-source", "HEADER")]);
     fields.covered(&["x-amazon-apigateway-importexport-version"]);

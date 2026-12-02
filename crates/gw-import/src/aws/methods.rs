@@ -63,26 +63,34 @@ impl Method<'_> {
     }
 }
 
+/// The method's authorization checks as plugins.
+fn checks(method: &Method, fields: &mut Fields, cx: &Reading) -> Result<Vec<Plugin>, String> {
+    super::security::legacy(fields.value("x-amazon-apigateway-auth"))?;
+    let security = fields.value("security");
+    let security = security.unwrap_or(method.api.security.clone());
+    let checks = super::security::plugins(&security, method.api, cx)?;
+    let plugin = |(name, config): (String, Value)| method.plugin(&name, "authorization", config);
+    Ok(checks.into_iter().map(plugin).collect())
+}
+
 /// The method's integration and its plugins (authorization first);
-/// why not when either cannot be translated.
+/// why not when either cannot be translated (both reasons when neither).
 fn read_method(
     method: &Method,
     fields: &mut Fields,
     cx: &Reading,
 ) -> Result<(integration::Read, Vec<Plugin>), String> {
-    let mut read = integration_of(method, fields)?;
+    let (read, checks) = (integration_of(method, fields), checks(method, fields, cx));
+    let (mut read, mut plugins) = match (read, checks) {
+        (Ok(read), Ok(checks)) => (read, checks),
+        (Err(first), Err(second)) => return Err(format!("{first}; and {second}")),
+        (Err(reason), _) | (_, Err(reason)) => return Err(reason),
+    };
     if method.verb == "OPTIONS" && read.kind == "mock" {
         if let Some(cors) = super::cors::from_mock(&read.config) {
             (read.kind, read.config) = ("cors".into(), cors);
         }
     }
-    let security = fields.value("security");
-    let security = security.unwrap_or(method.api.security.clone());
-    let checks = super::security::plugins(&security, method.api, cx)?;
-    let mut plugins: Vec<Plugin> = checks
-        .into_iter()
-        .map(|(name, config)| method.plugin(&name, "authorization", config))
-        .collect();
     let config = std::mem::take(&mut read.config);
     plugins.push(method.plugin(&read.kind, "integration", config));
     Ok((read, plugins))

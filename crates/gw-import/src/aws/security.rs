@@ -66,6 +66,24 @@ fn scheme(
     }
 }
 
+/// The older `x-amazon-apigateway-auth` of a method: `NONE`, or
+/// `AWS_IAM`, which is not translated.
+pub fn legacy(auth: Option<Value>) -> Result<(), String> {
+    let kind = auth.as_ref().and_then(|a| a["type"].as_str());
+    match kind.map(str::to_lowercase).as_deref() {
+        None | Some("none") => Ok(()),
+        Some("aws_iam") => Err(
+            "its `x-amazon-apigateway-auth` is AWS_IAM (callers sign with \
+                                SigV4), which is not translated: callers must authenticate \
+                                another way"
+                .into(),
+        ),
+        Some(other) => Err(format!(
+            "its `x-amazon-apigateway-auth` `{other}` is not translated"
+        )),
+    }
+}
+
 /// The plugins a method's security requirement asks for.
 pub fn plugins(security: &Value, api: &ApiSeen, cx: &Reading) -> Result<Vec<Wanted>, String> {
     let requirements = security.as_array().cloned().unwrap_or_default();

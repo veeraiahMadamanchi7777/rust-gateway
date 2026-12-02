@@ -1,5 +1,5 @@
 //! The AWS API Gateway kit: exported files only, it never calls AWS.
-//! An OpenAPI 3.0 export with the `x-amazon-apigateway-*` extensions per
+//! An OpenAPI 3.0 or Swagger 2.0 export with the `x-amazon-apigateway-*` extensions per
 //! API (`aws apigateway get-export --export-type oas30 --parameters
 //! extensions=integrations,authorizers`, or `aws apigatewayv2
 //! export-api`), YAML or JSON, or the definitions inside CloudFormation
@@ -24,6 +24,8 @@ mod security;
 mod server;
 mod stage_vars;
 mod stages;
+mod swagger;
+mod swagger_params;
 mod template;
 mod template_props;
 mod uri;

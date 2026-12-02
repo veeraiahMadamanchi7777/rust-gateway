@@ -54,13 +54,16 @@ fn cli_kind(doc: &Value) -> Option<&'static str> {
 }
 
 /// An OpenAPI definition, kept; an export of another version refused.
-fn openapi(found: Definition, sorted: &mut Sorted) -> Result<bool, String> {
+fn openapi(mut found: Definition, sorted: &mut Sorted) -> Result<bool, String> {
     let file = &found.file;
-    if found.doc.get("swagger").is_some() {
-        return Err(format!(
-            "`{file}` is a Swagger 2.0 export; export the API as OpenAPI 3.0 \
-             (`--export-type oas30`)"
-        ));
+    if let Some(version) = found.doc.get("swagger") {
+        let version = version.as_str().map_or(version.to_string(), str::to_string);
+        if version != "2.0" {
+            return Err(format!(
+                "`{file}` is Swagger {version}; 2.0 and OpenAPI 3.0 are read"
+            ));
+        }
+        found.doc = super::swagger::to_openapi(&found.doc);
     }
     let Some(version) = found.doc.get("openapi") else {
         return Ok(false);
@@ -80,7 +83,8 @@ fn template(file: &str, doc: &Value, sorted: &mut Sorted) -> Result<(), String> 
             Ok(definition) => {
                 if !openapi(definition.clone(), sorted)? {
                     let name = definition.name.unwrap_or_default();
-                    let why = "its definition is neither OpenAPI 3.0 nor Swagger 2.0";
+                    let why = "its definition is neither OpenAPI 3.0 nor Swagger 2.0 (no \
+                               `openapi` or `swagger` field)";
                     sorted.missing.push((name, why.into()));
                 }
             }
