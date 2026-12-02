@@ -165,11 +165,11 @@ Feature: import aws translates resources and methods into conditional flows
 
   # AWS: docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-export-api.html
   @assumed
-  # Assumed: AWS docs not reachable from the build environment; an export is an OpenAPI 3.0 document
-  Scenario: A file that is not an OpenAPI document is refused
+  # Assumed: AWS docs not reachable from the build environment; an export is an OpenAPI 3.0 or a Swagger 2.0 document (Swagger 2.0 is read since the kit was run over real definitions: import_aws_swagger.feature)
+  Scenario: A Swagger document of a version other than 2.0 is refused
     Given this AWS export:
       """
-      swagger: "2.0"
+      swagger: "1.2"
       info: {title: old, version: "1"}
       paths: {}
       """

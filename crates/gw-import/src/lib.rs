@@ -126,24 +126,28 @@ fn documents(files: &[(String, String)]) -> Result<Vec<(String, Value)>, String>
     Ok(found)
 }
 
-fn read(kind: Kind, files: &[(String, String)]) -> Result<(Export, Report), String> {
+/// The export read, and the files the reader writes itself (AWS: the
+/// definitions request validators check, under `resources/oas`).
+fn read(kind: Kind, files: &[(String, String)]) -> Result<(Export, Report, Files), String> {
     if kind == Kind::Mulesoft {
-        return mulesoft::read(&documents(files)?);
+        let (export, report) = mulesoft::read(&documents(files)?)?;
+        return Ok((export, report, Files::new()));
     }
     if kind == Kind::Aws {
         let docs = files
             .iter()
-            .map(|(name, text)| Ok((name.clone(), parse(text)?)));
+            .map(|(name, text)| Ok((name.clone(), aws::parse(text)?)));
         return aws::read(&docs.collect::<Result<Vec<_>, String>>()?);
     }
     let [(_, text)] = files else {
         return Err(format!("a {} export is one file", kind.title()));
     };
     let doc = parse(text)?;
-    match kind {
-        Kind::Generic => generic::read(&doc),
-        _ => kong::read(&doc),
-    }
+    let (export, report) = match kind {
+        Kind::Generic => generic::read(&doc)?,
+        _ => kong::read(&doc)?,
+    };
+    Ok((export, report, Files::new()))
 }
 
 /// Translate the export in `text`; `file` names it in the report.
@@ -153,7 +157,7 @@ pub fn import(kind: Kind, text: &str, file: &str, env: &str) -> Result<Import, S
 
 /// Translate an export of several files, `(name, text)` each.
 pub fn import_files(kind: Kind, files: &[(String, String)], env: &str) -> Result<Import, String> {
-    let (mut export, mut report) = read(kind, files)?;
+    let (mut export, mut report, extra) = read(kind, files)?;
     let names: Vec<String> = files.iter().map(|(name, _)| format!("`{name}`")).collect();
     report.source = format!("{} export {}", kind.title(), names.join(", "));
     let plugins = reachable(&export, &mut report);
@@ -162,8 +166,19 @@ pub fn import_files(kind: Kind, files: &[(String, String)], env: &str) -> Result
     let source = report.source.clone();
     let mut records = std::mem::take(&mut export.records);
     records.extend(outcome.records);
-    let emitted = emit::emit(&export, &placement, records, &source, env);
+    let mut emitted = emit::emit(&export, &placement, records, &source, env);
     report.secrets += emitted.secrets;
+    let bundled = |path: &String| {
+        emitted
+            .bundles
+            .iter()
+            .any(|b| path.starts_with(&format!("{b}/")))
+    };
+    let extra: Files = extra
+        .into_iter()
+        .filter(|(path, _)| bundled(path))
+        .collect();
+    emitted.files.extend(extra);
     Ok(Import {
         files: emitted.files,
         report,

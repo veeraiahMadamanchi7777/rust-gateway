@@ -4,7 +4,7 @@
 /// segment, a greedy `{proxy+}` becomes `**`, and an HTTP API's
 /// `$default` route takes every path.
 pub fn pattern(resource: &str) -> String {
-    if resource == "/$default" {
+    if resource == "/$default" || resource == "$default" {
         return "/**".into();
     }
     let segment = |s: &str| match s.ends_with("+}") {

@@ -47,7 +47,7 @@ pub fn destination(uri: &str, resource: &str) -> Result<(Destination, Vec<String
     if !uri.starts_with("http://") && !uri.starts_with("https://") {
         return Err(format!("the integration URI `{uri}` is not an http(s) URL"));
     }
-    if resource == "/$default" || resource == "/" {
+    if resource == "/$default" || resource == "$default" || resource == "/" {
         let url = uri.trim_end_matches('/').to_string();
         return Ok((Destination::Url(url), Vec::new()));
     }

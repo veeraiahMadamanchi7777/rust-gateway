@@ -19,6 +19,7 @@ fn specific(kind: &str) -> Option<(&'static str, &'static str)> {
         "THROTTLED" => ("fault.name = \"SpikeArrestViolation\"", "429"),
         "QUOTA_EXCEEDED" => ("fault.name = \"QuotaViolation\"", "429"),
         "INVALID_API_KEY" => ("fault.name = \"InvalidApiKey\"", "403"),
+        "BAD_REQUEST_BODY" | "BAD_REQUEST_PARAMETERS" => (VALIDATION, "400"),
         _ => return None,
     })
 }
@@ -31,6 +32,13 @@ fn default_range(kind: &str) -> Option<&'static str> {
     }
 }
 
+/// Any failure of a request validator's OASValidation step.
+const VALIDATION: &str = "fault.subcategory = \"OASValidationFailure\"";
+
+const EITHER: &str = "the gateway does not tell a body failure from a parameter failure: \
+                      BAD_REQUEST_BODY and BAD_REQUEST_PARAMETERS both answer any failure of \
+                      the request validator";
+
 const NOT_BACKEND: &str = "fault.name != \"ErrorResponseCode\"";
 
 fn plugin(api: &str, kind: &str, response: &Value, condition: String) -> Plugin {
@@ -39,6 +47,9 @@ fn plugin(api: &str, kind: &str, response: &Value, condition: String) -> Plugin 
         _ => json!({}),
     };
     config["condition"] = json!(format!("({condition}) and {NOT_BACKEND}"));
+    if kind.starts_with("BAD_REQUEST_") {
+        config["differences"] = json!([EITHER]);
+    }
     if let Some((_, status)) = specific(kind) {
         if config.get("statusCode").is_none() {
             config["statusCode"] = json!(status);
