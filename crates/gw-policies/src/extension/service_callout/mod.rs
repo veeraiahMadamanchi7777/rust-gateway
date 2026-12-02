@@ -14,6 +14,7 @@ use call::Call;
 use config::Connection;
 use faults::*;
 use gw_core::{ConfigError, Fault, Message, MessageContext, Policy, PolicyDef, Variables};
+use gw_domain::sigv4::{process_environment, Resolved};
 use gw_kit::{ElementReader, MessageMutator, MessageRef, Refusal};
 use std::sync::Arc;
 
@@ -76,8 +77,19 @@ impl ServiceCallout {
         Ok(self.request.get(ctx).cloned().unwrap_or_default())
     }
 
+    /// The `<AwsSigV4>` credentials, read before the call is made.
+    fn signing(&self, ctx: &MessageContext) -> Result<Option<Resolved>, Failure> {
+        let Some(sigv4) = &self.connection.sigv4 else {
+            return Ok(None);
+        };
+        let resolved = sigv4.resolve(ctx, &process_environment);
+        let missing = |reason: String| AWS_SIGV4_CREDENTIALS_MISSING.with(&[&reason]);
+        resolved.map(Some).map_err(missing)
+    }
+
     async fn call(&self, ctx: &mut MessageContext) -> Result<(), Failure> {
         let message = self.build_request(ctx)?;
+        let signing = self.signing(ctx)?;
         let request = (&message, self.ignore_unresolved);
         let destination = route::destination(&self.connection, &self.name, ctx, request).await;
         let destination = destination.map_err(failed)?;
@@ -89,6 +101,7 @@ impl ServiceCallout {
             destination,
             message,
             timeout: self.connection.timeout,
+            signing,
         };
         let Some(variable) = &self.response else {
             // No <Response>: the flow does not wait and never learns how

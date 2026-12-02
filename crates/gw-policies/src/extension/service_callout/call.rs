@@ -4,6 +4,7 @@
 use super::balancer::Balancer;
 use gw_core::ports::{ConnectOptions, Exchange, LocalProxy, OutboundRequest, TlsOptions};
 use gw_core::{Message, Services};
+use gw_domain::sigv4::Resolved;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -27,6 +28,8 @@ pub struct Call {
     pub destination: Destination,
     pub message: Message,
     pub timeout: Duration,
+    /// `<AwsSigV4>` with its credentials: each attempt is signed as sent.
+    pub signing: Option<Resolved>,
 }
 
 /// The base URL followed by the request message's path and query.
@@ -55,6 +58,22 @@ async fn local(services: &Services, proxy: &LocalProxy, call: Call) -> Result<Me
     reply.map_err(|fault| fault.message)
 }
 
+/// The request for one attempt, signed for its URL when it must be.
+fn signed(
+    message: &Message,
+    signing: Option<&Resolved>,
+    services: &Services,
+    url: &str,
+) -> Message {
+    let mut message = message.clone();
+    if let Some(signing) = signing {
+        let now = services.clock.now();
+        let headers = &mut message.headers;
+        signing.sign(&message.verb, url, headers, &message.body, now);
+    }
+    message
+}
+
 impl Call {
     /// Send the request; with a load balancer, the next server is tried
     /// when one cannot be reached. The error is a reason, as text.
@@ -68,10 +87,16 @@ impl Call {
         };
         let mut last = "no target server is available".to_string();
         for attempt in attempts {
+            let message = signed(
+                &self.message,
+                self.signing.as_ref(),
+                &services,
+                &attempt.url,
+            );
             let exchange = Exchange {
                 request: OutboundRequest {
                     url: attempt.url,
-                    message: self.message.clone(),
+                    message,
                     timeout: self.timeout,
                 },
                 options: ConnectOptions {

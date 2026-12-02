@@ -150,9 +150,8 @@ impl HttpTarget {
 /// with `<AwsSigV4>` cannot stream its request.
 fn sign(call: &Call<'_>, signing: &Resolved, url: &str, message: &mut Message) {
     let now = call.env.services.clock.now();
-    let (verb, body) = (message.verb.clone(), std::mem::take(&mut message.body));
-    signing.sign(&verb, url, &mut message.headers, &body, now);
-    message.body = body;
+    let headers = &mut message.headers;
+    signing.sign(&message.verb, url, headers, &message.body, now);
 }
 
 /// Whether the client's request was HTTP/1.0 (`request.version`).

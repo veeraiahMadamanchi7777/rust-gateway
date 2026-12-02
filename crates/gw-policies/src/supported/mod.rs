@@ -22,6 +22,7 @@ mod jwt;
 mod mediation;
 mod oauth;
 mod security;
+mod service_callout;
 mod traffic;
 mod validation;
 mod xml_security;
