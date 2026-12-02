@@ -674,20 +674,6 @@ Feature: AccessEntity loads an entity profile into AccessEntity.{policy_name}
       And the deployment error mentions "entity type `authorizationcode` is not supported by this gateway"
 
     @gateway-only
-    Scenario: The appgroupname entity type is refused
-      Given this policy XML:
-        """
-        <AccessEntity name="GetProfile">
-          <EntityType value="appgroupname"/>
-          <EntityIdentifier ref="request.queryparam.id" type="appgroupname"/>
-        </AccessEntity>
-        """
-      And a proxy "profiles" with base path "/profiles" that runs "GetProfile" on the request
-      When I deploy the inline bundle to "test"
-      Then the deployment is refused
-      And the deployment error mentions "entity type `appgroupname` is not supported by this gateway"
-
-    @gateway-only
     Scenario: The consumerkey_scope entity type is refused
       Given this policy XML:
         """
@@ -729,21 +715,6 @@ Feature: AccessEntity loads an entity profile into AccessEntity.{policy_name}
       When I deploy the inline bundle to "test"
       Then the deployment is refused
       And the deployment error mentions "entity type `verifier` is not supported by this gateway"
-
-    @gateway-only
-    Scenario: The appgroupname secondary identifier is refused
-      Given this policy XML:
-        """
-        <AccessEntity name="GetProfile">
-          <EntityType value="app"/>
-          <EntityIdentifier ref="request.queryparam.id" type="appname"/>
-          <SecondaryIdentifier ref="request.queryparam.second" type="appgroupname"/>
-        </AccessEntity>
-        """
-      And a proxy "profiles" with base path "/profiles" that runs "GetProfile" on the request
-      When I deploy the inline bundle to "test"
-      Then the deployment is refused
-      And the deployment error mentions "identifier type `appgroupname` is not supported by this gateway"
 
     @gateway-only
     Scenario: The Identifiers element, for several entities at once, is refused

@@ -17,7 +17,7 @@ const PRODUCT_BY_APP_NAME: &[&str] = &[
     "appgroupname",
 ];
 
-const TABLE: [Row; 12] = [
+const TABLE: [Row; 15] = [
     ("apiproduct", "appid", &["apiresource"]),
     ("apiproduct", "apiproductname", &[]),
     ("apiproduct", "appname", PRODUCT_BY_APP_NAME),
@@ -25,6 +25,9 @@ const TABLE: [Row; 12] = [
     ("app", "appid", &[]),
     ("app", "appname", BY_APP_NAME),
     ("app", "consumerkey", &[]),
+    ("appgroupname", "appid", &[]),
+    ("appgroupname", "appgroupname", &[]),
+    ("appgroupname", "consumerkey", &[]),
     ("consumerkey", "consumerkey", &[]),
     ("developer", "appid", &[]),
     ("developer", "consumerkey", &[]),
@@ -32,13 +35,10 @@ const TABLE: [Row; 12] = [
     ("developer", "developerid", &[]),
 ];
 
-/// In Apigee's table, but there is nothing here to load them from (app
-/// groups, OAuth 1.0a tokens, authorization codes), or the page gives no
-/// profile to follow (`consumerkey_scope`). `appgroup` is the name the
-/// page's prose uses for the `appgroupname` row.
-const UNAVAILABLE: [&str; 6] = [
-    "appgroup",
-    "appgroupname",
+/// In Apigee's table, but there is nothing here to load them from (OAuth
+/// 1.0a tokens, authorization codes), or the page gives no profile to
+/// follow (`consumerkey_scope`).
+const UNAVAILABLE: [&str; 4] = [
     "authorizationcode",
     "consumerkey_scope",
     "requesttoken",
@@ -51,6 +51,12 @@ pub fn entity_type(reader: &ElementReader<'_>, policy: &str) -> Result<&'static 
         return Err(reader.error("EntityType", "is required"));
     };
     let kind = element.attr("value").unwrap_or_default();
+    // The page's prose calls the `appgroupname` row "AppGroup entities".
+    let kind = if kind == "appgroup" {
+        "appgroupname"
+    } else {
+        kind
+    };
     if let Some((entity, ..)) = TABLE.iter().find(|(entity, ..)| *entity == kind) {
         return Ok(entity);
     }
@@ -82,10 +88,6 @@ pub fn check_identifiers(
     if !secondaries.contains(&secondary) {
         let problem = format!("type `{secondary}` cannot be used with `{primary}` for `{entity}`");
         return Err(reader.error("SecondaryIdentifier", &problem));
-    }
-    if secondary == "appgroupname" {
-        let problem = "identifier type `appgroupname` is not supported by this gateway";
-        return Err(reader.error("SecondaryIdentifier", problem));
     }
     Ok(())
 }

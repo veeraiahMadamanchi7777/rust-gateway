@@ -137,7 +137,6 @@ Run it as two sessions, traffic first.
 
 | # | Item | Where | Apigee page |
 |---|---|---|---|
-| C6 | AppGroup in AccessEntity (`appgroup` entity, `appgroupname` identifier); the keys are done (VerifyAPIKey, OAuthV2) | `mediation/access_entity`, `gw_domain::entities::AppGroup` | `api-platform/publish/organizing-client-app-ownership` |
 | C8 | AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets and `gw-kit`; AccessControl `IgnoreTrueClientIPHeader` is done) | `gw-kit/src/message/message_mutator/assign_variable.rs` | `reference/policies/assign-message-policy` |
 | C10 | JavaScript: IANA time zones in `crypto.dateFormat` (needs `gw-kit`; `<SSLInfo>` for `httpClient` and `apigee.edge.flowhook.name` are done) | `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |
 | C11 | The remaining `supported` tables written as paths (the matching takes path entries; MessageLogging and JavaScript are converted) | `crates/gw-policies/src/supported/` | MIGRATION.md |

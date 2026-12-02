@@ -82,6 +82,7 @@ impl AccessEntity {
             "developer" => directory.developer(ids).await,
             "app" => directory.app(ids).await,
             "apiproduct" => directory.product(ids).await,
+            "appgroupname" => directory.app_group(ids).await,
             _ => directory.credential(ids).await,
         }
     }

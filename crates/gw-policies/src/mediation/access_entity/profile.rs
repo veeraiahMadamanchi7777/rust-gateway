@@ -96,12 +96,27 @@ const PRODUCT: &[&[Field]] = &[
     ],
 ];
 
+/// Not shown on the page: the fields of the AppGroup REST resource, in
+/// the alphabetical order the other profiles use.
+const APP_GROUP: &[&[Field]] = &[&[
+    Text("AppGroupId", "appGroupId"),
+    Attributes,
+    Text("ChannelId", "channelId"),
+    Text("ChannelUri", "channelUri"),
+    Text("CreatedAt", "createdAt"),
+    Text("DisplayName", "displayName"),
+    Text("LastModifiedAt", "lastModifiedAt"),
+    Text("Organization", "organization"),
+    Text("Status", "status"),
+]];
+
 /// The XML root element of an entity type's profile.
 pub fn root(entity: &str) -> &'static str {
     match entity {
         "developer" => "Developer",
         "app" => "App",
         "apiproduct" => "ApiProduct",
+        "appgroupname" => "AppGroup",
         _ => "Credential",
     }
 }
@@ -115,6 +130,7 @@ pub fn render(entity: &str, record: &Json, as_json: bool) -> String {
         "developer" => (DEVELOPER, false),
         "app" => (APP, true),
         "apiproduct" => (PRODUCT, true),
+        "appgroupname" => (APP_GROUP, true),
         _ => (CREDENTIAL, false),
     };
     let mut out = String::new();

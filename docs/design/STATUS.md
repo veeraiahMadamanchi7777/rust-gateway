@@ -199,7 +199,7 @@ Policies
   what was measured is in `benches/README.md`.
 - XPath: the other axes, `id()` and `lang()` are refused when the
   policy is deployed.
-- AccessEntity: AppGroup, authorization code, request token, verifier and
+- AccessEntity: authorization code, request token, verifier and
   `consumerkey_scope` are refused by name.
 - ServiceCallout: Google `<Authentication>` is refused; properties other than
   `success.codes` are accepted without a report.

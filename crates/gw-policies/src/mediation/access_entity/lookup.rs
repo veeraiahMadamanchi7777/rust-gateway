@@ -32,6 +32,7 @@ fn app_matches(app: &Json, (kind, value): &Identifier) -> bool {
         "appid" => app["appId"] == value.as_str(),
         "appname" => app["name"] == value.as_str(),
         "developerid" => app["developerId"] == value.as_str(),
+        "appgroupname" => app["appGroup"] == value.as_str(),
         "consumerkey" => has_key(app, value),
         // Narrows the products of an app, not the apps.
         "apiresource" => true,
@@ -109,6 +110,28 @@ impl Directory<'_> {
         }
         let matches = |app: &Json| resolved.iter().all(|id| app_matches(app, id));
         Ok(candidates.into_iter().find(matches))
+    }
+
+    /// The AppGroup named, or the AppGroup of the app the identifier
+    /// finds. Its apps are kept in the record but not shown.
+    pub async fn app_group(&self, ids: &[Identifier]) -> StoreResult<Option<Json>> {
+        let name = match value_of(ids, "appgroupname") {
+            Some(name) => Some(name.to_string()),
+            None => self.app(ids).await?.and_then(|app| {
+                let group = app["appGroup"].as_str().filter(|g| !g.is_empty());
+                group.map(str::to_string)
+            }),
+        };
+        let Some(name) = name else {
+            return Ok(None);
+        };
+        let group = self.load(EntityKind::AppGroup, &name).await?;
+        Ok(group.map(|mut group| {
+            if let Some(fields) = group.as_object_mut() {
+                fields.remove("apps");
+            }
+            group
+        }))
     }
 
     pub async fn developer(&self, ids: &[Identifier]) -> StoreResult<Option<Json>> {

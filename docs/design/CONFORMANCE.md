@@ -856,14 +856,14 @@ Generated from the scenarios: one row per scenario, titled by the behaviour it p
 | An identifier type the page does not list for the entity type is refused by name | covered (gateway-only): `access_entity.feature` |
 | A secondary identifier the page does not list for the identifier is refused by name | covered (gateway-only): `access_entity.feature` |
 | The authorizationcode entity type is refused | covered (gateway-only): `access_entity.feature` |
-| The appgroupname entity type is refused | covered (gateway-only): `access_entity.feature` |
+| The `appgroupname` entity type (`appgroup` too, the page's prose name), found by `appgroupname`, `appid` or `consumerkey`; profile rooted at `<AppGroup name="...">` with the REST resource's fields | covered: `access_entity_appgroup.feature` (profile shape @assumed) |
 | The consumerkey_scope entity type is refused | covered (gateway-only): `access_entity.feature` |
 | The requesttoken entity type is refused | covered (gateway-only): `access_entity.feature` |
 | The verifier entity type is refused | covered (gateway-only): `access_entity.feature` |
-| The appgroupname secondary identifier is refused | covered (gateway-only): `access_entity.feature` |
+| The `appgroupname` secondary identifier with `appname` | covered: `access_entity_appgroup.feature` |
 | The Identifiers element, for several entities at once, is refused | covered (gateway-only): `access_entity.feature` |
 | migrate-check reports a policy the gateway supports in full | covered (gateway-only): `access_entity.feature` |
-| Entity types `appgroup`, `authorizationcode`, `consumerkey_scope`, `requesttoken`, `verifier` | not-supported: refused at deployment by name (the gateway has no such records) |
+| Entity types `authorizationcode`, `consumerkey_scope`, `requesttoken`, `verifier` | not-supported: refused at deployment by name (the gateway has no such records) |
 | `<OutputFormat>JSON</OutputFormat>` (hybrid only) | covered (assumed): the JSON shape is not on the page |
 | `InvalidEntityType` deployment error | covered: `access_entity.feature` |
 
