@@ -22,14 +22,14 @@ async fn copy_fills_a_new_named_request_from_the_request() {
 async fn an_empty_copy_copies_everything() {
     let mut ctx = ctx();
     ctx.in_response = true;
-    ctx.response = Message::response(200);
-    ctx.response.headers.set("X-Old", "1");
+    ctx.set_response(Message::response(200));
+    ctx.response_mut().headers.set("X-Old", "1");
     let mut second = Message::response(404);
     second.headers.set("X-New", "2");
     second.body = b"gone".to_vec();
     ctx.messages.insert("secondResponse".into(), second.clone());
     am("copy_all").execute(&mut ctx).await.unwrap();
-    assert_eq!(ctx.response, second);
+    assert_eq!(ctx.response(), &second);
 }
 
 #[tokio::test]

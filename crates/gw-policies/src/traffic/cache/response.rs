@@ -98,7 +98,7 @@ impl ResponseCache {
         };
         match entry::decode(&bytes) {
             Some(response) => {
-                ctx.response = response;
+                ctx.set_response(response);
                 ctx.set(&self.var("cachehit"), true);
                 ctx.respond_now();
             }
@@ -108,19 +108,19 @@ impl ResponseCache {
 
     async fn on_response(&self, ctx: &mut MessageContext, services: &Services) {
         let served_from_cache = ctx.get(&self.var("cachehit")) == Some(Value::Bool(true));
-        let success = (200..=205).contains(&ctx.response.status);
+        let success = (200..=205).contains(&ctx.response().status);
         let skip = self
             .skip_population
             .as_ref()
             .is_some_and(|c| c.evaluate(ctx));
-        let too_big = ctx.response.body.len() > MAX_BODY;
+        let too_big = ctx.response().body.len() > MAX_BODY;
         if served_from_cache || skip || too_big || (self.exclude_errors && !success) {
             return;
         }
         let now = services.clock.now();
         let mut ttl = self.expiry.ttl(ctx, now);
         if self.use_response_headers {
-            ttl = header_ttl(&ctx.response, now).map_or(ttl, |limit| ttl.min(limit));
+            ttl = header_ttl(ctx.response(), now).map_or(ttl, |limit| ttl.min(limit));
         }
         let key = self.key(ctx, services);
         if key.len() > MAX_KEY {
@@ -129,7 +129,7 @@ impl ResponseCache {
         // A response that cannot be stored is still sent to the client.
         let _ = services
             .cache
-            .put(&key, entry::encode(&ctx.response), ttl)
+            .put(&key, entry::encode(ctx.response()), ttl)
             .await;
     }
 }

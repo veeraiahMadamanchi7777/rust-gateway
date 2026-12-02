@@ -95,7 +95,7 @@ impl Flights {
     /// The backend answered; how long it took, when its sending was seen.
     pub fn target_answered(&self, ctx: &MessageContext) -> Option<Duration> {
         self.with(ctx, |flight, now, _| {
-            flight.target_status = Some(ctx.response.status);
+            flight.target_status = Some(ctx.response().status);
             let sent = flight.sent.take()?;
             flight.target = Some((sent, now));
             flight.last = now;

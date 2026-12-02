@@ -72,7 +72,7 @@ async fn without_generate_response_the_token_is_in_flow_variables() {
         .execute(&mut ctx)
         .await
         .unwrap();
-    assert_eq!(ctx.response.status, 0, "no response is generated");
+    assert_eq!(ctx.response().status, 0, "no response is generated");
     let token = |name: &str| text(&ctx, &format!("oauthv2accesstoken.OA-Quiet.{name}"));
     assert!(token("access_token").is_some());
     assert_eq!(token("expires_in").as_deref(), Some("1799"));

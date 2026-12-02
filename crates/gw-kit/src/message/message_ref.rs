@@ -49,7 +49,7 @@ impl MessageRef {
     pub fn get<'a>(&self, ctx: &'a MessageContext) -> Option<&'a Message> {
         match self {
             MessageRef::Request => Some(&ctx.request),
-            MessageRef::Response => response_exists(ctx).then_some(&ctx.response),
+            MessageRef::Response => response_exists(ctx).then_some(ctx.response()),
             MessageRef::Message => Some(ctx.current_message()),
             MessageRef::Named(name) => ctx.messages.get(name),
         }
@@ -58,9 +58,9 @@ impl MessageRef {
     pub fn get_mut<'a>(&self, ctx: &'a mut MessageContext) -> Option<&'a mut Message> {
         match self {
             MessageRef::Request => Some(&mut ctx.request),
-            MessageRef::Response if response_exists(ctx) => Some(&mut ctx.response),
+            MessageRef::Response if response_exists(ctx) => Some(ctx.response_mut()),
             MessageRef::Response => None,
-            MessageRef::Message if ctx.in_response => Some(&mut ctx.response),
+            MessageRef::Message if ctx.in_response => Some(ctx.response_mut()),
             MessageRef::Message => Some(&mut ctx.request),
             MessageRef::Named(name) => ctx.messages.get_mut(name),
         }
@@ -70,8 +70,8 @@ impl MessageRef {
     pub fn put(&self, ctx: &mut MessageContext, message: Message) {
         match self {
             MessageRef::Request => ctx.request = message,
-            MessageRef::Response => ctx.response = message,
-            MessageRef::Message if ctx.in_response => ctx.response = message,
+            MessageRef::Response => ctx.set_response(message),
+            MessageRef::Message if ctx.in_response => ctx.set_response(message),
             MessageRef::Message => ctx.request = message,
             MessageRef::Named(name) => {
                 ctx.messages.insert(name.clone(), message);
@@ -83,5 +83,5 @@ impl MessageRef {
 /// The response exists in the response flow, or earlier once a policy
 /// has written it.
 fn response_exists(ctx: &MessageContext) -> bool {
-    ctx.in_response || ctx.response != Message::default()
+    ctx.in_response || ctx.has_response()
 }

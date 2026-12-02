@@ -33,7 +33,7 @@ fn headers_are_case_insensitive_and_multi_valued() {
 #[test]
 fn context_exposes_message_parts_as_flow_variables() {
     let mut ctx = MessageContext::new(request());
-    ctx.response.status = 503;
+    ctx.response_mut().status = 503;
     let text = |name: &str| ctx.get(name).map(|v| v.to_string());
     assert_eq!(text("request.verb").as_deref(), Some("GET"));
     assert_eq!(

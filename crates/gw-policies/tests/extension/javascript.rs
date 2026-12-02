@@ -62,16 +62,19 @@ async fn the_request_object_reads_and_changes_the_request() {
 #[tokio::test]
 async fn the_response_object_reads_and_changes_the_response() {
     let mut ctx = response_ctx(r#"{"count": 3}"#);
-    ctx.response.reason = "OK".into();
+    ctx.response_mut().reason = "OK".into();
     ctx.set("target.name", "default");
     js("response").execute(&mut ctx).await.unwrap();
     assert_eq!(var(&ctx, "seen.flow").as_deref(), Some("PROXY_RESP_FLOW"));
     assert_eq!(ctx.get("seen.status"), Some(Value::Int(200)));
     assert_eq!(var(&ctx, "seen.message").as_deref(), Some("OK"));
-    assert_eq!(ctx.response.content(), r#"{"count":3,"extra":true}"#);
-    assert_eq!(ctx.response.headers.get("X-Count"), Some("3"));
-    assert_eq!(ctx.response.status, 202);
-    assert_eq!(ctx.response.headers.get("X-Apigee-Target"), Some("default"));
+    assert_eq!(ctx.response().content(), r#"{"count":3,"extra":true}"#);
+    assert_eq!(ctx.response().headers.get("X-Count"), Some("3"));
+    assert_eq!(ctx.response().status, 202);
+    assert_eq!(
+        ctx.response().headers.get("X-Apigee-Target"),
+        Some("default")
+    );
 }
 
 #[tokio::test]

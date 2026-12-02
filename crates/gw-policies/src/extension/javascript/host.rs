@@ -88,7 +88,7 @@ impl Session {
             return done();
         }
         let message = match a {
-            "response" => &mut self.ctx.response,
+            "response" => self.ctx.response_mut(),
             _ => &mut self.ctx.request,
         };
         Ok(message_ops::dispatch(message, op, b, c))

@@ -78,14 +78,14 @@ pub async fn run(
     }
     let body = state.bodies.response.take();
     let mut ctx = state.ctx;
-    if ctx.response.status == 0 {
-        ctx.response.status = 200;
+    if ctx.response().status == 0 {
+        ctx.response_mut().status = 200;
     }
     for finalize in matched.env.response_hooks.iter() {
         finalize(&mut ctx);
     }
     Handled {
-        response: ctx.response.clone(),
+        response: ctx.response().clone(),
         body,
         after: Some(AfterSend::new(matched, ctx)),
     }

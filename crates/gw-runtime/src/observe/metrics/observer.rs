@@ -75,7 +75,7 @@ impl FlowObserver for MetricsObserver {
         let metrics = &self.metrics;
         metrics.in_flight.add(-1);
         let (env, proxy) = names(ctx);
-        let status = ctx.response.status.to_string();
+        let status = ctx.response().status.to_string();
         metrics.requests.with(&[&env, &proxy, &status]).inc();
         let seconds = metrics.request_seconds.with(&[&env, &proxy]);
         seconds.observe(times.total);

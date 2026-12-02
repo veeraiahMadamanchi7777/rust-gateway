@@ -34,14 +34,14 @@ pub fn response_for(fault: &Fault) -> Message {
 
 /// Put the context into the error flow and set the documented variables.
 fn enter_error_flow(ctx: &mut MessageContext, fault: Fault, state: &str) {
-    ctx.response = response_for(&fault);
+    ctx.set_response(response_for(&fault));
     ctx.in_response = true;
     ctx.set("fault.name", fault.name.as_str());
     ctx.set("error.message", fault.message.as_str());
     ctx.set("error.code", fault.code.as_str());
-    ctx.set("error.status.code", ctx.response.status as i64);
-    ctx.set("error.reason.phrase", ctx.response.reason.clone());
-    ctx.set("error.content", ctx.response.content());
+    ctx.set("error.status.code", ctx.response().status as i64);
+    ctx.set("error.reason.phrase", ctx.response().reason.clone());
+    ctx.set("error.content", ctx.response().content());
     ctx.set("error.state", state);
     ctx.fault = Some(fault);
 }

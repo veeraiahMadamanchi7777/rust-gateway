@@ -99,7 +99,7 @@ fn assigning_a_message_variable_changes_the_message() {
     // Apigee: reference/variables-reference, response.status.code has the
     // scope "Target response": before the response exists the name is a
     // plain variable and no response is made up.
-    assert_eq!(ctx.response.status, 0);
+    assert_eq!(ctx.response().status, 0);
     assert_eq!(ctx.get("response.status.code"), Some(Value::from("202")));
     assert_eq!(ctx.get("custom.value"), Some(Value::from("v")));
 }
@@ -117,7 +117,7 @@ fn a_source_names_the_message_for_the_current_flow() {
     );
     assert!(source(&ctx, "calloutResponse").is_none());
     ctx.in_response = true;
-    ctx.response.status = 200;
+    ctx.response_mut().status = 200;
     assert_eq!(source(&ctx, "message").map(|m| m.status), Some(200));
     ctx.messages
         .insert("calloutResponse".into(), Message::response(404));

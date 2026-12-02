@@ -101,7 +101,7 @@ impl LocalTarget {
             version: text("request.version"),
         };
         let handled = chained(matched, request, client).await;
-        ctx.response = handled.response;
+        ctx.set_response(handled.response);
         bodies.response = handled.body;
         ctx.in_response = true;
         if let Some(after) = handled.after {

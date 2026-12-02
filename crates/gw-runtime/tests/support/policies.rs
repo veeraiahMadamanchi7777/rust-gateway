@@ -25,7 +25,7 @@ pub fn registry() -> PolicyRegistry {
 fn cors_headers(ctx: &mut MessageContext) {
     let origin = ctx.get("cross_origin_resource_sharing.allow.origin");
     if let Some(origin) = origin.map(|v| v.to_string()) {
-        ctx.response
+        ctx.response_mut()
             .headers
             .set("Access-Control-Allow-Origin", &origin);
     }
@@ -46,7 +46,7 @@ impl Policy for Mark {
         }
         marks.push_str(&self.0);
         ctx.request.headers.set("x-marks", &marks);
-        ctx.response.headers.set("x-marks", &marks);
+        ctx.response_mut().headers.set("x-marks", &marks);
         ctx.set("marks", marks);
         Ok(())
     }
@@ -77,7 +77,7 @@ impl Policy for Show {
         for var in self.0.children_named("Var") {
             let value = ctx.get(&var.text).map(|v| v.to_string());
             let value = value.unwrap_or_else(|| "(unset)".to_string());
-            ctx.response
+            ctx.response_mut()
                 .headers
                 .set(&format!("x-var-{}", var.text), &value);
         }
@@ -100,7 +100,7 @@ struct Record(Element);
 #[async_trait]
 impl Policy for Record {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
-        let status = ctx.response.status;
+        let status = ctx.response().status;
         let entry = format!("{}:{status}", text(&self.0, "Name"));
         let mut log = log().lock().unwrap();
         log.entry(text(&self.0, "Key")).or_default().push(entry);

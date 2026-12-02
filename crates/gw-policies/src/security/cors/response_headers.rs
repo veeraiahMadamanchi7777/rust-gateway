@@ -23,7 +23,7 @@ pub fn apply_response_headers(ctx: &mut MessageContext) {
     ];
     for (name, value) in headers {
         if let Some(value) = value {
-            ctx.response.headers.set(name, &value);
+            ctx.response_mut().headers.set(name, &value);
         }
     }
 }

@@ -96,7 +96,7 @@ fn record(ctx: &MessageContext, times: &Summary) -> Map<String, Value> {
     );
     put("request_verb", json!(ctx.request.verb));
     put("request_uri", json!(ctx.request.uri()));
-    put("response_status_code", json!(ctx.response.status));
+    put("response_status_code", json!(ctx.response().status));
     put("is_error", json!(fault.is_some() as u8));
     put("ax_edge_execution_fault_code", json!(code));
     put(

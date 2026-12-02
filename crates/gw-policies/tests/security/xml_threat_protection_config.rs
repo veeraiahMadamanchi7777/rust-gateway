@@ -39,8 +39,10 @@ async fn the_source_must_be_request_response_or_message() {
         assert_eq!(fault.status, 500);
     }
     ctx.in_response = true;
-    ctx.response.headers.set("Content-Type", "application/xml");
-    ctx.response.body = b"<ok/>".to_vec();
+    ctx.response_mut()
+        .headers
+        .set("Content-Type", "application/xml");
+    ctx.response_mut().body = b"<ok/>".to_vec();
     with_source("response").execute(&mut ctx).await.unwrap();
     with_source("message").execute(&mut ctx).await.unwrap();
 }

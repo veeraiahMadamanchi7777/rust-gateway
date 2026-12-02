@@ -130,7 +130,7 @@ impl Policy for Cors {
         let decision = self.decide(ctx, origin)?;
         decision.record(ctx, &self.0);
         if decision.preflight && self.0.generate_preflight_response {
-            ctx.response = self.preflight_response(ctx, decision.accepted());
+            ctx.set_response(self.preflight_response(ctx, decision.accepted()));
             ctx.respond_now();
         }
         Ok(())

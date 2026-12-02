@@ -24,8 +24,8 @@ async fn an_accepted_preflight_is_answered_by_the_policy() {
     run(&fixture_policy("cors/add_cors.xml"), &mut ctx)
         .await
         .unwrap();
-    let header = |name: &str| ctx.response.headers.get(name).map(str::to_string);
-    assert_eq!(ctx.response.status, 200);
+    let header = |name: &str| ctx.response().headers.get(name).map(str::to_string);
+    assert_eq!(ctx.response().status, 200);
     assert_eq!(
         header("Access-Control-Allow-Origin").as_deref(),
         Some(ORIGIN)
@@ -66,7 +66,7 @@ async fn a_preflight_that_is_not_allowed_gets_no_cors_headers() {
             "{origin} {method}"
         );
         assert_eq!(
-            ctx.response.headers.get("Access-Control-Allow-Origin"),
+            ctx.response().headers.get("Access-Control-Allow-Origin"),
             None
         );
         assert_eq!(var(&ctx, gw_core::SKIP_TO_RESPONSE), Value::Bool(true));
@@ -94,10 +94,10 @@ async fn an_actual_request_gets_its_cors_headers_on_the_response() {
     );
     assert_eq!(var(&ctx, gw_core::SKIP_TO_RESPONSE), Value::Null);
 
-    ctx.response = Message::response(200);
+    ctx.set_response(Message::response(200));
     ctx.in_response = true;
     run(&add_cors, &mut ctx).await.unwrap();
-    let header = |name: &str| ctx.response.headers.get(name);
+    let header = |name: &str| ctx.response().headers.get(name);
     assert_eq!(
         header("Access-Control-Allow-Origin"),
         Some("https://partner.example")
@@ -120,7 +120,7 @@ async fn without_generate_preflight_response_only_variables_are_set() {
         cors(&ctx, "allow.methods"),
         Value::from("GET, PUT, POST, DELETE")
     );
-    assert_eq!(ctx.response.status, 0);
+    assert_eq!(ctx.response().status, 0);
     assert_eq!(var(&ctx, gw_core::SKIP_TO_RESPONSE), Value::Null);
 }
 

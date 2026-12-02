@@ -43,5 +43,5 @@ pub fn send(ctx: &mut MessageContext, location: &str) {
     let mut response = Message::response(302);
     response.reason = "Found".into();
     response.headers.set("Location", location);
-    ctx.response = response;
+    ctx.set_response(response);
 }

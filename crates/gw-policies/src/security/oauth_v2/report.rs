@@ -136,6 +136,6 @@ pub fn report(
             no_store(&mut response);
         }
         response.body = Value::Object(fields).to_string().into_bytes();
-        ctx.response = response;
+        ctx.set_response(response);
     }
 }

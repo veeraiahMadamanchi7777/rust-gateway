@@ -8,14 +8,16 @@ fn x2j(name: &str) -> Arc<dyn Policy> {
 
 fn xml_response(body: &str) -> MessageContext {
     let mut ctx = response_ctx(body);
-    ctx.response.headers.set("Content-Type", "application/xml");
+    ctx.response_mut()
+        .headers
+        .set("Content-Type", "application/xml");
     ctx
 }
 
 async fn convert(fixture: &str, xml: &str) -> String {
     let mut ctx = xml_response(xml);
     x2j(fixture).execute(&mut ctx).await.unwrap();
-    ctx.response.content()
+    ctx.response().content()
 }
 
 #[tokio::test]
@@ -23,11 +25,11 @@ async fn the_response_becomes_json_with_repeats_as_arrays() {
     let mut ctx = xml_response("<a id=\"7\"><b>100</b><c>x</c><c>y</c><d/></a>");
     x2j("default").execute(&mut ctx).await.unwrap();
     assert_eq!(
-        ctx.response.content(),
+        ctx.response().content(),
         r#"{"a":{"id":"7","b":"100","c":["x","y"],"d":{}}}"#
     );
     assert_eq!(
-        ctx.response.headers.get("Content-Type"),
+        ctx.response().headers.get("Content-Type"),
         Some("application/json")
     );
 }

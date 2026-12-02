@@ -42,10 +42,13 @@ async fn set_changes_the_response_status_and_reason() {
     ctx.in_response = true;
     ctx.set("code", 201);
     am("set_response").execute(&mut ctx).await.unwrap();
-    assert_eq!(ctx.response.status, 201);
-    assert_eq!(ctx.response.reason, "Created");
-    assert_eq!(ctx.response.content(), "42");
-    assert_eq!(ctx.response.headers.get("content-type"), Some("text/plain"));
+    assert_eq!(ctx.response().status, 201);
+    assert_eq!(ctx.response().reason, "Created");
+    assert_eq!(ctx.response().content(), "42");
+    assert_eq!(
+        ctx.response().headers.get("content-type"),
+        Some("text/plain")
+    );
 }
 
 #[tokio::test]

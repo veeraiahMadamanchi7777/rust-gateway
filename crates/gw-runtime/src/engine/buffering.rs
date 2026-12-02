@@ -92,8 +92,8 @@ pub async fn proxy_response(flight: Flight<'_>, state: &mut State) -> Result<(),
     let target = state.target.map(|i| &flight.proxy.target_endpoints[i]);
     let properties = target.and_then(|t| t.connection.properties());
     let limit = properties.map_or(DEFAULT_LIMIT, |p| p.response_limit);
-    state.ctx.response.body = read(body, limit, 502).await?;
-    state.ctx.response.headers.remove("content-length");
+    state.ctx.response_mut().body = read(body, limit, 502).await?;
+    state.ctx.response_mut().headers.remove("content-length");
     Ok(())
 }
 

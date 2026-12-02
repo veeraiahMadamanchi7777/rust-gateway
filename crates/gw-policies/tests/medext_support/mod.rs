@@ -99,9 +99,11 @@ pub fn ctx() -> MessageContext {
 pub fn response_ctx(body: &str) -> MessageContext {
     let mut ctx = ctx();
     ctx.in_response = true;
-    ctx.response = Message::response(200);
-    ctx.response.headers.set("Content-Type", "application/json");
-    ctx.response.body = body.as_bytes().to_vec();
+    ctx.set_response(Message::response(200));
+    ctx.response_mut()
+        .headers
+        .set("Content-Type", "application/json");
+    ctx.response_mut().body = body.as_bytes().to_vec();
     ctx
 }
 

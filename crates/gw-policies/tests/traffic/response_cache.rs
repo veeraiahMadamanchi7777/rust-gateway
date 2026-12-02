@@ -21,7 +21,7 @@ impl Proxy {
     async fn call(&self, mut ctx: MessageContext, backend: Message) -> MessageContext {
         run(&self.policy, &mut ctx).await.unwrap();
         if var(&ctx, "responsecache.RC-1.cachehit") != Value::Bool(true) {
-            ctx.response = backend;
+            ctx.set_response(backend);
         }
         ctx.in_response = true;
         run(&self.policy, &mut ctx).await.unwrap();
@@ -57,16 +57,16 @@ async fn a_cached_response_is_served_on_the_next_request() {
         var(&second, "responsecache.RC-1.cachehit"),
         Value::Bool(true)
     );
-    assert_eq!(second.response.content(), "one");
-    assert_eq!(second.response.status, 200);
+    assert_eq!(second.response().content(), "one");
+    assert_eq!(second.response().status, 200);
     assert_eq!(
-        second.response.headers.get("content-type"),
+        second.response().headers.get("content-type"),
         Some("application/json")
     );
 
     proxy.world.clock.advance(Duration::from_secs(601));
     assert_eq!(
-        proxy.get(answer(200, "three")).await.response.content(),
+        proxy.get(answer(200, "three")).await.response().content(),
         "three"
     );
 }
@@ -78,11 +78,15 @@ async fn skip_cache_lookup_goes_to_the_backend_and_refreshes_the_entry() {
     let mut ctx = proxy.world.get();
     ctx.request.headers.set("bypass-cache", "true");
     assert_eq!(
-        proxy.call(ctx, answer(200, "two")).await.response.content(),
+        proxy
+            .call(ctx, answer(200, "two"))
+            .await
+            .response()
+            .content(),
         "two"
     );
     assert_eq!(
-        proxy.get(answer(200, "three")).await.response.content(),
+        proxy.get(answer(200, "three")).await.response().content(),
         "two"
     );
 }
@@ -92,7 +96,7 @@ async fn error_responses_and_skipped_populations_are_not_cached() {
     let proxy = Proxy::new();
     proxy.get(answer(500, "broken")).await;
     assert_eq!(
-        proxy.get(answer(200, "one")).await.response.content(),
+        proxy.get(answer(200, "one")).await.response().content(),
         "one"
     );
 
@@ -101,7 +105,7 @@ async fn error_responses_and_skipped_populations_are_not_cached() {
     skipped.headers.set("x-no-store", "true");
     proxy.get(skipped).await;
     assert_eq!(
-        proxy.get(answer(200, "one")).await.response.content(),
+        proxy.get(answer(200, "one")).await.response().content(),
         "one"
     );
 }
@@ -114,7 +118,7 @@ async fn response_cache_headers_can_shorten_the_time_to_live() {
     proxy.get(short).await;
     proxy.world.clock.advance(Duration::from_secs(31));
     assert_eq!(
-        proxy.get(answer(200, "two")).await.response.content(),
+        proxy.get(answer(200, "two")).await.response().content(),
         "two"
     );
 }
@@ -131,9 +135,9 @@ async fn accept_headers_are_part_of_the_key() {
         .call(asking("application/json"), answer(200, "json"))
         .await;
     let xml = proxy.call(asking("text/xml"), answer(200, "xml")).await;
-    assert_eq!(xml.response.content(), "xml");
+    assert_eq!(xml.response().content(), "xml");
     let json = proxy
         .call(asking("application/json"), answer(200, "other"))
         .await;
-    assert_eq!(json.response.content(), "json");
+    assert_eq!(json.response().content(), "json");
 }

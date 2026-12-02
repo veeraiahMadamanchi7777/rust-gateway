@@ -156,7 +156,7 @@ impl FlowObserver for TraceObserver {
             proxy: info.proxy.clone(),
             verb: ctx.request.verb.clone(),
             uri: ctx.request.uri(),
-            status: ctx.response.status,
+            status: ctx.response().status,
             events,
         };
         let mut sessions = self.sessions.lock().unwrap();

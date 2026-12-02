@@ -29,8 +29,8 @@ pub fn body(message: &Message) -> Value {
 pub async fn issue(world: &World, fixture: &str, form: &str) -> Value {
     let mut ctx = token_request(world, form);
     fixture_policy(fixture).execute(&mut ctx).await.unwrap();
-    assert_eq!(ctx.response.status, 200);
-    body(&ctx.response)
+    assert_eq!(ctx.response().status, 200);
+    body(ctx.response())
 }
 
 pub async fn password_grant(world: &World) -> Value {

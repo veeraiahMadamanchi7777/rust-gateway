@@ -78,7 +78,7 @@ impl MessageContext {
         let (prefix, rest) = name.split_once('.')?;
         let message = match prefix {
             "request" => &self.request,
-            "response" => &self.response,
+            "response" => self.response(),
             "message" => self.current_message(),
             _ => self.messages.get(prefix)?,
         };

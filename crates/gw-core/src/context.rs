@@ -11,7 +11,8 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct MessageContext {
     pub request: Message,
-    pub response: Message,
+    /// `None` until the target answers or a policy writes a response.
+    response: Option<Message>,
     /// Messages created by policies, by variable name (ServiceCallout, AssignMessage).
     pub messages: HashMap<String, Message>,
     /// The fault being handled, when the request is in the error flow.
@@ -37,7 +38,7 @@ impl MessageContext {
     pub fn new(request: Message) -> Self {
         MessageContext {
             request,
-            response: Message::default(),
+            response: None,
             messages: HashMap::new(),
             fault: None,
             in_response: false,
@@ -110,9 +111,37 @@ impl MessageContext {
     /// The message `message.*` variables refer to at this point in the flow.
     pub fn current_message(&self) -> &Message {
         if self.in_response {
-            &self.response
+            self.response()
         } else {
             &self.request
         }
+    }
+
+    /// The response; an empty message while there is none yet.
+    pub fn response(&self) -> &Message {
+        static EMPTY: std::sync::OnceLock<Message> = std::sync::OnceLock::new();
+        self.response
+            .as_ref()
+            .unwrap_or_else(|| EMPTY.get_or_init(Message::default))
+    }
+
+    /// The response for changing; creates an empty one when there is none.
+    pub fn response_mut(&mut self) -> &mut Message {
+        self.response.get_or_insert_with(Message::default)
+    }
+
+    /// True once the target answered or a policy wrote a response.
+    pub fn has_response(&self) -> bool {
+        self.response.is_some()
+    }
+
+    /// Put a complete response in place.
+    pub fn set_response(&mut self, response: Message) {
+        self.response = Some(response);
+    }
+
+    /// Take the response out, leaving none.
+    pub fn take_response(&mut self) -> Option<Message> {
+        self.response.take()
     }
 }

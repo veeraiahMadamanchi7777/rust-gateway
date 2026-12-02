@@ -57,8 +57,8 @@ fn setting_a_message_variable_changes_the_message() {
     assert_eq!(ctx.request.headers.get("x-id"), Some("7"));
     assert_eq!(ctx.request.uri(), "/a?q=x");
     assert_eq!(ctx.request.content(), "f=a+b");
-    assert_eq!(ctx.response.status, 404);
-    assert_eq!(ctx.response.content(), "body");
+    assert_eq!(ctx.response().status, 404);
+    assert_eq!(ctx.response().content(), "body");
     assert_eq!(ctx.get("custom.header.x"), Some(Value::from("plain")));
     assert!(
         ctx.messages.is_empty(),

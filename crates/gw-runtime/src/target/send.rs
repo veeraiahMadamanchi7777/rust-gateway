@@ -153,22 +153,22 @@ impl HttpTarget {
         keep_only(&mut response, |name| {
             self.properties.response_headers.keeps(name)
         });
-        ctx.response = response;
+        ctx.set_response(response);
         ctx.in_response = true;
         call.bodies.response = answer.body;
-        let status = ctx.response.status;
+        let status = ctx.response().status;
         if self.properties.success.contains(status) {
             return Ok(());
         }
         if status == 405 && !self.properties.pass_405 {
-            ctx.response.status = 502;
+            ctx.response_mut().status = 502;
         }
         if let Some(body) = call.bodies.response.take() {
             let read = read_all(body, self.properties.response_limit).await;
-            ctx.response.body = read.map_err(of_io)?;
+            ctx.response_mut().body = read.map_err(of_io)?;
         }
-        let mut fault = error_response(ctx.response.status);
-        fault.response = Some(Box::new(ctx.response.clone()));
+        let mut fault = error_response(ctx.response().status);
+        fault.response = Some(Box::new(ctx.response().clone()));
         Err(fault)
     }
 }

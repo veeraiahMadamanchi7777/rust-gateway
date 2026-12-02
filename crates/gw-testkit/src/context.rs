@@ -73,7 +73,7 @@ impl ContextBuilder {
             None => MessageContext::new(self.request),
         };
         if let Some(response) = self.response {
-            ctx.response = response;
+            ctx.set_response(response);
             ctx.in_response = true;
         }
         for (name, value) in self.variables {

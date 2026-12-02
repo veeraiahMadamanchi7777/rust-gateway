@@ -35,7 +35,7 @@ fn message_part(ctx: &MessageContext, name: &str) -> Option<Json> {
     let (prefix, rest) = name.split_once('.')?;
     let message = match prefix {
         "request" => &ctx.request,
-        "response" => &ctx.response,
+        "response" => ctx.response(),
         "message" => ctx.current_message(),
         _ => ctx.messages.get(prefix)?,
     };
