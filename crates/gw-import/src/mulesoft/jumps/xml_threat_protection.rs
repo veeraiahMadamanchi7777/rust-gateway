@@ -1,7 +1,9 @@
 //! MuleSoft `xml-threat-protection` to XMLThreatProtection: each limit
 //! has an Apigee element of the same meaning; `-1` (MuleSoft's default)
-//! means no limit and writes nothing.
+//! means no limit and writes nothing. A body over a limit is answered
+//! 400, as MuleSoft documents (the Apigee policy's fault is 500).
 
+use super::answer;
 use crate::prelude::*;
 
 /// MuleSoft's key and the Apigee element's path.
@@ -19,12 +21,15 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
         .iter()
         .filter_map(|(key, path)| cfg.int(key).filter(|n| *n >= 0).map(|n| (*path, n)))
         .collect();
-    out.approximated("a body over a limit is refused with 500 (ExecutionFailed) where MuleSoft answers 400");
-    out.policy(Stage::Request, "XMLThreatProtection", |p| {
+    let name = out.policy(Stage::Request, "XMLThreatProtection", |p| {
         for (path, limit) in limits {
             p.path(path).text(limit.to_string());
         }
         p.child("Source").text("request");
-    });
+    })
+    .name()
+    .to_string();
+    let failed = format!("xmlattack.{name}.failed = true");
+    answer::status(out, failed, 400, "Bad Request");
     Ok(())
 }

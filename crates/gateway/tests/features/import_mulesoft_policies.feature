@@ -448,9 +448,9 @@ Feature: import mulesoft translates policy bindings with jumps
     Then the response status is 200
     And the response header "Access-Control-Allow-Origin" is present
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-json-threat-protection (maxContainerDepth, maxArrayElementCount)
-  @assumed @jump-mulesoft-json-threat-protection
-  # Assumed: MuleSoft docs not reachable from the build environment; a JSON body over a limit is refused (MuleSoft answers 400; the Apigee policy raises ExecutionFailed, 500), and -1 means no limit
+  # MuleSoft: policies-included-json-threat-protection.adoc (400 - Bad Request; maxContainerDepth, maxArrayElementCount; -1 means no limit; the Players example has a container depth of 3)
+  # Corrected: the kit now answers MuleSoft's documented 400, so the policy is translated, not approximated
+  @jump-mulesoft-json-threat-protection
   Scenario: json-threat-protection refuses a body nested deeper than allowed
     Given this MuleSoft export:
       """
@@ -472,8 +472,7 @@ Feature: import mulesoft translates policy bindings with jumps
       """
     And the request header "Content-Type" is "application/json"
     When I import it
-    Then the import report lists "policy json-threat-protection (API instance orders)" as "approximated"
-    And the import report mentions "400"
+    Then the import report lists "policy json-threat-protection (API instance orders)" as "translated"
     And every imported bundle passes migrate-check
     When I deploy the import to "test"
     And I send POST /orders/1 with body:
@@ -485,12 +484,13 @@ Feature: import mulesoft translates policy bindings with jumps
       """
       {"a": {"b": {"c": [1]}}}
       """
-    Then the fault name is "ExecutionFailed"
+    Then the response status is 400
+    And the fault name is "ExecutionFailed"
     And the backend received 1 request
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-xml-threat-protection (maxNodeDepth, maxChildCount)
-  @assumed @jump-mulesoft-xml-threat-protection
-  # Assumed: MuleSoft docs not reachable from the build environment; an XML body over a limit is refused (MuleSoft answers 400; the Apigee policy raises ExecutionFailed, 500), and -1 means no limit
+  # MuleSoft: policies-included-xml-threat-protection.adoc (400 - Bad Request; maxNodeDepth, maxChildCount; -1 means no limit)
+  # Corrected: the kit now answers MuleSoft's documented 400, so the policy is translated, not approximated
+  @jump-mulesoft-xml-threat-protection
   Scenario: xml-threat-protection refuses a body with more children than allowed
     Given this MuleSoft export:
       """
@@ -513,7 +513,7 @@ Feature: import mulesoft translates policy bindings with jumps
       """
     And the request header "Content-Type" is "application/xml"
     When I import it
-    Then the import report lists "policy xml-threat-protection (API instance orders)" as "approximated"
+    Then the import report lists "policy xml-threat-protection (API instance orders)" as "translated"
     And every imported bundle passes migrate-check
     When I deploy the import to "test"
     And I send POST /orders/1 with body:
@@ -525,7 +525,8 @@ Feature: import mulesoft translates policy bindings with jumps
       """
       <order><item/><item/><item/></order>
       """
-    Then the fault name is "ExecutionFailed"
+    Then the response status is 400
+    And the fault name is "ExecutionFailed"
 
   @assumed
   # Assumed: a binding whose API instance is not in the export is named with the reason (docs/design/MIGRATION-KITS.md, rule 1)
