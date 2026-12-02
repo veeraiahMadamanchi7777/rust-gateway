@@ -42,6 +42,15 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   timeouts, `api.timeout`, `success.codes`, the retain properties,
   `allow.tls.session.resumption`, `use.proxy.host.header.with.target.uri`;
   `LocalTargetConnection` with templates; `X-Forwarded-For`; `X-Apigee-*` dropped.
+- Gateway-only: `<Authentication><AwsSigV4>` on target endpoints and ServiceCallout signs
+  the call with AWS Signature Version 4 (static keys from flow variables, normally
+  `private.` ones read from an encrypted KVM, or the process's `AWS_*` variables); each
+  attempt signed last, per server behind a load balancer; a missing key is the fault
+  `AwsSigV4CredentialsMissing` (a gateway-only catalog entry, 500); refused with
+  `request.streaming.enabled`. The signer (`gw_domain::sigv4`) passes 37 of the 38
+  header-signed cases of AWS's signing test suite. A Google token in `<Authentication>`
+  is refused by name. Nothing of it has been run against AWS
+  (MIGRATION-KITS.md, "G3 as built").
 - Bodies: request bodies forwarded, payload size limits, URL and header size limits.
   Streaming follows the endpoint properties: with `request.streaming.enabled` or
   `response.streaming.enabled` the body passes unread and policies see an empty body;
@@ -178,9 +187,13 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 - `import aws` (MIGRATION-KITS.md phase K2a) reads an AWS API Gateway OpenAPI export and
   the AWS CLI's output: resources and methods to conditional flows, HTTP and mock
   integrations, stages and stage variables, custom domains and base path mappings, API
-  keys and usage plans, JWT and Cognito authorizers, CORS, gateway responses. Lambda and
-  AWS service integrations (SigV4, G3), Lambda authorizers, `AWS_IAM`, request validators
-  (G1), resource policies, VTL beyond pass-through and stage caching are reported as not
+  keys and usage plans, JWT and Cognito authorizers, CORS, gateway responses, request
+  validators (G1), and Lambda proxy integrations as signed Lambda invocations (G3; or to a
+  function URL the user gives), with the keys in the encrypted KVM `aws-credentials` the
+  config output holds empty (`--lambda-endpoint` for LocalStack). Lambda custom and AWS
+  service integrations (VTL, or an invocation role: HTTP API service integrations), a
+  template's function ARN known only once deployed, Lambda authorizers, `AWS_IAM`,
+  resource policies, VTL beyond pass-through and stage caching are reported as not
   translated.
 - Release profile (fat LTO, one codegen unit, unwinding panics) and a distroless
   `Dockerfile` (about 57 MB). Benchmarks and their results: `benches/README.md`.
@@ -194,6 +207,19 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   unknown policy kind. Custom logic goes in the JavaScript policy, which stays.
 
 ## Known gaps
+
+AWS Signature Version 4 (G3)
+
+- Static keys only: no instance or container role (EC2/ECS metadata), no web identity
+  token (EKS), no STS `AssumeRole`; an AWS integration's `credentials` role is reported,
+  not translated. HTTP API service integrations (`integrationSubtype`) all have one, so
+  none is translated (a decision is needed: MIGRATION-KITS.md, "G3 as built").
+- No presigned URLs (the query-string form), no S3 signing rules (S3's single URI
+  encoding and `UNSIGNED-PAYLOAD`), no streamed request body (refused at deployment).
+- Nothing has been run against AWS from the build environment: the signer matches AWS's
+  published test suite and the gateway sends what the scenarios check to a mock backend.
+- Lambda invocations made by imported bundles: header names reach the event in lower case,
+  bodies are text, several values of one response header become one line.
 
 Runtime
 
@@ -299,6 +325,12 @@ Tooling
   not the client's first byte.
 
 ## Assumed, not verified against Apigee
+
+AWS (the documentation was not reachable from the build environment)
+
+- The Lambda proxy event (payload 1.0 and 2.0) and the reading of the function's result,
+  including 502 `{"message": "Internal server error"}` for a malformed result, a function
+  error and an Invoke API error (`import_aws_lambda_invoke.feature`, `@assumed`).
 
 Management API (the reference pages are missing or silent)
 

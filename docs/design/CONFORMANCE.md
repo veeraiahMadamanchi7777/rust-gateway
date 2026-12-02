@@ -237,6 +237,7 @@ Files: `service_callout.feature`, `service_callout_tls.feature`.
 | `servicecallout.{policy}.failed` in a fault rule | covered |
 | Deployment errors `URLMissing`, `ConnectionInfoMissing`, `InvalidTimeoutValue` | covered |
 | `<HTTPTargetConnection>/<Authentication>` (`GoogleAccessToken`, `GoogleIDToken`), `googletoken.EmptyIDTokenAudience`, `GoogleTokenGenerationFailure`, `FAILED_PRECONDITION`, `PERMISSION_DENIED` | not-supported (refused by name; `@gateway-only` scenario) |
+| Gateway-only `<Authentication><AwsSigV4>`: the call signed with AWS Signature Version 4; `steps.servicecallout.AwsSigV4CredentialsMissing` | covered: `service_callout_aws_sigv4.feature` (`@gateway-only`) |
 | `<HTTPTargetConnection>/<Properties>` other than `success.codes` (such as `request.retain.headers`) | not-covered |
 
 ## MessageLogging (`reference/policies/message-logging-policy`)
@@ -1402,6 +1403,8 @@ JSONThreatProtection, AssertCondition, the management API resources without a se
 | A Redis in cluster mode is refused | not-covered by a scenario: `crates/gw-store/tests/redis_cluster.rs` |
 | Named management tokens with roles | covered: `management_tokens.feature` |
 | `validate` fails what a deployment refuses; `convert` leaves no stale files | covered: `cli_tools.feature` |
+| `<Authentication><AwsSigV4>` on a target endpoint: exact signatures (AWS's example keys, fixed clock), session token, environment credentials, per-server signing behind a load balancer, `AwsSigV4CredentialsMissing`, the streaming refusal, a Google token refused by name, `migrate-check` | covered: `target_aws_sigv4.feature`; the signer against AWS's signing test suite in `crates/gw-domain/tests/sigv4_suite.rs` |
+| The secret key and the session token appear in no log, analytics record, debug transaction or response | covered: `aws_sigv4_secrets.feature` |
 
 ## Management API timestamps (`management_clock.feature`)
 

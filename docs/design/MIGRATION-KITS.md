@@ -85,7 +85,7 @@ scenario-first from Apigee's documentation where Apigee has the feature:
 |---|---|---|---|
 | G1 | `OASValidation` policy (request validation against an OpenAPI document) | AWS request validators, Mule APIkit validation, Kong `request-validator` | Apigee policy, documented. **Done** (`claude/oas-validation`; gaps in STATUS.md) |
 | G2 | A credential check for Basic authentication (Apigee's policy only decodes; the usual Apigee pattern is KVM lookup plus RaiseFault) | Kong `basic-auth`, Mule basic auth | emitted as a pattern, no gateway change. **Done for MuleSoft** (`http-basic-authentication`, scenario `import_mulesoft_basic_auth.feature`) |
-| G3 | AWS Signature Version 4 on outbound calls | AWS Lambda and AWS service integrations | gateway-only addition (Apigee uses Google authentication instead); needs AWS credentials handling: decide first |
+| G3 | AWS Signature Version 4 on outbound calls | AWS Lambda and AWS service integrations | gateway-only addition (Apigee uses Google authentication instead). **Done for static keys** (`<Authentication><AwsSigV4>` on targets and ServiceCallout; Lambda proxy integrations translated); roles and AssumeRole not built, HTTP API service integrations left (below) |
 | G4 | Mutual TLS client certificate checks on the listener | Kong `mtls-auth`, AWS mutual TLS custom domains | Apigee has it on environment groups; check what `tls.client.*` variables exist |
 | G5 | gRPC, WebSocket and TCP proxying | Kong stream routes, AWS WebSocket APIs | not planned; reported as not translated |
 
@@ -296,8 +296,8 @@ Apigee equivalent behaves differently in a way the table does not state.`
 | Resources and methods | Conditional flows by path and verb; `{proxy+}` to `/**` | translated |
 | `HTTP_PROXY` and `HTTP` integrations | Target endpoint; path and query mapping as AssignMessage | translated |
 | `MOCK` integration | A flow with no route rule and an AssignMessage response | translated |
-| `AWS_PROXY` (Lambda) | With a Lambda function URL or an ALB in front: a normal target that sends the Lambda event shape (AssignMessage builds it). Direct `lambda:Invoke` needs G3 | approximated, or after G3 |
-| `AWS` service integrations (SQS, DynamoDB, Step Functions, S3) | Needs G3 | not translated until G3 |
+| `AWS_PROXY` (Lambda) | A signed call to Lambda's Invoke API (G3): JavaScript builds the payload 1.0 or 2.0 event and reads the result; keys from the encrypted KVM `aws-credentials`. With a Lambda function URL given, the URL instead | approximated |
+| `AWS` service integrations (SQS, DynamoDB, Step Functions, S3) | VTL templates (type `aws`) are not translated; HTTP API service integrations (`integrationSubtype`) all assume a role | not translated |
 | VTL mapping templates | Passthrough and simple field mappings to AssignMessage / ExtractVariables; anything with logic copied into the report | mostly by hand |
 | Request validators and models | OASValidation (G1) from the same OpenAPI document | after G1 |
 | API keys + usage plans | Keys imported with their values; one API product per usage plan; `throttle` to SpikeArrest, `quota` to Quota from the product | translated; `burstLimit` approximated (SpikeArrest has no burst) |
@@ -360,9 +360,11 @@ API, and HTTP APIs that say `1.0`) it states that the function receives 2.0 fiel
 `resource`, `multiValueHeaders`), that `multiValueHeaders` in its answer are not read, and
 that an answer without `statusCode` becomes a 200 where AWS answers 502: a 1.0 handler
 must change. The function URL must use auth type `NONE`. A Lambda custom integration
-(`aws`, with VTL templates) is not translated, URL or not. Without a URL, the report has
-one line per function or AWS service with the methods that use it, and each API says
-"N of M methods need AWS Signature Version 4 or a Lambda function URL".
+(`aws`, with VTL templates) is not translated, URL or not. Without a URL, a Lambda proxy
+integration is a signed call to Lambda's Invoke API (G3, below). What is not translated
+has one report line per function or AWS service with the methods that use it and why,
+and each API says "N of M methods call Lambda or an AWS service in a way that is not
+translated".
 
 **Request validators** become an OASValidation step per method, against the API's own
 definition written to `resources/oas/<api>.json` (OpenAPI 3.0; Swagger 2.0 input is
@@ -446,6 +448,64 @@ the 152 into translated or approximated methods; function URLs already cover the
 service integrations, 9 would follow with G3 and request parameter mapping, and 26 need
 VTL translation as well.
 
+### G3 as built: AWS Signature Version 4 and Lambda invocations
+
+**The gateway** (gateway-only, optional; a bundle without it behaves as before):
+`<Authentication><AwsSigV4>` in a target endpoint's or a ServiceCallout's
+`<HTTPTargetConnection>`, with `<Region>` and `<Service>` (text or `ref`) and either
+`<AccessKeyId ref>`, `<SecretAccessKey ref>`, optional `<SessionToken ref>` (flow
+variables, normally `private.` ones a KeyValueMapOperations step fills from an encrypted
+KVM), or `<Credentials source="environment"/>` (the process's `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, read at each call). The credentials are
+read before any call: a missing or empty one is the fault
+`messaging.adaptors.http.flow.AwsSigV4CredentialsMissing` (ServiceCallout:
+`steps.servicecallout.AwsSigV4CredentialsMissing`), 500, naming the variable. Each attempt
+is signed last, as sent (after compression, with its own `Host`, so a load balancer's
+retry on another server is signed for that server): `Authorization`, `X-Amz-Date`,
+`X-Amz-Content-Sha256`, `X-Amz-Security-Token`; signed headers are `host`,
+`content-type` and every `x-amz-*`. `request.streaming.enabled` with `AwsSigV4` is
+refused at deployment; a Google token child of `<Authentication>` is refused by name on
+targets now too. The signer (`gw-domain/src/sigv4/`) passes 37 of the 38 header-signed
+cases of AWS's signing test suite (`aws-c-auth`), carried as data in
+`gw-domain/tests/data/sigv4-suite.json`; skipped: `post-sts-header-after` (a token added
+after signing, unsigned; this signer always signs it). S3's signing rules and presigned
+URLs are not built. Scenarios: `target_aws_sigv4.feature`,
+`service_callout_aws_sigv4.feature`, `aws_sigv4_secrets.feature` (the secret and the
+token appear in no log, analytics record, debug transaction or response).
+
+**The kit.** A Lambda proxy integration without a function URL, whose URI names the
+function and its region, becomes a target at
+`https://lambda.<region>.amazonaws.com/2015-03-31/functions/<ARN>/invocations`
+(`--lambda-endpoint <url>` replaces the base, for LocalStack or a test double), signed
+for `lambda`. Its PreFlow reads the keys from the encrypted KVM `aws-credentials` (written
+to the config with the entries `access_key_id`, `secret_access_key`, `session_token` and
+no values) and runs `resources/jsc/lambda-event.js`, which builds the payload 1.0 event
+(REST APIs, HTTP APIs that ask for it) or 2.0 event and makes the request the Invoke
+call; its PostFlow runs `lambda-result.js`, which turns the result into the response, 502
+`{"message": "Internal server error"}` for a malformed result, a function error or an
+Invoke API error. The method's flow sets the `lambda.*` variables that differ per method
+(resource, route key, payload version, stage). One translated report entry per function
+names the region, the KVM and the `lambda:InvokeFunction` permission the keys need.
+Approximated: header names reach the event in lower case; `requestContext.authorizer`,
+`accountId`, `resourceId` are not sent; bodies are text (`isBase64Encoded` false);
+several values of one response header (several cookies) become one line joined with
+`, `. Not translated, said so: an invocation role (`credentials`, needs AssumeRole); a
+template's `Fn::Sub` of a function's `Arn` and `AWS::Region` (known once deployed:
+import the deployed API's `get-export`); Lambda custom and AWS service integrations of
+type `aws` (VTL); Lambda authorizers. Scenarios: `import_aws_lambda_invoke.feature`
+(`@assumed`: the event and result shapes are written from knowledge of AWS).
+
+**Left: HTTP API service integrations** (`integrationSubtype`: `SQS-SendMessage`,
+`EventBridge-PutEvents`, `StepFunctions-StartExecution`, 9 in the corpus). AWS requires
+a `credentials` role on them, and every one in the corpus has one; the G3 brief decided
+that a `credentials` role is not translated until AssumeRole is built. Translating them
+needs a decision: AssumeRole first, or sign with the KVM's static keys in place of the
+role (reported as such).
+
+**Nothing in G3 has been run against AWS.** What is proven: the signature matches AWS's
+published test suite, and the gateway sends what is described here to the scenarios'
+mock backend.
+
 ### Tested against real definitions
 
 The kit was run over the 131 files with `x-amazon-apigateway` extensions in three of
@@ -494,8 +554,8 @@ import with 232 translated, 263 approximated and 279 not translated entries; **5
 `migrate-check`. The other 60 are the 16 `https` URIs, the 4 Terraform variables, the 4
 roles, and methods or whole APIs held back by something else they use (Lambda authorizers,
 user pool ARNs built by intrinsic functions, SAM `Auth` defaults). The 9 HTTP API service
-integrations (`integrationSubtype`) all assume a role, so none is translated (see G3
-below).
+integrations (`integrationSubtype`) all assume a role, so none is translated (see "G3 as
+built").
 
 Prompt: `Phase K2a of docs/design/MIGRATION-KITS.md. Expected values from
 docs.aws.amazon.com/apigateway, cited. The kit reads exported files only.`
@@ -695,10 +755,9 @@ in, since each kit has its own directory.
 
 ## Decisions needed before starting
 
-1. **G3, AWS SigV4.** Without it, AWS APIs that invoke Lambda directly or call AWS
-   services are not translated, which is most serverless APIs. With it, the gateway holds
-   AWS credentials and gains a feature Apigee does not have. Recommended: build it as a
-   gateway-only target option, after K2a shows how much it is needed.
+1. **G3, AWS SigV4.** Decided and built for static keys (see "G3 as built"). Open: HTTP
+   API service integrations, which all assume a role (AssumeRole, or static keys in its
+   place).
 2. **Where the kits run.** In the `rust-gateway` binary (`import`), as planned here, or as
    a separate tool. Recommended: in the binary; one thing to install.
 3. **Mule applications.** Accept that K3c is an inventory. A team expecting DataWeave to

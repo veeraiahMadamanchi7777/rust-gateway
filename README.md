@@ -142,6 +142,14 @@ or `get-api-mappings`, `get-api-keys --include-values`, `get-usage-plans`,
 one API or plan of several is matched by its file name (the API's id or name, the plan's id
 or name, the domain). `compat/aws/` is a worked set.
 
+A Lambda proxy integration becomes a call to Lambda's Invoke API, signed with AWS
+Signature Version 4 by the gateway's own `<Authentication><AwsSigV4>` element (also
+usable in any target endpoint or ServiceCallout). The keys go in the encrypted key value
+map `aws-credentials`, which the config output creates with empty entries; until they are
+put there, those calls fail. `--lambda-endpoint <url>` points the calls elsewhere
+(LocalStack). Nothing of this has been run against AWS: the signer matches AWS's
+published signing test suite (`docs/design/MIGRATION-KITS.md`, "G3 as built").
+
 ## Management API
 
 Under `/v1/organizations/{org}`, with `Authorization: Bearer <admin token>`:

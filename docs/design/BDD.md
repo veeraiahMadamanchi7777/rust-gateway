@@ -276,6 +276,11 @@ the management API)
 - `Then the debug transaction has an "<point id>" point for "<policy>"`
 - `Then the debug transaction ends with a response of status "<n>"`
 
+**A JSON body the backend received** (`steps/backend_json.rs`)
+
+- `Then the backend received a JSON body with "<path>" equal to "<value>"` (a dotted path
+  as in `json.rs`; a string without quotes, anything else as JSON: `null`, `["a","b"]`)
+
 **Secrets** (`steps/secrets.rs`; the checks never print what they found)
 
 - `Given the gateway writes its access log beside its analytics records` (before the gateway's
@@ -376,6 +381,8 @@ temporary output directory)
   that file name (which may name the API, plan or domain it belongs to)
 - `When I import the AWS export files in "<directory>"` (every `.yaml`, `.yml`, `.json`
   file of a repository directory, such as `compat/aws`)
+- `Given the import's Lambda endpoint is "<url>"` (`--lambda-endpoint`; `${backend}` for
+  the mock backend)
 - `Given a JWT signed with the test key with the claims:` + JSON docstring: RS256, `kid`
   `key-1`; sets `${jwt}`
 - `Given the backend responds with the test key set`: the key set of that key, for a JWKS

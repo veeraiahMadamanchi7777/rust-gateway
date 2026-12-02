@@ -1,5 +1,13 @@
 # Build brief: AWS Signature Version 4 on outbound calls (G3)
 
+> **Status (2026-12-02).** Steps 1 to 5, 7 and 8 are done (MIGRATION-KITS.md, "G3 as
+> built"; STATUS.md). **Step 6 is not done**, and this file stays for it: AWS requires a
+> `credentials` role on every HTTP API service integration (all 9 in the corpus have
+> one), and this brief decided that a `credentials` role is not translated until STS
+> AssumeRole is built. The two decisions cannot both hold. Choose: build AssumeRole
+> first, or translate service integrations with the KVM's static keys in place of the
+> role (reported as such); then do step 6 and delete this file.
+
 Item G3 of [MIGRATION-KITS.md](MIGRATION-KITS.md), decided: build it. Written to be
 handed to one session. When it is done, delete this file and update MIGRATION-KITS.md
 and STATUS.md.
