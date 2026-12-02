@@ -116,12 +116,13 @@ impl DeploymentBuilder {
             let old = kept(before, &proxy.name, &proxy.revision).filter(|_| reuse);
             proxies.push(match old {
                 Some(old) => old,
-                None => Arc::new(self.proxy(proxy, &targets)?),
+                None => Arc::new(self.proxy(org, &spec.name, proxy, &targets)?),
             });
         }
         let mut shared_flows = BTreeMap::new();
         for bundle in &spec.shared_flows {
-            shared_flows.insert(bundle.name.clone(), self.shared_flow(bundle)?);
+            let flow = self.shared_flow(org, &spec.name, bundle)?;
+            shared_flows.insert(bundle.name.clone(), flow);
         }
         Ok(Arc::new_cyclic(|env| Environment {
             organization: org.to_string(),

@@ -3,7 +3,7 @@
 use super::compiled::{CompiledFlow, CompiledStep};
 use crate::error::DeployError;
 use gw_bundle::{Flow, Step};
-use gw_core::{Policy, PolicyDef, PolicyRegistry};
+use gw_core::{DeployContext, Policy, PolicyRegistry};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -22,15 +22,18 @@ impl PolicySet {
     /// A policy that fails to build fails the whole deployment.
     pub fn build(
         bundle: &str,
-        defs: &BTreeMap<String, PolicyDef>,
+        context: &DeployContext,
         registry: &PolicyRegistry,
     ) -> Result<PolicySet, DeployError> {
         let mut built = BTreeMap::new();
+        let defs = context.policies.as_deref().into_iter().flatten();
         for (name, def) in defs {
-            let policy = registry.build(def).map_err(|source| DeployError::Policy {
-                bundle: bundle.to_string(),
-                source,
-            })?;
+            let policy = registry
+                .build_in(def, context)
+                .map_err(|source| DeployError::Policy {
+                    bundle: bundle.to_string(),
+                    source,
+                })?;
             let entry = Built {
                 policy,
                 enabled: def.enabled,
