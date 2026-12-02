@@ -478,6 +478,25 @@ five methods reported under one Lambda function: they are Lambda custom integrat
 with VTL templates, three of them also signed by callers (`x-amazon-apigateway-auth`
 `aws_iam`).
 
+**Rerun after G3** (AWS Signature Version 4, signed Lambda invocations). Over the same
+131 files the totals do not change (130 imported; 29 translated, 24 approximated, 307 not
+translated; 9 bundles, all passing `migrate-check`): **none of the corpus's 111 Lambda
+proxy integrations translates as written.** 87 name their function by a `Fn::Sub` of the
+function's `Arn` and `AWS::Region` (SAM and CloudFormation templates: known only once the
+stack is deployed, and reported so, with the advice to import the deployed API's
+`get-export`), 16 are SAM translator inputs whose `aws_proxy` URI is an `https` URL (not a
+Lambda function), 4 take their URI from a Terraform variable, 4 more hold other variables or
+intrinsic functions, and 4 of the 87 also assume an invocation role (`credentials`, which
+needs STS AssumeRole). With the region, the account and each function's ARN filled into a
+copy of the files, as a deployed API's export holds them (made-up values), the 131 files
+import with 232 translated, 263 approximated and 279 not translated entries; **51 of the
+111 Lambda proxy integrations become signed Lambda invocations** and all 61 bundles pass
+`migrate-check`. The other 60 are the 16 `https` URIs, the 4 Terraform variables, the 4
+roles, and methods or whole APIs held back by something else they use (Lambda authorizers,
+user pool ARNs built by intrinsic functions, SAM `Auth` defaults). The 9 HTTP API service
+integrations (`integrationSubtype`) all assume a role, so none is translated (see G3
+below).
+
 Prompt: `Phase K2a of docs/design/MIGRATION-KITS.md. Expected values from
 docs.aws.amazon.com/apigateway, cited. The kit reads exported files only.`
 
