@@ -124,7 +124,9 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Given the resource file "<jsc/name.js>":` + docstring
 - `Given a proxy "<name>" with base path "<path>" that runs "<P1, P2>" on the request`
   (`... and "<P3>" on the response`): a pass-through proxy around inline policies
+- `Given a proxy "<name>" with base path "<path>"`: the same pass-through proxy with no policy
 - `Given the inline bundle is deployed to "<env>"` / `When I deploy the inline bundle to "<env>"`
+- `Given the inline bundle is imported` (`steps/inline_import.rs`): a new revision, not deployed
 - `Given the inline bundle is converted to YAML and deployed to "<env>"` (also `... to YAML and
   back to XML and deployed ...`; `steps/convert.rs`): the bundle goes through `rust-gateway convert` first
 - `Then the deployment succeeds` / `is refused` / `Then the deployment error mentions "<text>"`
@@ -253,6 +255,10 @@ the management API)
   `${name.key}`); `Given an expired certificate from the test CA is kept as "<name>"`;
   `Given the test CA certificate is kept as "<name>"` (`${name.cert}` only)
 - `Given the chain of "<a>" and "<b>" without a newline between them is kept as "<name>"`
+- `Given the key of "<name>" encrypted with the password "<password>" is kept as "<other>"`
+  (`steps/encrypted_keys.rs`: PKCS #8, PBES2; `${other.key}`, `${other.cert}`)
+- `When I call the management API POST <path> with the PKCS #12 file of "<name>" protected by
+  "<password>"` (`steps/pkcs12_upload.rs`: `file` and `password` fields)
 - `When I call the management API <POST|PUT> <path> with the form:` + table `| field | value |`
   (`multipart/form-data`, each field a file part)
 - `When I call the management API <POST|PUT> <path> with the text:` + docstring
@@ -285,6 +291,7 @@ the management API)
 
 - `When I apply the Apigee config "<directory or edge.json>"`
 - `Given the Apigee config file "<env/test/aliases.json>":` + docstring, then `When I apply the Apigee config files`
+  (or `... files with the option "<none|create|update|delete|sync>"`)
 - `Then the apply succeeds` / `fails` / `Then the apply error mentions "<text>"`
 - `Then apply reports "<a line of what was not applied>"`
 

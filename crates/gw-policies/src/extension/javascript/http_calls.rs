@@ -2,7 +2,7 @@
 //! runtime as soon as the script asks, and the script collects the
 //! outcomes, waiting for them only when it says so.
 
-use gw_core::ports::{HttpClient, OutboundRequest};
+use gw_core::ports::{ConnectOptions, Exchange, HttpClient, OutboundRequest, TlsOptions};
 use gw_core::Message;
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
@@ -13,6 +13,10 @@ use tokio::runtime::{Handle, RuntimeFlavor};
 
 type Outcome = (u32, Result<Message, String>);
 
+/// The TLS options of the policy's `<SSLInfo>` for `https` calls, or why
+/// they could not be resolved (every `https` call then fails with it).
+pub type CalloutTls = Result<Option<TlsOptions>, String>;
+
 pub struct HttpCalls {
     client: Option<Arc<dyn HttpClient>>,
     sender: Sender<Outcome>,
@@ -21,6 +25,7 @@ pub struct HttpCalls {
     arrived: HashMap<u32, Json>,
     next_id: u32,
     timeout: Duration,
+    tls: CalloutTls,
 }
 
 fn outcome_json(id: u32, outcome: Result<Message, String>) -> Json {
@@ -46,9 +51,31 @@ fn request(wire: &Json) -> Option<(String, Message)> {
     Some((text("url")?.to_string(), message))
 }
 
+/// One call; with TLS options it goes through `exchange`, which applies them.
+async fn call(
+    client: Arc<dyn HttpClient>,
+    request: OutboundRequest,
+    tls: Option<TlsOptions>,
+) -> Result<Message, String> {
+    let Some(tls) = tls else {
+        return client.send(request).await.map_err(|e| e.to_string());
+    };
+    let exchange = Exchange {
+        request,
+        options: ConnectOptions {
+            tls: Some(tls),
+            ..ConnectOptions::default()
+        },
+        body: None,
+        stream_response: false,
+    };
+    let answer = client.exchange(exchange).await.map_err(|e| e.to_string())?;
+    Ok(answer.message)
+}
+
 impl HttpCalls {
     /// `timeout` bounds each request: a little over the script's time limit.
-    pub fn new(client: Option<Arc<dyn HttpClient>>, timeout: Duration) -> Self {
+    pub fn new(client: Option<Arc<dyn HttpClient>>, timeout: Duration, tls: CalloutTls) -> Self {
         let (sender, arrivals) = channel();
         HttpCalls {
             client,
@@ -57,6 +84,7 @@ impl HttpCalls {
             arrived: HashMap::new(),
             next_id: 0,
             timeout,
+            tls,
         }
     }
 
@@ -68,18 +96,26 @@ impl HttpCalls {
         let client = self.client.clone();
         let client = client.ok_or("httpClient: outbound HTTP is not available here")?;
         let handle = Handle::try_current().map_err(|e| format!("httpClient: {e}"))?;
+        let tls = self.tls_for(&url)?;
         self.next_id += 1;
         let (id, sender, timeout) = (self.next_id, self.sender.clone(), self.timeout);
+        let request = OutboundRequest {
+            url,
+            message,
+            timeout,
+        };
         handle.spawn(async move {
-            let outbound = OutboundRequest {
-                url,
-                message,
-                timeout,
-            };
-            let outcome = client.send(outbound).await.map_err(|e| e.to_string());
-            let _ = sender.send((id, outcome));
+            let _ = sender.send((id, call(client, request, tls).await));
         });
         Ok(id)
+    }
+
+    /// The `<SSLInfo>` options for a call to `url`: `https` only.
+    fn tls_for(&self, url: &str) -> Result<Option<TlsOptions>, String> {
+        if !url.starts_with("https://") {
+            return Ok(None);
+        }
+        self.tls.clone().map_err(|e| format!("httpClient: {e}"))
     }
 
     fn keep(&mut self, (id, outcome): Outcome) -> u32 {

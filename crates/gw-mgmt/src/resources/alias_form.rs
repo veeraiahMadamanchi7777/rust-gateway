@@ -1,7 +1,7 @@
-//! The query and body of an alias upload. Only `format=keycertfile` is
-//! taken: `keyFile` (left out for a truststore), `certFile` and
-//! `password` in a `multipart/form-data` body. `pkcs12` and
-//! `selfsignedcert` are refused by name.
+//! The query and body of an alias upload. `format=keycertfile` takes
+//! `keyFile` (left out for a truststore), `certFile` and `password` in a
+//! `multipart/form-data` body; `pkcs12` takes `file` and `password`
+//! (`alias_pkcs12.rs`); `selfsignedcert` is in `alias_self_signed.rs`.
 
 use super::alias_pem::{self, Checks};
 use crate::error::{ApiError, ApiResult};
@@ -10,6 +10,14 @@ use axum::extract::{FromRequest, Multipart, Request};
 use gw_domain::entities::KeystoreAlias;
 use serde::Deserialize;
 
+/// The `format` query parameter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    KeyCertFile,
+    Pkcs12,
+    SelfSigned,
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AliasQuery {
@@ -17,6 +25,8 @@ pub struct AliasQuery {
     pub format: Option<String>,
     pub ignore_expiry_validation: Option<String>,
     pub ignore_newline_validation: Option<String>,
+    #[serde(rename = "_password")]
+    pub password: Option<String>,
 }
 
 impl AliasQuery {
@@ -27,23 +37,23 @@ impl AliasQuery {
         })
     }
 
-    /// The alias name, after the format is known to be `keycertfile`.
-    pub fn alias_name(&self) -> ApiResult<String> {
+    pub fn format(&self) -> ApiResult<Format> {
         match self.format.as_deref() {
-            None => return Err(ApiError::invalid("the format query parameter is required")),
-            Some("keycertfile") => {}
-            Some(other @ ("pkcs12" | "selfsignedcert")) => {
-                return Err(ApiError::invalid(format!(
-                    "format `{other}` is not supported: upload the key and certificate \
-                     as PEM files with format=keycertfile"
-                )))
-            }
+            None => Err(ApiError::invalid("the format query parameter is required")),
+            Some("keycertfile") => Ok(Format::KeyCertFile),
+            Some("selfsignedcert") => Ok(Format::SelfSigned),
+            Some("pkcs12") => Ok(Format::Pkcs12),
             Some(other) => {
                 let message =
                     format!("format `{other}` is not one of selfsignedcert, keycertfile or pkcs12");
-                return Err(ApiError::invalid(message));
+                Err(ApiError::invalid(message))
             }
         }
+    }
+
+    /// The alias name of a `keycertfile` or `pkcs12` upload: the query
+    /// must give it.
+    pub fn alias_name(&self) -> ApiResult<String> {
         let name = self.alias.clone().unwrap_or_default();
         if !super::keystores::valid_name(&name) {
             let message =
@@ -58,6 +68,8 @@ impl AliasQuery {
 struct Files {
     key: Option<Vec<u8>>,
     cert: Option<Vec<u8>>,
+    file: Option<Vec<u8>>,
+    password: Option<Vec<u8>>,
 }
 
 async fn files(request: Request) -> ApiResult<Files> {
@@ -76,22 +88,31 @@ async fn files(request: Request) -> ApiResult<Files> {
         match name.as_str() {
             "keyFile" => files.key = Some(bytes),
             "certFile" => files.cert = Some(bytes),
-            // Only an encrypted key needs it, and those are refused.
-            "password" => {}
+            "file" => files.file = Some(bytes),
+            "password" => files.password = Some(bytes),
             other => return Err(ApiError::invalid(format!("unknown form field `{other}`"))),
         }
     }
     Ok(files)
 }
 
-/// The alias the upload describes, checked.
-pub async fn read(name: String, request: Request, checks: Checks) -> ApiResult<KeystoreAlias> {
+/// The alias a `keycertfile` or `pkcs12` upload describes, checked.
+pub async fn read(name: String, request: Request, query: &AliasQuery) -> ApiResult<KeystoreAlias> {
+    let (format, checks) = (query.format()?, query.checks()?);
     let files = files(request).await?;
+    // The deprecated `_password` query parameter; the form's field wins.
+    let password = query.password.as_deref().map(str::as_bytes);
+    let password = files.password.as_deref().or(password);
+    if format == Format::Pkcs12 {
+        let file = files.file.as_deref();
+        let file = file.ok_or_else(|| ApiError::invalid("the form has no `file` field"))?;
+        return super::alias_pkcs12::alias(name, file, password, checks);
+    }
     let cert = files
         .cert
         .ok_or_else(|| ApiError::invalid("the form has no `certFile` field"))?;
     let key_pem = match files.key {
-        Some(key) => Some(alias_pem::private_key(&key)?),
+        Some(key) => Some(alias_pem::private_key(&key, password)?),
         None => None,
     };
     Ok(KeystoreAlias {

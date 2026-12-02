@@ -40,20 +40,25 @@ async fn set_access(
 }
 
 /// Set the status of a refresh token; the access token it belongs to
-/// is returned, or `None` when there is no such refresh token.
+/// is returned, or `None` when there is no such refresh token. A refresh
+/// token issued with a JWT access token is refused: only RevokeOAuthV2
+/// can revoke it.
 async fn set_refresh(
     services: &Services,
     token: &str,
     operation: Operation,
-) -> gw_core::ports::StoreResult<Option<String>> {
+) -> Outcome<Option<String>> {
     let Some(mut refresh) = tokens::refresh(services, token).await? else {
-        return Ok(None);
+        return Ok(Ok(None));
     };
+    if refresh.jwt_access_token {
+        return Ok(Err(denied(faults::UNKNOWN_REFRESH_TOKEN)));
+    }
     let (status, reason) = change(operation);
     refresh.status = status.into();
     refresh.revoke_reason = reason.into();
     tokens::save_refresh(services, &refresh).await?;
-    Ok(Some(refresh.access_token))
+    Ok(Ok(Some(refresh.access_token)))
 }
 
 async fn apply(
@@ -64,7 +69,7 @@ async fn apply(
 ) -> Outcome<()> {
     if spec.kind == "refreshtoken" {
         // A refresh token; when there is none by that name, an access token.
-        if let Some(access) = set_refresh(services, token, operation).await? {
+        if let Some(access) = attempt!(set_refresh(services, token, operation).await?) {
             if spec.cascade {
                 attempt!(set_access(services, &access, operation).await?);
             }
@@ -79,7 +84,7 @@ async fn apply(
         return Ok(Err(denied(faults::UNKNOWN_ACCESS_TOKEN)));
     };
     if spec.cascade {
-        set_refresh(services, &refresh, operation).await?;
+        attempt!(set_refresh(services, &refresh, operation).await?);
     }
     Ok(Ok(()))
 }

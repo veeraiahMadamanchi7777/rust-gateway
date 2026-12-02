@@ -98,42 +98,26 @@ which matters only if the management API should run without the data plane.
 
 ---
 
-## Phase A: follow-ups to phases 1 and 2 (about 1 hour)
-
-Small, documented, and they close out the JWT and OAuth work.
-
-| # | Item | Where | Apigee page |
-|---|---|---|---|
-| A2 | VerifyJWT `IgnoreIssuedAt`, `MaxLifespan`, `TimeAllowance ref` | `crates/gw-policies/src/security/jwt/{verify_claims,time}.rs` | `reference/policies/verify-jwt-policy` |
-| A3 | VerifyJWT `KnownHeaders` and the `crit` header; GenerateJWT `CriticalHeaders` (the fault `UNHANDLED_CRITICAL_HEADER` is declared but never raised) | `security/jwt/{verify,generate,jwe_verify}.rs` | same, and `generate-jwt-policy` |
-| A4 | InvalidateToken on a refresh token tied to a JWT access token is a runtime error | `security/oauth_v2/` (`token_status`) | `security/oauth/validating-and-invalidating-access-tokens` |
-| A5 | OAuthV2 `CacheExpiryInSeconds` limited to 1..180 | `security/cache_expiry.rs` | `reference/policies/oauthv2-policy#cache_expiry` |
-| A6 | A refresh asking for a subset or partial overlap of scopes filters them | `security/oauth_v2/refresh.rs` | `security/oauth/working-scopes`, `access-tokens#refreshinganaccesstoken` |
-
-Decisions to make before running it:
-
-- A5: the page gives the range but no error for a value outside it. Either refuse the
-  deployment (stricter than today: a bundle with 300 stops deploying) or keep capping at
-  runtime and only document it. Recommended: keep capping, mark `@assumed`.
-- A6 changes an existing scenario's expectation (`oauth_refresh.feature`, the
-  `Invalid Scope` one tagged `@assumed`). That is the one case where an existing scenario
-  must change; do it only if you accept the new reading.
-
-Prompt: `Phase A of docs/design/PLAN.md: items A2 to A4, then A5 and A6 as the "Decisions"
-paragraph there says (I chose: <your choices>).`
-
-Not in this phase: nested signed-then-encrypted JWTs (Apigee's GenerateJWT has no element
-for it).
-
 ## Phase B: runtime (2 to 3 hours)
 
 | # | Item | Where | Notes |
 |---|---|---|---|
-| B3 | 408 for a slow client request; 504 for a connect or I/O timeout, and the retries behind a load balancer | `gw-runtime/src/listener/accept.rs`, `target/{send,faults}.rs`, `target/balancer` | `reference/endpoint-properties-reference`, `api-platform/deploy/load-balancing-across-backend-servers` |
-| B4 | Environment resource files read by the runtime (`jsc://`, `properties` and other types at environment and organization scope, with Apigee's precedence: proxy, environment, organization) | `gw-control` loader, `gw-runtime/src/deployment`, the policies' `Resources` | `api-platform/develop/resource-files` |
-| B5 | Transport properties, one commit each: `compression.algorithm`, `supports.http11`, `allow.*.without.content.length`, `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset | `gw-runtime/src/target/properties.rs` and the listener | `reference/endpoint-properties-reference`; the table in CONFORMANCE.md lists them |
-| B6 | The client IP seen by a chained proxy call | `gw-runtime/src/target/local.rs` | `api-platform/fundamentals/connecting-proxies-other-proxies` |
+| B5 | Transport properties left: `supports.http11` (needs an HTTP version on `gw_core::ports::OutboundRequest`), proxy-endpoint `compression.algorithm`, `allow.*.without.content.length`, `HTTPHeader.*`, the query charset. `ignore.allow.header.for.405` and target `compression.algorithm` are done; `migrate-check` still reports the latter because `migration.feature` names it | `gw-runtime/src/target/properties.rs` and the listener | `reference/endpoint-properties-reference`; the page gives no observable behaviour for the last three |
 | B7 | Version check covers consumer records and KVMs (or the caches have a shorter safety TTL). R5.4 did only the single list (`EntityKind::feeds`); the four feed followers in `gateway/src/instance.rs` are still separate | `gw-control/src/version_check.rs`, `gw-domain/src/entity_cache` | gateway-only; decide the cost first: listing every key record every 30 s is expensive |
+
+B7, options and their cost (not built). Today `VersionCheck` lists 3 organization kinds
+and 6 environment kinds every 30 s; the consumer records (key index, apps, developers,
+API products) are not checked, so a change the feed lost is served from the consumer
+cache for up to its TTL (180 s by default).
+
+| Option | Staleness bound | Cost per instance | Change |
+|---|---|---|---|
+| 1. Shorter consumer-cache TTL (`entity_cache_seconds`, e.g. 30) | the TTL | one store read per key/app/developer/product on every miss: with 30 s about six times today's reads for hot keys; nothing for cold ones | configuration only |
+| 2. List the consumer kinds in `VersionCheck` | 30 s | every key, app, developer and product record read every 30 s: 100 000 keys is 100 000 reads (Redis: `SCAN` plus `MGET`) per instance per interval | `gw-control` only |
+| 3. A change counter per organization and kind, bumped on every write; `VersionCheck` reads four counters and on a difference empties the consumer cache | 30 s | one `INCR` per write; four reads per interval | a new `EntityStore` method in `gw-core` and its three adapters in `gw-store` |
+
+Recommended: 3, with 1 as a stopgap until then. R5.4 (one list of what each kind feeds)
+does not change this.
 
 Prompt: `Phase B of docs/design/PLAN.md, items B1 to B6 in order. B2: first list every
 existing scenario and test that would change and stop for my answer before changing code.
@@ -147,39 +131,36 @@ Run it as two sessions, traffic first.
 
 | # | Item | Where | Apigee page |
 |---|---|---|---|
-| C1 | Quota: the `second` unit; the 10-second floor of `SyncIntervalInSeconds`; `class.total.exceed.count` across intervals | `crates/gw-policies/src/traffic/quota/` | `reference/policies/quota-policy` |
 | C2 | Quota from an API product: `quotaCounterScope` and per-operation quotas | `traffic/quota/`, `security/product_match.rs`, `gw-domain/src/entities/product.rs` | `quota-policy`, the ApiProduct reference |
-| C3 | SpikeArrest: the rate divided by the number of instances (what `UseEffectiveCount` does on Apigee; the element is read today, check what it does first) | `traffic/spike_arrest.rs`, `traffic/node.rs` | `reference/policies/spike-arrest-policy` |
-| C4 | ResponseCache: size limits, `InvalidCacheResourceReference`, `CacheNotFound` | `traffic/cache/` | `reference/policies/response-cache-policy`, `api-platform/reference/limits` |
-| C5 | KeyValueMapOperations: `<InitialEntries>` written at deployment | `mediation/key_value_map_operations/`, the deployment builder | `reference/policies/key-value-map-operations-policy` |
+| C4 | ResponseCache: `InvalidCacheResourceReference`, `CacheNotFound` (size limits done; these need R4's deployment context to know the environment's caches) | `traffic/cache/` | `reference/policies/response-cache-policy`, `api-platform/reference/limits` |
+| C5 | KeyValueMapOperations: `<InitialEntries>` written at deployment (needs a deploy-time hook on `Policy`, i.e. R4's deployment context) | `mediation/key_value_map_operations/`, the deployment builder | `reference/policies/key-value-map-operations-policy` |
 
 **C-rest**
 
 | # | Item | Where | Apigee page |
 |---|---|---|---|
 | C6 | AppGroup in AccessEntity (`appgroup` entity, `appgroupname` identifier); the keys are done (VerifyAPIKey, OAuthV2) | `mediation/access_entity`, `gw_domain::entities::AppGroup` | `api-platform/publish/organizing-client-app-ownership` |
-| C8 | AccessControl `IgnoreTrueClientIPHeader`; AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets) | `security/access_control.rs`, `gw-kit/src/message/message_mutator/assign_variable.rs` | the two policy pages |
-| C9 | MessageLogging: Syslog `KeyStore` / `TrustStore` from the environment's keystores; `BufferMessage`; file rotation | `extension/message_logging/` | `reference/policies/message-logging-policy` |
-| C10 | JavaScript: `apigee.edge.flowhook.name`, the policy's `<SSLInfo>` for `httpClient`, IANA time zones in `crypto.dateFormat` | `extension/javascript/`, `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |
+| C8 | AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets and `gw-kit`; AccessControl `IgnoreTrueClientIPHeader` is done) | `gw-kit/src/message/message_mutator/assign_variable.rs` | `reference/policies/assign-message-policy` |
+| C10 | JavaScript: IANA time zones in `crypto.dateFormat` (needs `gw-kit`; `<SSLInfo>` for `httpClient` and `apigee.edge.flowhook.name` are done) | `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |
 | C11 | The `supported` tables match by full element path, not name | `crates/gw-policies/src/supported/`, `crates/gateway/src/migrate/` | MIGRATION.md |
 
 Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and
 `Phase C-rest of docs/design/PLAN.md, items C6 to C11 in order.`
 
-## Phase D: management API, stores and tooling (3 to 5 hours)
+## Phase D: analytics and the deployment branch (about 1 hour)
+
+D1 to D6 are done (deployment change reports, attachment paging, debug session filters,
+`selfsignedcert` / encrypted / `pkcs12` aliases, `apply --options`, analytics target
+host and response code). `target_ip` is still missing: the HTTP client port
+(`gw_core::ports::Answer`) does not report the backend's address, a `gw-core` change.
 
 | # | Item | Where | Notes |
 |---|---|---|---|
-| D1 | `generateDeployChangeReport` | `crates/gw-mgmt/src/resources/deployments.rs` | REST reference, `organizations.environments.apis.revisions.deployments` |
-| D2 | Paging on the remaining lists | `gw-mgmt/src/resources/*_list.rs` | only where the REST reference documents paging for that list |
-| D3 | Debug session `filter` | `gw-mgmt/src/resources/debug_*.rs` | `organizations.environments.apis.revisions.debugsessions` |
-| D4 | Aliases: `selfsignedcert`, encrypted PEM keys, then `pkcs12` | `gw-mgmt/src/resources/alias_*.rs` | `rcgen` is already a dependency; pkcs12 needs a new one without OpenSSL |
-| D5 | `apply`: the config plugin's `create` / `update` / `delete` / `sync` options | `crates/gateway/src/apply/` | the plugin's README |
 | D6 | Analytics: target host and response code; response time from the client's first byte (`target_ip` is done: `Answer::peer`, `target.ip`) | `gw-runtime/src/observe/` | `api-platform/analytics/analytics-reference` |
+| D7 | `apply`: aliases in the `selfsignedcert` and `pkcs12` formats, now that the management API takes them | `crates/gateway/src/apply/tls.rs` | the plugin's `aliases.json` sample; today they are reported as not applied (`@gateway-only` scenario in `apply_config.feature`, which would change) |
 | D8 | `ci/docker-k8s-scaling`: merge it, keeping `main`'s Dockerfile and moving the branch's compose, Kubernetes and workflow files to the config path `/etc/rust-gateway/` | repository root | a decision, then a merge |
 
-Prompt: `Phase D of docs/design/PLAN.md, items D1 to D6 in order; D8: <your
-decision>.`
+Prompt: `Phase D of docs/design/PLAN.md, item D7; D8: <your decision>.`
 
 ## Phase E: the API-key slowdown (cap it at 2 hours)
 

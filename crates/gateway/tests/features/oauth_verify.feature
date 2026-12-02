@@ -378,6 +378,16 @@ Feature: OAuthV2 VerifyAccessToken, InvalidateToken and ValidateToken
       Then the deployment is refused
       And the deployment error mentions "CacheExpiryInSeconds"
 
+    # Apigee: reference/policies/oauthv2-policy#cache_expiry
+    @assumed
+    # Assumed: the page gives 1 to 180 as the supported range but no error for a larger value; it deploys and is used as 180.
+    Scenario: A CacheExpiryInSeconds over 180 deploys and is used as 180
+      Given an OAuthV2 policy "OA-Verify" holding "<Operation>VerifyAccessToken</Operation><CacheExpiryInSeconds>300</CacheExpiryInSeconds>"
+      And the inline bundle is deployed to "test"
+      And the request header "Authorization" is "Bearer ${token}"
+      When I send GET /oauth/resource
+      Then the response status is 200
+
   Rule: Revoking and approving single tokens
 
     Background:

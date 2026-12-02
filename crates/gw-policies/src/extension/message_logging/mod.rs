@@ -14,11 +14,18 @@ pub use tls::trust_also;
 use async_trait::async_trait;
 use delivery::Buffer;
 use destination::Destination;
+use gw_core::ports::TlsOptions;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef, Value, Variables};
+use gw_domain::entities::TlsStores;
 use gw_expr::Template;
 use gw_kit::{ElementReader, FaultSpec};
 use std::sync::Arc;
 use std::time::SystemTime;
+use tokio::sync::OnceCell;
+
+/// The TLS options of `<SSLInfo>` resolved against the environment's
+/// keystores, or why they could not be (reported when a line is written).
+pub(crate) type TlsSetup = Result<Option<TlsOptions>, String>;
 
 const INVALID_JSON_MESSAGE: FaultSpec = FaultSpec::from_code(
     "steps.messagelogging.InvalidJsonMessage",
@@ -35,6 +42,8 @@ pub struct MessageLogging {
     /// Syslog priority: facility `user` with the severity of `<logLevel>`.
     priority: u8,
     destination: Arc<Destination>,
+    /// Resolved once, by the first request that logs.
+    tls: OnceCell<Arc<TlsSetup>>,
     buffer: Buffer,
 }
 
@@ -69,6 +78,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
         priority: 8 + severity(reader)?,
         buffer: Buffer::new(&def.name, destination.clone()),
         destination,
+        tls: OnceCell::new(),
     }))
 }
 
@@ -107,7 +117,29 @@ impl Policy for MessageLogging {
         let line = self.destination.frame(&message, self.priority, now);
         // Written in the background: a log that cannot be written does not
         // fail or delay the call.
-        self.buffer.push(line);
+        let tls = self.tls.get_or_init(|| self.resolve_tls(ctx)).await.clone();
+        self.buffer.push(line, || tls);
         Ok(())
+    }
+}
+
+impl MessageLogging {
+    /// The key store, alias and trust store of `<SSLInfo>`, read from the
+    /// environment's records with this request's variables.
+    async fn resolve_tls(&self, ctx: &MessageContext) -> Arc<TlsSetup> {
+        let Destination::Syslog(syslog) = self.destination.as_ref() else {
+            return Arc::new(Ok(None));
+        };
+        let (Some(info), Ok(services)) = (&syslog.ssl, ctx.services()) else {
+            return Arc::new(Ok(None));
+        };
+        let (org, env) = (&services.organization, &services.environment);
+        let stores = TlsStores::load(services.entities.as_ref(), org, env).await;
+        let stores = stores.map_err(|e| format!("keystores: {e}"));
+        Arc::new(
+            stores
+                .and_then(|stores| info.resolve(ctx, &stores))
+                .map(Some),
+        )
     }
 }

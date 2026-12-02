@@ -139,14 +139,55 @@ Feature: Debug sessions through the management API
       """
     Then the management API status is 400
 
-  @gateway-only
-  Scenario: A filter is refused by name
+  # Apigee: reference/apis/apigee/rest/v1/organizations.environments.apis.revisions.debugsessions#DebugSession
+  Scenario: A filter records only the requests its condition holds for
     When I call the management API POST /environments/test/apis/orders/revisions/1/debugsessions with body:
       """
-      {"name": "filtered", "filter": "request.verb = \"POST\""}
+      {"name": "filtered", "filter": "request.verb = \"POST\" and request.header.X-Debug = \"on\""}
+      """
+    Then the management API status is 200
+    And the management API JSON at "filter" is 'request.verb = "POST" and request.header.X-Debug = "on"'
+    When I send GET /orders/1 with headers:
+      | X-Debug | on |
+    And I send POST /orders/2 with headers:
+      | X-Debug | off |
+    And I send POST /orders/3 with headers:
+      | X-Debug | on |
+    And I call the management API GET /environments/test/apis/orders/revisions/1/debugsessions/filtered/data
+    Then the management API JSON at "" has 1 items
+    And the management API JSON at "[0]" is kept as "tx"
+    When I call the management API GET /environments/test/apis/orders/revisions/1/debugsessions/filtered/data/${tx}
+    Then the management API JSON at "point[0].results[0].verb" is "POST"
+
+  # Apigee: reference/apis/apigee/rest/v1/organizations.environments.apis.revisions.debugsessions#DebugSession
+  Scenario: The filter is evaluated against the request the client sent
+    When I call the management API POST /environments/test/apis/orders/revisions/1/debugsessions with body:
+      """
+      {"name": "tagged", "filter": "request.header.X-Tag = \"traced\""}
+      """
+    And I send GET /orders/1
+    And I call the management API GET /environments/test/apis/orders/revisions/1/debugsessions/tagged/data
+    Then the management API JSON at "" has 0 items
+
+  # Apigee: reference/apis/apigee/rest/v1/organizations.environments.apis.revisions.debugsessions/deleteData
+  Scenario: deleteData keeps the session's filter
+    When I call the management API POST /environments/test/apis/orders/revisions/1/debugsessions with body:
+      """
+      {"name": "posts", "filter": "request.verb = \"POST\""}
+      """
+    And I call the management API DELETE /environments/test/apis/orders/revisions/1/debugsessions/posts/data
+    And I send GET /orders/1
+    And I call the management API GET /environments/test/apis/orders/revisions/1/debugsessions/posts/data
+    Then the management API JSON at "" has 0 items
+
+  @assumed
+  # Assumed: the filter has the syntax of a flow Condition (documented); the status of one that does not parse is not given, 400
+  Scenario: A filter that is not a condition is refused
+    When I call the management API POST /environments/test/apis/orders/revisions/1/debugsessions with body:
+      """
+      {"name": "broken", "filter": "request.verb = "}
       """
     Then the management API status is 400
-    And the management API JSON at "error.message" is "filter is not supported: every request to the proxy is recorded"
 
   @assumed
   # Assumed: the reference gives no error for a revision that is not deployed in the environment; 404

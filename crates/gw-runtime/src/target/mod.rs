@@ -3,6 +3,7 @@
 pub mod balancer;
 pub mod client;
 mod codes;
+mod compression;
 mod config;
 pub(crate) mod faults;
 pub mod health;

@@ -73,7 +73,10 @@ impl HttpTarget {
             max_response_bytes: Some(properties.response_limit),
         };
         let body = call.bodies.request.take();
-        let message = outbound(&call.ctx.request, properties, body.is_some());
+        let mut message = outbound(&call.ctx.request, properties, body.is_some());
+        if let (Some(compression), None) = (properties.compression, &body) {
+            compression.apply(&mut message);
+        }
         let request = OutboundRequest {
             url,
             message,
@@ -88,6 +91,9 @@ impl HttpTarget {
         call.env.services.http.exchange(exchange).await
     }
 
+    /// Apigee retries a load-balanced request up to three times.
+    const RETRIES: usize = 3;
+
     /// `scheme://host:port` of a server: TLS when its own `sSLInfo` says
     /// so, or else when the endpoint's `<SSLInfo>` is enabled.
     fn base(&self, call: &Call<'_>, server: &TargetServer) -> String {
@@ -97,8 +103,9 @@ impl HttpTarget {
         format!("{scheme}://{}:{}", server.host, server.port)
     }
 
-    /// Try servers until one answers healthily, each at most once. A
-    /// streamed request body can be sent only once, so it is not retried.
+    /// Try servers until one answers healthily, each at most once and at
+    /// most `RETRIES` times after the first. A streamed request body can
+    /// be sent only once, so it is not retried.
     async fn balanced(
         &self,
         call: &mut Call<'_>,
@@ -127,7 +134,7 @@ impl HttpTarget {
             tried.push(index);
             note_failed(call.ctx, pool, &tried);
             last = Some(outcome);
-            if once {
+            if once || tried.len() > Self::RETRIES {
                 break;
             }
         }
@@ -152,11 +159,14 @@ impl HttpTarget {
         if self.properties.success.contains(status) {
             return Ok(());
         }
+        if status == 405 && !self.properties.pass_405 {
+            ctx.response.status = 502;
+        }
         if let Some(body) = call.bodies.response.take() {
             let read = read_all(body, self.properties.response_limit).await;
             ctx.response.body = read.map_err(of_io)?;
         }
-        let mut fault = error_response(status);
+        let mut fault = error_response(ctx.response.status);
         fault.response = Some(Box::new(ctx.response.clone()));
         Err(fault)
     }

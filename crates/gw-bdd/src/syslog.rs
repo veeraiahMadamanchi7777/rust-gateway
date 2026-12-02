@@ -73,18 +73,22 @@ async fn serve_tcp(listener: TcpListener, tls: Option<TlsAcceptor>, delay: Durat
 impl SyslogServer {
     /// `protocol` is `UDP`, `TCP` or `TLS`.
     pub async fn start(protocol: &str, delay: Duration) -> SyslogServer {
-        let lines = Lines::default();
-        let (port, task) = if protocol == "UDP" {
+        if protocol == "UDP" {
+            let lines = Lines::default();
             let socket = UdpSocket::bind("127.0.0.1:0").await.expect("a UDP port");
             let port = socket.local_addr().expect("its address").port();
-            (port, tokio::spawn(serve_udp(socket, lines.clone())))
-        } else {
-            let listener = TcpListener::bind("127.0.0.1:0").await.expect("a TCP port");
-            let port = listener.local_addr().expect("its address").port();
-            let tls = (protocol == "TLS").then(acceptor);
-            let serving = serve_tcp(listener, tls, delay, lines.clone());
-            (port, tokio::spawn(serving))
-        };
+            let task = tokio::spawn(serve_udp(socket, lines.clone()));
+            return SyslogServer { port, lines, task };
+        }
+        SyslogServer::start_tcp((protocol == "TLS").then(acceptor), delay).await
+    }
+
+    /// Over TCP, with TLS when `tls` is given.
+    pub async fn start_tcp(tls: Option<TlsAcceptor>, delay: Duration) -> SyslogServer {
+        let lines = Lines::default();
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("a TCP port");
+        let port = listener.local_addr().expect("its address").port();
+        let task = tokio::spawn(serve_tcp(listener, tls, delay, lines.clone()));
         SyslogServer { port, lines, task }
     }
 

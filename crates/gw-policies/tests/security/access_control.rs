@@ -1,4 +1,4 @@
-use crate::common::{fault, fixture, fixture_policy, named, policy, run, var, World};
+use crate::common::{fault, fixture, fixture_policy, named, policy, run, try_policy, var, World};
 use gw_core::{MessageContext, Value};
 
 const DENIED: (&str, &str, u16) = ("IPDeniedAccess", "accesscontrol.IPDeniedAccess", 403);
@@ -96,4 +96,30 @@ async fn a_non_address_in_the_header_falls_to_the_no_match_action() {
     let world = World::new();
     let rules = fixture_policy("access_control/rules.xml");
     run(&rules, &mut forwarded(&world, "pwned")).await.unwrap();
+}
+
+// Apigee: reference/policies/access-control-policy, <IgnoreTrueClientIPHeader>:
+// leaving the element out or setting it to false does not lead to Apigee
+// evaluating the True-Client-IP header; the address checked is the same.
+#[tokio::test]
+async fn true_client_ip_is_not_evaluated_whatever_ignore_true_client_ip_header_says() {
+    let world = World::new();
+    for flag in ["true", "false"] {
+        let extra = format!("<IgnoreTrueClientIPHeader>{flag}</IgnoreTrueClientIPHeader>");
+        let xml = fixture("access_control/rules.xml")
+            .replace("</AccessControl>", &format!("{extra}</AccessControl>"));
+        let rules = policy(&xml);
+        let mut ctx = forwarded(&world, "203.0.113.9");
+        ctx.request.headers.set("True-Client-IP", "198.51.100.77");
+        run(&rules, &mut ctx).await.unwrap();
+    }
+}
+
+#[test]
+fn ignore_true_client_ip_header_must_be_a_boolean() {
+    let xml = fixture("access_control/rules.xml").replace(
+        "</AccessControl>",
+        "<IgnoreTrueClientIPHeader>maybe</IgnoreTrueClientIPHeader></AccessControl>",
+    );
+    assert!(try_policy(&xml).is_err());
 }

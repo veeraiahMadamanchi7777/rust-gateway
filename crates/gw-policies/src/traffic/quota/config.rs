@@ -109,6 +109,12 @@ pub fn read(def: &PolicyDef) -> Result<QuotaConfig, ConfigError> {
     if has_classes && identifier.is_some() {
         return Err(reader.error("Identifier", "cannot be combined with <Class>"));
     }
+    let distribution = distribution::read(&reader)?;
+    let literal_unit = settings.unit.as_ref().and_then(|u| u.literal_value());
+    if literal_unit == Some(&TimeUnit::Second) && distribution != Distribution::Local {
+        let problem = "second needs a non-distributed quota (InvalidQuotaTimeUnit)";
+        return Err(reader.error("TimeUnit", problem));
+    }
     Ok(QuotaConfig {
         name: def.name.clone(),
         kind: kind(&reader)?,
@@ -118,6 +124,6 @@ pub fn read(def: &PolicyDef) -> Result<QuotaConfig, ConfigError> {
         weight: RefOrValue::read(&reader, "MessageWeight")?,
         counter: reader.text("SharedName").unwrap_or(&def.name).to_string(),
         mode: mode(&reader)?,
-        distribution: distribution::read(&reader)?,
+        distribution,
     })
 }

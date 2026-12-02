@@ -13,6 +13,7 @@ mod path;
 mod records;
 pub mod resources;
 mod roles;
+mod routing_report;
 mod state;
 mod token_hash;
 
@@ -32,6 +33,7 @@ pub fn router(state: MgmtState) -> Router {
         .merge(bundle_routes::routes(BundleType::SharedFlow))
         .merge(deployments::routes())
         .merge(deployment_lists::routes())
+        .merge(deployment_reports::routes())
         .merge(environments::routes())
         .merge(target_servers::routes())
         .merge(env_groups::routes())

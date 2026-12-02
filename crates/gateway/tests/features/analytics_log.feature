@@ -58,3 +58,25 @@ Feature: Analytics-style access log
     When I send GET /orders/v1/orders/42
     Then the analytics record has:
       | fault_name | FailedToResolveAPIKey |
+
+  # Apigee: analytics/analytics-reference#dimensions (Target Host, Target Response Code)
+  Scenario: The record names the target's host and the status the target returned
+    Given the backend responds with status 404
+    When I send GET /orders/v1/orders/42?apikey=${key}
+    Then the analytics record has:
+      | target_host          | orders.internal.example.com |
+      | target_response_code | 404                         |
+
+  # Apigee: analytics/analytics-reference#dimensions ("A value of null means the request
+  # never reached the target service")
+  Scenario: A request that never reached the target has no target response code
+    When I send GET /orders/v1/orders/42
+    Then the response status is 401
+    And the analytics record has:
+      | target_host          | (not set) |
+      | target_response_code | null      |
+
+  # Apigee: reference/variables-reference#client (client.received.start.timestamp)
+  Scenario: The record's start time is when the client's request was received
+    When I send GET /orders/v1/orders/42?apikey=${key}
+    Then the analytics record number "client_received_start_timestamp" is at least 1

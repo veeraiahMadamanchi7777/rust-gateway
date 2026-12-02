@@ -15,6 +15,8 @@ pub struct DebugSession {
     /// Seconds; the session ends this long after it was created.
     pub timeout: i64,
     pub created_ms: i64,
+    /// The condition a request must meet to be recorded, as given.
+    pub filter: Option<String>,
 }
 
 impl DebugSession {

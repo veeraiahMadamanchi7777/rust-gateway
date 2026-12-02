@@ -22,4 +22,4 @@ pub use http::FakeHttpClient;
 pub use mock_backend::MockBackend;
 pub use services::TestServices;
 pub use test_ca::{self_signed, Issued, TestCa};
-pub use tls_backend::{TlsBackend, TlsBackendOptions, TlsSeen};
+pub use tls_backend::{server_config, TlsBackend, TlsBackendOptions, TlsSeen};

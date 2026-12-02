@@ -4,12 +4,10 @@
 
 use super::client::authenticate;
 use super::config::OAuthConfig;
-use super::faults::{
-    self, invalid, invalid_refresh_token, refresh_token_expired, refuse, required, Refusal,
-};
+use super::faults::{self, invalid_refresh_token, refresh_token_expired, refuse, required};
 use super::generate::requested_scope;
 use super::issue::{issue, now_millis, Grant};
-use super::{params, report, Outcome};
+use super::{params, report, scopes, Outcome};
 use gw_core::{MessageContext, Services};
 use gw_domain::entities::{tokens, RefreshToken};
 
@@ -46,21 +44,12 @@ async fn presented(
     )
 }
 
-/// The scopes of the new token: those of the old one, or the subset
-/// the request asks for.
-fn scope(
-    ctx: &MessageContext,
-    config: &OAuthConfig,
-    old: &RefreshToken,
-) -> Result<String, Refusal> {
-    let Some(requested) = requested_scope(ctx, config) else {
-        return Ok(old.scope.clone());
-    };
-    let held: Vec<&str> = old.scope.split_whitespace().collect();
-    match requested.split_whitespace().all(|s| held.contains(&s)) {
-        true => Ok(requested),
-        false => Err(invalid("Invalid Scope")),
-    }
+/// The scopes of the new token: those of the old one, filtered by the
+/// request's `scope` as at generation (none kept gives a token without
+/// scopes; security/oauth/working-scopes).
+fn scope(ctx: &MessageContext, config: &OAuthConfig, old: &RefreshToken) -> String {
+    let held: Vec<String> = old.scope.split_whitespace().map(str::to_string).collect();
+    scopes::granted(&held, requested_scope(ctx, config).as_deref())
 }
 
 pub async fn run(
@@ -73,7 +62,7 @@ pub async fn run(
     let old = attempt!(presented(ctx, services, config, &client_id).await?);
     let grant = Grant {
         grant_type: "refresh_token".into(),
-        scope: attempt!(scope(ctx, config, &old)),
+        scope: scope(ctx, config, &old),
         end_user: old.end_user.clone(),
         attributes: old.attributes.clone(),
         with_refresh_token: true,

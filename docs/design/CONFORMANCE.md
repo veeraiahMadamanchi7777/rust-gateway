@@ -64,11 +64,12 @@ Scenarios are in `quota_policy.feature` unless another file is named.
 | `<SyncIntervalInSeconds>`, `<SyncMessageCount>` | covered: `quota_distributed.feature` |
 | "`SyncMessageCount` or 10 seconds, whichever comes first"; both elements together | not-covered |
 | Flow variables `allowed.count`, `used.count`, `available.count`, `exceed.count`, `total.exceed.count`, `expiry.time`, `identifier`, `class`, `class.allowed/used/available/exceed.count`, `failed` | covered |
-| `class.total.exceed.count` summed over all intervals | not-supported (it equals `class.exceed.count`) |
+| `class.total.exceed.count` summed over all intervals | covered: `quota_units.feature` (kept in a counter next to the quota's that no interval resets) |
 | Faults `InvalidMessageWeight`, `FailedToResolveQuotaIntervalReference`, `FailedToResolveQuotaIntervalTimeUnitReference` (500) | covered |
 | Deployment errors `InvalidQuotaInterval`, `InvalidQuotaTimeUnit`, `InvalidQuotaType`, `InvalidStartTime`, `StartTimeNotSupported`, `InvalidSynchronizeIntervalForAsyncConfiguration`, `InvalidAsynchronizeConfigurationForSynchronousQuota` | covered |
 | Product `quotaCounterScope` (`PROXY` / per-operation counters) | not-covered |
-| `second` only for non-distributed quotas; sync interval at least 10 seconds (Limits page) | not-covered (not enforced) |
+| `<TimeUnit>second</TimeUnit>` on a non-distributed quota | covered: `quota_units.feature` |
+| `second` on a distributed quota refused with `InvalidQuotaTimeUnit`; a `SyncIntervalInSeconds` under 10 used as 10 | covered: `quota_units.feature`, `quota_distributed.feature` (`@assumed`: the page names no error for either) |
 
 ## ResetQuota (`reference/policies/reset-quota-policy`)
 
@@ -100,8 +101,8 @@ Scenarios are in `spike_arrest.feature`.
 | Flow variables `available.count`, `exceed.count`, `failed` | covered |
 | Faults `FailedToResolveSpikeArrestRate`, `InvalidMessageWeight` (500); `InvalidAllowedRate` at deployment | covered |
 | `failed` set by the fail-open path when the counter store is down | not-covered (unit test only) |
-| Counts synchronized across nodes with `UseEffectiveCount` true | not-covered (true with a Redis store; no scenario) |
-| `messagesPerPeriod`, `periodInMicroseconds`, `maxBurstMessageCount`, per-node rate division | not-supported |
+| Counts synchronized across nodes with `UseEffectiveCount` true ("distributed in a region"); with false each node smooths its own traffic | covered: `spike_arrest_distributed.feature` (`@needs-redis`) |
+| `messagesPerPeriod`, `periodInMicroseconds`, `maxBurstMessageCount` | not-supported |
 
 ## ResponseCache (`reference/policies/response-cache-policy`)
 
@@ -123,7 +124,8 @@ Scenarios are in `response_cache.feature`.
 | `invalidentry` | not-covered |
 | `InvalidTimeout`, `InvalidMessagePatternForErrorCode` at deployment | covered |
 | `InvalidCacheResourceReference`, `CacheNotFound` | not-supported (a named cache exists as soon as a policy names it) |
-| `ResponseCacheStepAttachmentNotAllowedReq` / `Resp`; not allowed in a shared flow; 256 KB object and 2 KB key limits | not-supported |
+| A response over 256 KB is sent and not cached; a key over 2 KB is neither looked up nor stored (`#Usage_Notes`, `#CacheKeyElement`, `api-platform/reference/limits`) | covered: `response_cache.feature` (`@assumed`: the pages give the limits, not the behaviour past them) |
+| `ResponseCacheStepAttachmentNotAllowedReq` / `Resp`; not allowed in a shared flow | not-supported |
 
 ## PopulateCache, LookupCache, InvalidateCache (`reference/policies/populate-cache-policy`, `lookup-cache-policy`, `invalidate-cache-policy`)
 
@@ -155,12 +157,14 @@ Scenarios are in `cache_policies.feature`.
 | Unknown token: 401, `keymanagement.service.invalid_access_token` | covered: `compat.feature` |
 | Expired token (`access_token_expired`), revoked token (`access_token_not_approved`) | covered: `oauth_verify.feature`, `oauth_revoke.feature` |
 | Password grant, refresh token, scopes, custom attributes | covered: `oauth_token.feature`, `oauth_refresh.feature`, `oauth_authorization_code.feature`, `oauth_info.feature` |
+| A refresh's `scope` filters the refresh token's scopes as generation does; none kept gives a token without scopes (`security/oauth/working-scopes#howarescopesassignedtoaccesstokens`, `access-tokens#refreshinganaccesstoken-optionalparameters`) | covered: `oauth_refresh.feature` |
 | `RFCCompliantRequestResponse` | covered: `oauth_refresh.feature`, `oauth_jwt_access_token.feature` |
 | Authorization code and implicit grants, `InvalidateToken`, `ValidateToken`, JWT access tokens | covered: `oauth_authorization_code.feature`, `oauth_verify.feature`, `oauth_jwt_access_token.feature` |
+| `InvalidateToken` on a refresh token issued with a JWT access token is a runtime error (`security/oauth/validating-and-invalidating-access-tokens#revokingaccessandrefreshtokens-tokenstokenelement`); the token is unchanged | covered: `gw-policies/tests/security/oauth_invalidate_jwt.rs` (fault `invalid_refresh_token`, 401, `@assumed`: the page names none) |
 | GetOAuthV2Info, SetOAuthV2Info, DeleteOAuthV2Info, RevokeOAuthV2 | covered: `oauth_info.feature`, `oauth_revoke.feature` |
 | GetOAuthV2Info and SetOAuthV2Info refuse a revoked token with `invalid_access_token`, 500 (`get-oauth-v2-info-policy`, `#runtime-errors`; `set-oauth-v2-info-policy`, `#runtime-errors`; `oauth-http-status-code-reference` gives 404 instead) | covered: `oauth_info.feature` |
 | VerifyAccessToken: a token with scopes passes only while one of them is among the scopes the app recognizes (its own, or the union of its approved products'); a token without scopes is unaffected; the call fails when none of the products specify scopes (`security/oauth/working-scopes#summary`, `#howarescopesassignedtoaccesstokens`) | covered: `oauth_verify.feature`, `oauth_jwt_access_token.feature`; the fault (`InvalidAPICallAsNoApiProductMatchFound`, 401) and its place after `<Scope>` and the product match are `@assumed` |
-| `<CacheExpiryInSeconds ref>` for `VerifyAccessToken` (default 180; positive integer) | covered: `oauth_verify.feature`; 0 refused at deployment (`@assumed`). The cache holds the key, app, developer and products, not the token record: a revoked token is refused at once |
+| `<CacheExpiryInSeconds ref>` for `VerifyAccessToken` (default 180; supported range 1 to 180) | covered: `oauth_verify.feature`; 0 refused at deployment, a literal over 180 deploys and is used as 180 (both `@assumed`: the page lists no error). The cache holds the key, app, developer and products, not the token record: a revoked token is refused at once |
 | An expired token is still reported as expired, then purged three days after it expires (`api-platform/security/oauth/oauth-introduction`); the delay is `store.token_purge_seconds` | covered: `oauth_token_purge.feature`; an access token issued with a refresh token is kept as long as the refresh token (`@assumed`) |
 
 ## JavaScript (`reference/policies/javascript-policy`, `reference/javascript-object-model`)
@@ -191,7 +195,8 @@ Files: `javascript_policy.feature`, `javascript_object_model.feature`, `javascri
 | 4xx/5xx is not an `isError()`; a refused connection is | covered: `javascript_httpclient.feature` |
 | `Request(url, verb, headers, body)`; waiting counts towards `timeLimit` | covered (`@assumed`): `javascript_httpclient.feature` |
 | `crypto.wsSecRsaSign`, `crypto.wsSecRsaValidate` | not-supported (a call fails and says so; `@gateway-only` scenario) |
-| `<SSLInfo>` for httpClient, `languageVersion` | not-supported (reported by `migrate-check`) |
+| `<SSLInfo>` for httpClient: `TrustStore`, two-way TLS with `KeyStore` (through a reference) and `KeyAlias` | covered: `javascript_httpclient_tls.feature` |
+| `languageVersion` | not-supported (reported by `migrate-check`) |
 | `request.content.asJSON` converting large integers in place | not-covered |
 
 ## FlowCallout and shared flows (`reference/policies/flow-callout-policy`)
@@ -207,7 +212,7 @@ Files: `javascript_policy.feature`, `javascript_object_model.feature`, `javascri
 | One shared flow calling another | covered: `flow_callout.feature` |
 | `flow.SharedFlowNotFound`, 500 | covered: `flow_callout.feature` |
 | A FlowCallout without `<SharedFlowBundle>` is refused at deployment | covered (`@assumed`): `flow_callout.feature` |
-| `apigee.edge.flowhook.name`; flow hooks | not-covered |
+| `apigee.edge.flowhook.name` and `apigee.edge.sharedflow.name` while a flow hook's shared flow runs, and only then | covered: `flow_hook_variables.feature` |
 
 ## ServiceCallout (`reference/policies/service-callout-policy`)
 
@@ -250,7 +255,8 @@ File: `message_logging.feature`.
 | `InvalidJsonMessage`, `messagelogging.{policy}.failed`, `messagelogging.failed`, the documented fault rule | covered |
 | `InvalidProtocol`, `InvalidPort` | covered |
 | `StepDefinitionExecutionFailed` | not-covered (nothing in this policy raises it) |
-| `<SSLInfo>` key store and trust store | not-supported (reported by `migrate-check`) |
+| `<SSLInfo>` `TrustStore`, and `ClientAuthEnabled` with `KeyStore` / `KeyAlias` (two-way TLS), from the environment's records | covered: `message_logging_tls_stores.feature` |
+| `<SSLInfo>` `Ciphers`, `Protocols`, `CommonName`, `IgnoreValidationErrors` | not-supported (reported by `migrate-check`) |
 | `<CloudLogging>`, `InvalidGoogleCloudLogName`, `TooManyPendingLoggingRequest` | not-supported (refused at deployment; `@gateway-only` scenarios) |
 
 ## Runtime: flows, faults, targets (`fundamentals/`, `reference/`)
@@ -303,8 +309,9 @@ Scenarios are in `crates/gateway/tests/features/`.
 | Fault code `messaging.adaptors.http.flow.ServiceUnavailable` for a connect timeout | covered (`@assumed`): `target_timeouts.feature` |
 | Defaults `io.timeout.millis` 55000, `connect.timeout.millis` 3000, `keepalive.timeout.millis` 60000 | not-covered (applied; too slow to pin in a scenario) |
 | `keepalive.timeout.millis`: idle pooled connections are closed after it | not-covered (applied as the pool's idle timeout) |
-| 504 instead of 503 for a connect timeout behind a LoadBalancer; up to three retries with `RetryEnabled` | not-covered (the gateway retries once per remaining server and answers 503) |
-| 408 Request Timeout when reading the client's request times out | not-supported |
+| Up to three retries with a LoadBalancer and `RetryEnabled` | covered: `gw-runtime/tests/targets.rs` (`a_request_is_retried_at_most_three_times`) |
+| 504 instead of 503 for a connect timeout behind a LoadBalancer ("in some cases") | not-supported (503) |
+| 408 Request Timeout when reading the client's request times out | covered: `gw-runtime/tests/slow_client.rs`; the proxy endpoint's `io.timeout.millis` (default 55000) bounds each pause, @assumed |
 | `api.timeout` (proxy endpoint): 504 when the whole proxy takes longer; none by default | covered: `target_timeouts.feature` |
 | `io.timeout.millis` reduced to what is left of `api.timeout`; the 300 s ingress timeout | not-covered (`api.timeout` bounds the whole pipeline instead) |
 | `success.codes`: default 1xx-3xx success, 4xx/5xx error; `1xx,2xx,3xx,400`; `400` alone; `2XX, 1XX, 505` | covered: `success_codes.feature` |
@@ -322,7 +329,9 @@ Scenarios are in `crates/gateway/tests/features/`.
 | `allow.tls.session.resumption` (default true) | covered: `target_tls_validation.feature` |
 | `use.proxy.host.header.with.target.uri` (default true) | covered: `request_headers.feature` |
 | `use.proxy`, `use.proxy.tunneling` (hybrid's forward proxy, which the gateway does not have) | accepted without effect |
-| `allow.post.without.content.length`, `allow.put.without.content.length`, `ignore.allow.header.for.405`, `supports.http11`, `compression.algorithm` (target) | not-supported (reported by `migrate-check`) |
+| `ignore.allow.header.for.405`: a backend's 405 reaches the client as 405, or 502 when false | covered: `status_405.feature` |
+| `compression.algorithm` (target): gzip, deflate or none, re-encoding a compressed request | covered: `target_compression.feature` |
+| `allow.post.without.content.length`, `allow.put.without.content.length`, `supports.http11` (target) | not-supported (reported by `migrate-check`) |
 | `X-Forwarded-For` (default false) | covered: `request_headers.feature` (the client's address, `@assumed`) |
 | `compression.algorithm`, `HTTPHeader.allowDuplicates`, `HTTPHeader.multiValued`, `request.queryparams.ignore.content.type.charset` (proxy) | not-supported (reported by `migrate-check`) |
 | `X-Apigee-*` request headers removed | covered: `request_headers.feature` |
@@ -368,7 +377,8 @@ Scenarios are in `crates/gateway/tests/features/`, against a TLS backend with a 
 | Verb, headers and body reach the chained proxy | covered: `local_target.feature` |
 | Path suffix and query passed on; a proxy that is not deployed gives 404 | covered (`@assumed`): `local_target.feature` |
 | Neither `<APIProxy>` nor `<Path>` | covered (`@gateway-only`, refused at deployment) |
-| The client IP of a chained call is local; chained calls counted separately; no Debug for the name form | not-covered |
+| The client IP of a chained call is local | covered: `gw-runtime/tests/chained_client_ip.rs` |
+| Chained calls counted separately; no Debug for the name form | not-covered |
 
 ## Graceful shutdown (gateway-only)
 
@@ -1081,9 +1091,11 @@ request, with Apigee's dimension and metric names. Scenarios are in
 | `is_error`, `ax_edge_execution_fault_code` | covered |
 | Metrics `total_response_time`, `target_response_time`, `request_processing_latency`, `response_processing_latency` (milliseconds) | covered (lower bounds only) |
 | `developer` (`org@@@id` form), `target_url`, `client_ip`, `request_uri`, `ax_execution_fault_flow_name` | written, not-covered |
-| `total_response_time` from the client's first byte | not-supported: measured from the first flow to the end of PostClientFlow |
+| `target_host` (host of the URL sent to), `target_response_code` (`null` when the target was never reached, error statuses included otherwise) | covered |
+| `client_received_start_timestamp` (from `client.received.start.timestamp`, milliseconds since the epoch) | covered (present only) |
+| `total_response_time` from the client's first byte | partial: measured from when the request's headers are read (the HTTP server does not report the first byte) to the end of PostClientFlow |
 | `target_ip` (from `target.ip`, the address the backend answered from; `target_ip.feature` covers the variable) | written, not-covered |
-| `target_host`, `target_response_code`, `target_basepath`, `target_error`, `policy_error`, `ax_cache_*`, `ax_ua_*`, `ax_resolved_client_ip`, `proxy_client_ip`, `x_apigee_mintng_*`, `access_token`, `environment group`, date dimensions | not-supported |
+| `target_basepath`, `target_error`, `policy_error`, `ax_cache_*`, `ax_ua_*`, `ax_resolved_client_ip`, `proxy_client_ip`, `x_apigee_mintng_*`, `access_token`, `environment group`, date dimensions | not-supported |
 
 ## Prometheus metrics (gateway-only)
 
@@ -1108,8 +1120,9 @@ aliases (`gw_domain::entities::Keystore`), the record the runtime reads.
 | `keystores.list` returns a `ListValue` of names; `get` returns `name` and `aliases[]`; `delete` returns the keystore | covered |
 | Errors for an unknown keystore or environment, a taken name | covered, `@assumed` (404, 409; the pages list no errors) |
 | `aliases.create` `format=keycertfile`: `keyFile`, `certFile` (with its chain) in `multipart/form-data`; `keyFile` left out for a truststore | covered |
-| `password` for an encrypted key | not-supported: an encrypted key is refused by name |
-| `format=pkcs12`, `format=selfsignedcert` | not-supported: refused by name, 400 (`@gateway-only` scenario) |
+| `password` for an encrypted key (PKCS #8 `ENCRYPTED PRIVATE KEY`; also the deprecated `_password` query parameter) | covered: `management_alias_encrypted_key.feature`; a wrong or missing password `@assumed` (400); OpenSSL's traditional encrypted PEM is refused by name |
+| `format=pkcs12`: the file in `file`, `password`; a key makes `KEY_CERT`, certificates alone `CERT` | covered: `management_alias_pkcs12.feature`; a file the password does not open `@assumed` (400) |
+| `format=selfsignedcert`: a key and certificate made from `CertificateGenerationSpec`; the alias in the body or the query | covered: `management_alias_self_signed.feature`; the spec's fields (`keySize`, `sigAlg`, `subject`, `subjectAlternativeDNSNames`, `certValidityInDays`) and defaults (SHA256withRSA, 2048, 365 days) are `@assumed`: the reference page does not show the spec |
 | `format` required; `alias` required for keycertfile | covered (status `@assumed`) |
 | `ignoreExpiryValidation`: an expired certificate is refused unless true | covered |
 | `ignoreNewlineValidation`: a chain without a newline between certificates is refused unless true | covered |
@@ -1150,6 +1163,7 @@ the `EntityKind::Reference` record (`gw_domain::entities::Reference`) the runtim
 | `developers/{d}/apps`: `startKey` (an app name) with `count`, at most 100 per call unless `count` (limit 1000); `expand`; `shallowExpand` | covered: `management_paging_developers.feature` (unexpanded `{"appId"}` and shallow = without credentials `@assumed`) |
 | `keyvaluemaps/{map}/entries`: `pageSize` (default 100), `pageToken`, `nextPageToken` left out on the last page | covered: `management_page_tokens.feature` |
 | `envgroups`: `pageSize` (default 25), `pageToken`, `nextPageToken` | covered: `management_page_tokens.feature` |
+| `envgroups/{g}/attachments`: `pageSize` (default 25), `pageToken`, `nextPageToken` | covered: `management_attachment_paging.feature` |
 | A page token this API did not give out | covered, `@assumed` (400) |
 
 ## Management API: developer apps, keys and attributes (`reference/apis/apigee/rest/v1/organizations.developers.apps`, `...apps.keys`, `...keys.apiproducts`, `...attributes`)
@@ -1192,6 +1206,9 @@ Scenarios are in `management_environments.feature` and `management_deployment_li
 | `getDebugmask`, `getTraceConfig`, `getAddonsConfig`, IAM and security-actions methods | not-supported (no route) |
 | `deployments.list` (organization) and `environments.deployments.list` with `sharedFlows` | covered |
 | `apis.deployments.list`, `sharedflows.deployments.list`, `environments.apis.deployments.list`, `apis.revisions.deployments.list` (and the shared flow forms) | covered (the shared flow forms of the last two by the same code, no scenario) |
+| `deployments:generateDeployChangeReport`: a `DeploymentChangeReport` with `routingConflicts` (a base path another deployment in a group of the environment claims), `routingChanges` (traffic a longer base path or a new revision takes) and `validationErrors`; nothing is recorded | covered: `management_deploy_change_report.feature`; a violation's `type` and `subject` are `@assumed` |
+| `deployments:generateUndeployChangeReport`: the base paths that would lose their deployment | covered: `management_deploy_change_report.feature` |
+| `shouldSequenceRollout` | always false: the gateway swaps snapshots at once, it has no sequenced rollout |
 
 ## Management API: debug sessions (`reference/apis/apigee/rest/v1/organizations.environments.apis.revisions.debugsessions`, `....data`)
 
@@ -1203,7 +1220,7 @@ Scenarios are in `management_debug_sessions.feature`. A session records through 
 | `create`: `DebugSession` with defaults `validity` 10, `count` 10, `tracesize` 5120; `timeout` query parameter, the body's wins | covered |
 | Ranges: `validity` and `count` 1..15, `tracesize` 0..5120 | covered (status `@assumed`, 400) |
 | A session without a name gets one | covered, `@assumed` |
-| `filter` | not-supported: refused by name (`@gateway-only`) |
+| `filter`: a flow condition; only the requests it holds for are recorded, evaluated against the request as the client sent it; `deleteData` keeps it | covered; a filter that is not a condition `@assumed` (400) |
 | `tracesize` | accepted and shown; payloads are not captured, so it limits nothing |
 | `validity` | accepted and shown; it has no effect here |
 | `get`; `list` (`sessions[]` of `id`, `timestampMs`; `pageSize` default 25, `pageToken`) | covered (`createTime` and `timestampMs` are the creation time, `@assumed`) |
@@ -1225,7 +1242,7 @@ Scenarios are in `management_caches.feature` and `management_resource_files.feat
 | `resourcefiles.create`: `type`, `name`; the file as the body or a `multipart/form-data` field | covered; an undocumented type is 400 (`@assumed`) |
 | `resourcefiles.get` (the contents), `list` (`resourceFile[]`, `type` filter), `listEnvironmentResources`, `update`, `delete` | covered |
 | The `name` pattern `[a-zA-Z0-9:/\!@#$%^&{}[]()+-=,.~'\` ]{1,255}` | not-covered: only the length is checked |
-| Environment resource files used by policies (`jsc://` not in the bundle) | not-supported: the runtime reads a bundle's own resources only |
+| Environment resource files used by policies (`jsc://` not in the bundle), the bundle's own file first, a change in service at once | covered: `environment_resource_files.feature` |
 
 ## Management API: AppGroups (`reference/apis/apigee/rest/v1/organizations.appgroups`, `...apps`, `...apps.keys`, `...keys.apiproducts`)
 
@@ -1277,7 +1294,11 @@ Signed JWTs are pinned by unit tests in `crates/gw-policies/tests/security/jwt_*
 | `InvalidPasswordKey`, `InvalidJsonFormat`, `EncryptionFailed` (other causes) | not-covered |
 | Tokens encrypted by another implementation (python-jwcrypto) | covered: `jwt_encrypted.feature` |
 | migrate-check lists an encrypted GenerateJWT / VerifyJWT pair as supported | covered: `jwt_encrypted.feature` (`@gateway-only`) |
-| `crit` header names of an encrypted JWT checked against `<CriticalHeaders>`; fault `UnhandledCriticalHeader` | not-supported: every name in `crit` is accepted (`CriticalHeaders` is not acted on, see `STATUS.md`) |
+| GenerateJWT `<CriticalHeaders>` (list or `ref`) writes the `crit` header | covered: `gw-policies/tests/security/jwt_critical.rs` |
+| VerifyJWT: a `crit` name not in `<KnownHeaders>` (list or `ref`) fails with `UnhandledCriticalHeader`; `<IgnoreCriticalHeaders>true` skips the check | covered: `jwt_critical.rs` (signed tokens; the same check runs on a decrypted JWT's header) |
+| VerifyJWT `<TimeAllowance>` (literal, `ref`, `ref` with fallback) for `exp`, `nbf` and `iat` | covered: `gw-policies/tests/security/jwt_verify_times.rs` |
+| VerifyJWT `iat` in the future fails unless `<IgnoreIssuedAt>true`; fault `TokenNotYetValid` | covered: `jwt_verify_times.rs` (fault name `@assumed`: the page names none) |
+| VerifyJWT `<MaxLifespan>` (literal, `ref`, `useIssueTime`): `exp - nbf` (or `iat`) over the limit, or a missing claim, fails with `InvalidToken` | covered: `jwt_verify_times.rs` (fault name `@assumed`: the page says only "throws a fault") |
 | Nested signed-then-encrypted JWTs | not-supported (GenerateJWT has no element for an inner JWS payload) |
 
 ## Variable writes and message sources
@@ -1294,8 +1315,13 @@ One rule for every policy that writes a variable a bundle names (AssignMessage's
 
 ## Not yet tabled
 
+AccessControl `<IgnoreTrueClientIPHeader>`: read and checked as a boolean; True-Client-IP
+is not evaluated whatever it says, as the page notes for Apigee (covered:
+`gw-policies/tests/security/access_control.rs`).
+
 No scenario and no table yet; the session that touches one adds it: BasicAuthentication
-(beyond the row above), AccessControl, CORS, HMAC,
+(beyond the row above),
+AccessControl, CORS, HMAC,
 JSONThreatProtection, AssertCondition, the management API resources without a section above.
 
 ## Apigee Maven plugins (their READMEs and samples on GitHub, not `docs.cloud.google.com`)
@@ -1316,7 +1342,8 @@ JSONThreatProtection, AssertCondition, the management API resources without a se
 | `resourcefiles` (`{name, type, file}`), `appGroups`, `appGroupApps` (grouped by AppGroup), `importAppGroupAppKeys` | covered: `apply_config.feature`; applying twice succeeds (`@assumed`) |
 | `caches` | not-supported: Apigee X has no method that creates a cache; reported by name as not applied (`apply_config.feature`, `@assumed`) |
 | `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs` | not-supported: listed as not applied (`apply_config.feature`) |
-| `-Dapigee.config.options` create / update / delete / sync; `exportAppKeys` | not-supported: `apply` always creates or updates |
+| `-Dapigee.config.options` as `--options`: `create` leaves what exists, `update` replaces it, `delete` deletes what is listed, `sync` deletes and recreates, `none` does nothing | covered: `apply_options.feature`; without the option `apply` updates (the plugin does nothing), `@gateway-only` |
+| `exportAppKeys` | not-supported |
 | `-Dapigee.kvm.override`, `-Dapigee.app.ignoreAPIProducts` | not-supported |
 
 ### `rust-gateway deploy` with `config.json` (apigee-deploy-maven-plugin: README step 3, sample `config.json`)

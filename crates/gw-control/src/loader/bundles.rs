@@ -8,8 +8,14 @@ use gw_core::ports::{EntityKey, EntityKind, Record, Scope};
 use gw_runtime::{EnvironmentSpec, LoadError};
 
 /// Put `content` into the environment under `name`, replacing whatever
-/// was deployed under that name. Bundles stay sorted by name.
+/// was deployed under that name. Bundles stay sorted by name; their
+/// policies see the environment's resource files too.
 pub(crate) fn put_in(env: &mut EnvironmentSpec, content: BundleContent, name: &str, rev: &str) {
+    place(env, content, name, rev);
+    super::resources::attach_one(env, name);
+}
+
+fn place(env: &mut EnvironmentSpec, content: BundleContent, name: &str, rev: &str) {
     match content {
         BundleContent::Proxy(mut proxy) => {
             (proxy.name, proxy.revision) = (name.to_string(), rev.to_string());

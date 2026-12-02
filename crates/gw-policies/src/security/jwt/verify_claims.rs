@@ -2,13 +2,14 @@
 //! known to be good.
 
 use super::claims::{render, ClaimSpec};
+use super::critical::KnownHeaders;
 use super::faults::{self, refuse, Refusal};
-use super::time::epoch_seconds;
+use super::lifetime::Lifetime;
 use super::vars::text;
 use gw_core::Variables;
 use gw_kit::{DecodedJwt, RefOrValue};
 use serde_json::Value;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 /// What the policy requires of the claims.
 pub struct Expectations {
@@ -17,7 +18,8 @@ pub struct Expectations {
     pub audience: Option<RefOrValue<String>>,
     pub claims: Vec<ClaimSpec>,
     pub headers: Vec<ClaimSpec>,
-    pub time_allowance: Duration,
+    pub lifetime: Lifetime,
+    pub known_headers: KnownHeaders,
 }
 
 fn expected(value: &Option<RefOrValue<String>>, vars: &dyn Variables) -> Option<String> {
@@ -41,7 +43,8 @@ impl Expectations {
         vars: &dyn Variables,
         now: SystemTime,
     ) -> Result<(), Refusal> {
-        self.check_times(jwt, now)?;
+        self.lifetime.check(jwt, vars, now)?;
+        self.known_headers.check(jwt, vars)?;
         let claim = |name: &str| jwt.claims.get(name).map(text);
         if let Some(issuer) = expected(&self.issuer, vars) {
             if claim("iss").as_deref() != Some(issuer.as_str()) {
@@ -69,22 +72,6 @@ impl Expectations {
                     return Err(refuse(faults::INVALID_CLAIM, &spec.name));
                 }
             }
-        }
-        Ok(())
-    }
-
-    fn check_times(&self, jwt: &DecodedJwt, now: SystemTime) -> Result<(), Refusal> {
-        let now = epoch_seconds(now);
-        let allowance = self.time_allowance.as_secs() as i64;
-        let time = |name: &str| jwt.claims.get(name).and_then(Value::as_i64);
-        if time("exp").is_some_and(|expiry| expiry + allowance <= now) {
-            return Err(refuse(faults::TOKEN_EXPIRED, "policy clock is past exp"));
-        }
-        if time("nbf").is_some_and(|not_before| not_before - allowance > now) {
-            return Err(refuse(
-                faults::TOKEN_NOT_YET_VALID,
-                "policy clock is before nbf",
-            ));
         }
         Ok(())
     }

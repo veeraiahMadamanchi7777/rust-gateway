@@ -1,10 +1,13 @@
 //! SpikeArrest: protects against traffic spikes, either by smoothing the
-//! rate into one request per interval or, with `UseEffectiveCount`, by a
-//! sliding window that allows bursts up to the rate.
+//! rate into one request per interval on each gateway instance or, with
+//! `UseEffectiveCount`, by a sliding window that allows bursts up to the
+//! rate and whose count the instances share ("distributed in a region").
 
 use super::faults::{self, FAMILY};
 use super::inputs;
+use super::node::Node;
 use async_trait::async_trait;
+use gw_core::ports::CounterStore;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
 use gw_kit::{ElementReader, RateWindow, RefOrValue, WindowKind};
 use std::str::FromStr;
@@ -125,8 +128,13 @@ impl Policy for SpikeArrest {
         let weight = inputs::message_weight(ctx, &self.weight, &self.name)?;
         let (window, limit, add) = self.window(&rate, weight);
         let (key, now) = (self.key(ctx), services.clock.now());
+        let node = Node::of(&services);
+        let counters: &dyn CounterStore = match self.effective_count {
+            true => &*services.counters,
+            false => &*node.local,
+        };
         let counted = window
-            .add_within(&*services.counters, &key, now, add, Some(limit))
+            .add_within(counters, &key, now, add, Some(limit))
             .await;
         // Fail open, as Apigee does, when the counter store is unavailable.
         let Ok(count) = counted else {

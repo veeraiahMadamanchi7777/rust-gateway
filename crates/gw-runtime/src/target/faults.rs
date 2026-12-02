@@ -15,6 +15,13 @@ pub fn gateway_timeout() -> Fault {
     Fault::new("GatewayTimeout", &code, 504, "Gateway Timeout")
 }
 
+/// The client paused longer than `io.timeout.millis` while sending its
+/// request.
+pub fn request_timeout() -> Fault {
+    let code = "protocol.http.RequestTimeout";
+    Fault::new("RequestTimeout", code, 408, "Request Timeout")
+}
+
 /// A buffered body over its limit: 413 for the client's request, 502
 /// for the backend's response.
 pub fn too_big(status: u16) -> Fault {

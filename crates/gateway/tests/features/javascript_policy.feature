@@ -567,7 +567,7 @@ Feature: The JavaScript policy runs a script in the proxy flow
   Rule: What migrate-check says about a JavaScript policy
 
     @gateway-only
-    Scenario: The documented policy is supported; SSLInfo and languageVersion are reported as not read
+    Scenario: The documented policy is supported; languageVersion is reported as not read
       Given the resource file "jsc/js-example.js":
         """
         context.setVariable("info.username", "Will");
@@ -598,5 +598,4 @@ Feature: The JavaScript policy runs a script in the proxy flow
       When I run migrate-check on the inline bundle
       Then the migration report lists "target-rewrite" as "supported"
       And the migration report lists "JS-Tls" as "partially supported"
-      And the migration report mentions "Javascript/SSLInfo"
       And the migration report mentions "Javascript@languageVersion"

@@ -2,6 +2,7 @@
 //! with Apigee's defaults.
 
 use super::codes::CodeSet;
+use super::compression::Compression;
 use crate::limits::{flag, millis, parse_limit};
 use gw_core::Element;
 use std::time::Duration;
@@ -52,6 +53,11 @@ pub struct TargetProperties {
     /// `use.proxy.host.header.with.target.uri`: the Host header names
     /// the target; when false the client's Host header is sent on.
     pub target_host_header: bool,
+    /// `ignore.allow.header.for.405`: a backend's 405 reaches the client
+    /// as 405; when false, as 502.
+    pub pass_405: bool,
+    /// `compression.algorithm`: how the request body is sent.
+    pub compression: Option<Compression>,
 }
 
 struct Reader<'a>(Option<&'a Element>);
@@ -93,6 +99,8 @@ impl TargetProperties {
             response_limit: crate::limits::DEFAULT_LIMIT,
             tls_resumption: true,
             target_host_header: true,
+            pass_405: true,
+            compression: None,
         }
     }
 
@@ -113,6 +121,8 @@ impl TargetProperties {
             response_limit: parse_limit(limit, read.get(limit))?,
             tls_resumption: flag(read.get("allow.tls.session.resumption"), true),
             target_host_header: flag(read.get("use.proxy.host.header.with.target.uri"), true),
+            pass_405: flag(read.get("ignore.allow.header.for.405"), true),
+            compression: Compression::parse(read.get("compression.algorithm"))?,
         })
     }
 }

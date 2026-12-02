@@ -71,7 +71,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 - Traffic: Quota (`Distributed`, `Synchronous`, `AsynchronousConfiguration`; exact
   rolling window on stores with a window log, memory and Redis; a rejected request is not
-  counted), ResetQuota, SpikeArrest (smoothing at no finer than one millisecond), the cache
+  counted), ResetQuota, SpikeArrest (smoothing at no finer than one millisecond, per instance;
+  `UseEffectiveCount` counts shared through the counter store), the cache
   policies (`CacheLookupTimeoutInSeconds`, `UseResponseCacheHeaders`).
 - Security: VerifyAPIKey and OAuthV2 (every documented operation: authorization code,
   implicit, password, client credentials, refresh, `VerifyAccessToken`, `InvalidateToken`,
@@ -107,10 +108,14 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   properties, `Operation` answers); environment groups and attachments; flow hooks; target
   servers; KVMs and entries; API products, developers, developer apps and keys with their
   attributes, statuses and products; AppGroups with their apps and keys; keystores and
-  aliases (PEM `keycertfile`); references (`refers` must name a keystore of the
-  environment); caches (list, delete); environment resource files; debug sessions.
+  aliases (`keycertfile` PEM, encrypted PKCS #8 keys with `password`, `pkcs12`,
+  `selfsignedcert`); references (`refers` must name a keystore of the environment); caches
+  (list, delete); environment resource files; debug sessions (with `filter`);
+  `generateDeployChangeReport` and `generateUndeployChangeReport` (validation errors,
+  base path conflicts and routing changes per environment group; nothing is recorded).
 - Paging: `startKey` / `count` and `expand` on API products, developers and developer apps;
-  `pageSize` / `pageToken` on key value map entries and environment groups.
+  `pageSize` / `pageToken` on key value map entries, environment groups and their
+  attachments, AppGroups and their apps, and debug sessions.
 - Gateway-only: management tokens with roles (`/gatewaytokens`, `read-only`, `deployer`,
   `admin`, stored hashed as `MgmtToken` records; 403 `PERMISSION_DENIED`); the configured
   admin token; `/metrics`.
@@ -148,7 +153,8 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 - `apply` loads the Maven config plugin's files (`org/`, `env/<env>/`, `api/<proxy>/` JSON
   files, or the single-file `edge.json`): API products, developers, apps, imported keys,
   KVMs, target servers, flow hooks, keystores, aliases, references, resource files,
-  AppGroups and their apps and keys. It always creates or updates.
+  AppGroups and their apps and keys. `--options` is the plugin's `apigee.config.options`:
+  `create`, `update` (the default here), `delete`, `sync`, `none`.
 - Release profile (fat LTO, one codegen unit, unwinding panics) and a distroless
   `Dockerfile` (about 57 MB). Benchmarks and their results: `benches/README.md`.
 - Behaviour scenarios (`BDD.md`) with the shared harness in `gw-bdd`; `@known-gap`
@@ -165,15 +171,14 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 Runtime
 
 - Transport properties not applied (listed in `CONFORMANCE.md`): `supports.http11`,
-  `compression.algorithm`, `allow.*.without.content.length`,
-  `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset property.
-- No 408 for a slow client request; no 504 and Apigee's three retries for a connect
-  timeout behind a load balancer.
-- The client IP of a chained call is the original client's.
+  `compression.algorithm` on the proxy endpoint, `allow.*.without.content.length`,
+  `HTTPHeader.*`, the query charset property.
+- A connect timeout behind a load balancer answers 503, never the 504 Apigee's page says
+  it "may" return.
 - Indexed message variables are read only: writing `request.queryparam.type.2` sets a
   query parameter named `type.2`. `request.header.h` still gives the whole first header
   line, not the text up to the first comma the variables reference describes.
-- Environment resource files are stored but not read by the runtime.
+- Resource files at organization scope (Apigee Edge only) are not read.
 - Reload, measured with the shipped wiring (`CountedLoader` around `StoreLoader`;
   `cargo run --release -p gw-control --example reload_timing -- 1000`, file stores, a
   4-core cloud VM): with 1000 proxies a redeploy of one proxy takes 50 to 90 ms, a flow
@@ -185,28 +190,14 @@ Runtime
 
 Policies
 
-- Quota: `class.total.exceed.count` across intervals, the product's `quotaCounterScope`
-  per-operation counters, the `second` unit and the 10-second floor for sync intervals are
-  not enforced. ResetQuota in a shared flow does not check that the Quota policy it names
-  exists (`InvalidRLPolicy` is checked against the API proxy's own Quota policies only).
-- SpikeArrest: the rate is not divided per node.
-- ResponseCache: attachment and size limits, `InvalidCacheResourceReference` and
-  `CacheNotFound` are not implemented.
+- Quota: the product's `quotaCounterScope` per-operation counters are not enforced.
+  ResetQuota in a shared flow does not check that the Quota policy it names exists
+  (`InvalidRLPolicy` is checked against the API proxy's own Quota policies only).
+- ResponseCache: attachment limits, `InvalidCacheResourceReference` and `CacheNotFound` are
+  not implemented (the two faults need the environment's caches at deployment).
 - KeyValueMapOperations: `<InitialEntries>` are written the first time the policy runs
   after a deployment, not at the deployment itself.
-- OAuthV2, where the gateway differs from the page named (not yet changed):
-  - InvalidateToken revokes a refresh token tied to a JWT access token, which
-    `security/oauth/validating-and-invalidating-access-tokens#revokingaccessandrefreshtokens-tokenstokenelement`
-    documents as a runtime error.
-  - `<CacheExpiryInSeconds>` is documented as 1 to 180 (`reference/policies/oauthv2-policy#cache_expiry`);
-    any positive literal deploys and is capped at 180 at runtime.
-  - A refresh asking for scopes that only partly overlap the token's is refused with
-    `Invalid Scope`, whereas generation filters them
-    (`security/oauth/working-scopes#howarescopesassignedtoaccesstokens`; the refresh `scope` is
-    a filter in `security/oauth/access-tokens#refreshinganaccesstoken-optionalparameters`).
-- JWT: `CriticalHeaders`, `KnownHeaders`, `IgnoreIssuedAt`, `MaxLifespan` and a
-  `TimeAllowance` reference are not acted on (every `crit` name of an encrypted JWT is
-  accepted); nested signed-then-encrypted JWTs are not generated.
+- JWT: nested signed-then-encrypted JWTs are not generated.
 - The API-key benchmark slowdown is parked;
   what was measured is in `benches/README.md`.
 - XPath: the other axes, `id()` and `lang()` are refused when the
@@ -215,23 +206,33 @@ Policies
   `consumerkey_scope` are refused by name.
 - ServiceCallout: Google `<Authentication>` is refused; properties other than
   `success.codes` are accepted without a report.
-- MessageLogging: Cloud Logging is refused by name; Syslog's `KeyStore` and `TrustStore`
-  are not read (reported; TLS trusts the web roots, `SSL_CERT_FILE` and
-  `message_logging::trust_also`); `BufferMessage` and file rotation are not acted on;
-  lines are dropped when the buffer of 2500 is full.
-- JavaScript: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, the policy's `<SSLInfo>`, E4X
-  syntax, `apigee.edge.flowhook.name`, and time zones beyond UTC, fixed offsets and the US
-  zones in `crypto.dateFormat`.
-- Not acted on and reported by `migrate-check`: AccessControl `IgnoreTrueClientIPHeader`,
-  AssignMessage `AssignVariable/PropertySetRef`, a disabled Syslog `SSLInfo` block.
+- MessageLogging: Cloud Logging is refused by name. Syslog's `<SSLInfo>` reads
+  `TrustStore`, `KeyStore`, `KeyAlias` and `ClientAuthEnabled` from the environment's
+  records, resolved once per deployment by the first request that logs; its `Ciphers`,
+  `Protocols`, `CommonName` and `IgnoreValidationErrors` are not applied (reported).
+  Without a `TrustStore`, TLS trusts the web roots, `SSL_CERT_FILE` and
+  `message_logging::trust_also`. `BufferMessage` and file rotation are Apigee Edge
+  elements the current page does not document; they are not acted on. Lines are dropped
+  when the buffer of 2500 is full.
+- JavaScript: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, E4X syntax, and time zones
+  beyond UTC, fixed offsets and the US zones in `crypto.dateFormat` (needs `gw-kit`).
+  The policy's `<SSLInfo>` applies to every `httpClient` call to an `https` URL, resolved
+  per request against the environment's records.
+- Not acted on and reported by `migrate-check`: AssignMessage
+  `AssignVariable/PropertySetRef` (needs `gw-kit`), a disabled Syslog `SSLInfo` block.
 - The `supported` tables match by element name, not full path (see `MIGRATION.md`).
 
 Management API
 
-- Not built: `generateDeployChangeReport`.
-- Aliases: `pkcs12`, `selfsignedcert` and encrypted keys are refused by name.
-- Debug sessions: `filter` is refused; a session records the proxy by name in the process
-  that serves the call.
+- Aliases: OpenSSL's traditional encrypted PEM keys (`Proc-Type: 4,ENCRYPTED`) are refused
+  (PKCS #8 encrypted keys are read). `selfsignedcert` takes the field names and defaults of
+  Apigee's `CertificateGenerationSpec` as assumed (the reference page does not show it):
+  RSA (2048 to 8192 bits) or ECDSA P-256/P-384 keys; SHA256withRSA, 2048 bits, 365 days.
+  `apply` still reports `selfsignedcert` and `pkcs12` aliases as not applied.
+- Debug sessions: a session records the proxy by name in the process that serves the call;
+  its `filter` is evaluated against the request as the client sent it.
+- `generateDeployChangeReport` treats an environment in no group as its own group (named
+  `""`), and reports a deploy-time build failure as a `DEPLOYMENT` violation.
 - Lists other than the paged ones above return everything.
 - The version check (`version_check_seconds`) watches the records the snapshot is built
   from (`EntityKind::feeds() == Feeds::Snapshot`); the consumer record cache and the KVM
@@ -248,13 +249,14 @@ Tooling
 
 - `apply` does not apply `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs`
   (listed when present) nor `caches` (Apigee X cannot create one); `caches.json` and
-  `reports.json` are not loaded; the config plugin's `-Dapigee.config.options` (create /
-  update / delete / sync) are not modelled. apigeecli's export/import folder layout is not
-  documented and not supported.
+  `reports.json` are not loaded. Without `--options` apply updates (the plugin does
+  nothing); `delete` leaves the environments themselves and keys go with their apps.
+  apigeecli's export/import folder layout is not documented and not supported.
 - Proxy endpoint properties outside Apigee's reference (such as `allow.http10`) are not
   judged by `migrate-check`.
-- Analytics: `total_response_time` is measured from the first flow, not the client's first
-  byte; target host, IP and response-code dimensions are not written.
+- Analytics: `total_response_time` is measured from when the request's headers are read,
+  not the client's first byte; `target_ip` is not written (the HTTP client port does not
+  report the backend's address).
 
 ## Assumed, not verified against Apigee
 
@@ -318,11 +320,20 @@ Policies
 - MessageLogging: the unformatted syslog layout and the ALERT/ERROR/WARN priorities.
 - ServiceCallout: `expectedcn`.
 - OAuthV2: its `@assumed` scenarios were reviewed against the pages. GetOAuthV2Info and
-  SetOAuthV2Info on a revoked token are documented and now cited; eight remain undocumented,
+  SetOAuthV2Info on a revoked token are documented and now cited; seven remain undocumented,
   each with its reason in the scenario: an authorization code's default lifetime, single use,
   binding to its app and the place of `state` in the redirect; the expiry fault of a JWT access
-  token and the error when revoking one; the cause of a refresh's `Invalid Scope`;
-  `CacheExpiryInSeconds` 0 refused at deployment.
+  token and the error when revoking one;
+  `CacheExpiryInSeconds` 0 refused at deployment, and a literal over 180 deployed and used
+  as 180.
+- OAuthV2: InvalidateToken on a refresh token issued with a JWT access token fails with
+  `invalid_refresh_token` (401); the page says only "a runtime error will occur".
+- Quota: `second` on a distributed quota is refused with `InvalidQuotaTimeUnit`; a
+  `SyncIntervalInSeconds` under 10 is used as 10 (the page sets both limits, names no error).
+- ResponseCache: a response over 256 KB is sent and not cached; a key over 2 KB is neither
+  looked up nor stored (the pages give the limits only).
+- VerifyJWT: a future `iat` fails with `TokenNotYetValid`; a `MaxLifespan` breach or a
+  missing `exp` / `nbf` fails with `InvalidToken` (the page names no fault for either).
 - OAuthV2: a token none of whose scopes the app still recognizes fails VerifyAccessToken with
   `InvalidAPICallAsNoApiProductMatchFound` (401), checked after `<Scope>` and the product
   match (`security/oauth/working-scopes#summary` says the call fails but names no fault).

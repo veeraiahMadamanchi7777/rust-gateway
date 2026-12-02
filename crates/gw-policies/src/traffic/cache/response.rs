@@ -17,6 +17,11 @@ use gw_kit::ElementReader;
 use std::sync::Arc;
 
 const FAMILY: &str = "responsecache";
+/// The largest response kept and the longest key used (Apigee: each cached
+/// object at most 256 KB, keys at most 2 KB). Past either, the cache is
+/// not used (@assumed: the pages give no behaviour).
+const MAX_BODY: usize = 256 * 1024;
+const MAX_KEY: usize = 2 * 1024;
 /// The documented default of `<CacheLookupTimeoutInSeconds>` here.
 const DEFAULT_TIMEOUT_SECONDS: u64 = 30;
 const ACCEPT_HEADERS: [&str; 4] = [
@@ -85,6 +90,9 @@ impl ResponseCache {
         if self.skip_lookup.as_ref().is_some_and(|c| c.evaluate(ctx)) {
             return;
         }
+        if key.len() > MAX_KEY {
+            return;
+        }
         let Some(bytes) = self.timeout.get(&*services.cache, &key).await else {
             return;
         };
@@ -105,7 +113,8 @@ impl ResponseCache {
             .skip_population
             .as_ref()
             .is_some_and(|c| c.evaluate(ctx));
-        if served_from_cache || skip || (self.exclude_errors && !success) {
+        let too_big = ctx.response.body.len() > MAX_BODY;
+        if served_from_cache || skip || too_big || (self.exclude_errors && !success) {
             return;
         }
         let now = services.clock.now();
@@ -114,6 +123,9 @@ impl ResponseCache {
             ttl = header_ttl(&ctx.response, now).map_or(ttl, |limit| ttl.min(limit));
         }
         let key = self.key(ctx, services);
+        if key.len() > MAX_KEY {
+            return;
+        }
         // A response that cannot be stored is still sent to the client.
         let _ = services
             .cache

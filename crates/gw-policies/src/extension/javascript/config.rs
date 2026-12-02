@@ -1,6 +1,7 @@
 use super::check::compile_error;
 use super::program::Program;
 use gw_core::{ConfigError, PolicyDef};
+use gw_domain::SslInfo;
 use gw_kit::ElementReader;
 use std::time::Duration;
 
@@ -92,4 +93,11 @@ fn resource(
             Err(reader.error(element, &problem))
         }
     }
+}
+
+/// `<SSLInfo>`, read as a TargetEndpoint's.
+pub fn ssl_info(def: &PolicyDef) -> Result<Option<SslInfo>, ConfigError> {
+    let element = def.config.child("SSLInfo");
+    let info = element.map(SslInfo::parse).transpose();
+    info.map_err(|problem| ConfigError::new(&def.name, problem))
 }

@@ -2,6 +2,7 @@
 //! framed for it.
 
 use gw_core::ConfigError;
+use gw_domain::SslInfo;
 use gw_kit::{ElementReader, JavaDateFormat, TimeZone};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -20,6 +21,9 @@ pub struct Syslog {
     pub host: String,
     pub port: u16,
     pub protocol: Protocol,
+    /// `<SSLInfo>` when TLS is on: key store, trust store and alias are
+    /// resolved against the environment's records.
+    pub ssl: Option<Box<SslInfo>>,
     format_message: bool,
     payload_only: bool,
     date_format: JavaDateFormat,
@@ -64,10 +68,17 @@ impl Syslog {
     pub fn parse(syslog: ElementReader<'_>) -> Result<Self, ConfigError> {
         let pattern = syslog.text("DateFormat").unwrap_or(DEFAULT_DATE_FORMAT);
         let date_format = JavaDateFormat::parse(pattern);
+        let protocol = protocol(syslog)?;
+        let ssl = match (protocol, syslog.child("SSLInfo")) {
+            (Protocol::Tls, Some(ssl)) => Some(SslInfo::parse(ssl.element()).map(Box::new)),
+            _ => None,
+        };
+        let ssl = ssl.transpose().map_err(|e| syslog.error("SSLInfo", &e))?;
         Ok(Syslog {
             host: syslog.text("Host").unwrap_or("localhost").to_string(),
             port: port(syslog)?,
-            protocol: protocol(syslog)?,
+            protocol,
+            ssl,
             format_message: syslog.bool("FormatMessage", false)?,
             payload_only: syslog.bool("PayloadOnly", false)?,
             date_format: date_format.map_err(|e| syslog.error("DateFormat", &e))?,

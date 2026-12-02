@@ -1,6 +1,7 @@
 //! `environments/{env}/apis/{api}/revisions/{rev}/debugsessions`: create,
-//! get and list. A session records every request to the proxy (in this
-//! process) until it times out; `filter` is refused by name.
+//! get and list. A session records the requests to the proxy (in this
+//! process) that its `filter` holds for, every one without a filter,
+//! until it times out.
 
 use super::debug_store::{now_ms, trace_id, DebugSession};
 use crate::error::{ApiError, ApiResult};
@@ -13,6 +14,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use gw_control::records::{env_key, BundleType, Deployment};
 use gw_core::ports::EntityKind;
+use gw_expr::Condition;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -67,11 +69,25 @@ pub fn shown(session: &DebugSession) -> Value {
         t.format(&time::format_description::well_known::Rfc3339)
             .ok()
     });
-    json!({
+    let mut shown = json!({
         "name": session.name, "validity": session.validity, "count": session.count,
         "tracesize": session.tracesize, "timeout": session.timeout.to_string(),
         "createTime": created.unwrap_or_default(),
-    })
+    });
+    if let Some(filter) = &session.filter {
+        shown["filter"] = json!(filter);
+    }
+    shown
+}
+
+/// The session's filter, parsed as a flow condition.
+pub fn condition(session: &DebugSession) -> ApiResult<Option<Condition>> {
+    let Some(filter) = &session.filter else {
+        return Ok(None);
+    };
+    let parsed = Condition::parse(filter);
+    let parsed = parsed.map_err(|e| ApiError::invalid(format!("filter is not a condition: {e}")));
+    Ok(Some(parsed?))
 }
 
 #[derive(Deserialize, Default)]
@@ -86,11 +102,6 @@ async fn create(
     Query(q): Query<CreateQuery>,
     Json(body): Json<Value>,
 ) -> ApiResult<Json<Value>> {
-    if body.get("filter").is_some() {
-        return Err(ApiError::invalid(
-            "filter is not supported: every request to the proxy is recorded",
-        ));
-    }
     let revision = deployed(&s, &p).await?;
     let trace = s
         .trace
@@ -117,11 +128,14 @@ async fn create(
             )?,
         },
         created_ms: now_ms(),
+        filter: body["filter"].as_str().map(str::to_string),
     };
+    let filter = condition(&session)?;
     if !s.debug.insert(&revision, session.clone()) {
         return Err(ApiError::exists(format!("debug session {}", session.name)));
     }
-    trace.start_session(&trace_id(&revision, &session.name), Some(&p.2));
+    let id = trace_id(&revision, &session.name);
+    trace.start_filtered_session(&id, Some(&p.2), filter);
     Ok(Json(shown(&session)))
 }
 

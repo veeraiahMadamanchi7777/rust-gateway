@@ -27,18 +27,23 @@
 //! Files with a suffix (`kvms-targets.json`) are read like the plain
 //! file. The single-file form, `edge.json`, holds the same entities
 //! under `orgConfig`, `envConfig.<env>` and `apiConfig.<proxy>`.
-//! Existing resources are updated, so the command can be run again.
-//! Entities the gateway has no resource for (reports, spaces, ...) are
-//! listed as not applied.
+//! `--options` is the plugin's `apigee.config.options` (`options.rs`);
+//! the default, `update`, can be run again. Entities the gateway has no
+//! resource for (reports, spaces, ...) are listed as not applied.
 
+mod delete;
 mod env;
 mod kvms;
+mod options;
 mod org;
 mod resource_files;
 mod source;
 mod tls;
 
+pub use options::Options;
 pub use source::{Config, Section};
+
+use options::Writer;
 
 use crate::client::{ok, MgmtClient, Target};
 use reqwest::Method;
@@ -52,6 +57,10 @@ pub struct Args {
     pub dir: PathBuf,
     #[command(flatten)]
     pub target: Target,
+    /// What to do with the configuration: none, create, update, delete or
+    /// sync, as the config plugin's `apigee.config.options`.
+    #[arg(long, value_enum, default_value_t = Options::Update)]
+    pub options: Options,
 }
 
 pub(crate) type Counts = Vec<(String, usize)>;
@@ -65,14 +74,18 @@ pub struct Applied {
     pub skipped: Vec<String>,
 }
 
-/// Create a resource, or replace it when it already exists.
+/// Create a resource, or replace it when it already exists (and the
+/// option is `update`).
 pub(crate) async fn upsert(
-    client: &MgmtClient,
+    client: &Writer<'_>,
     collection: &str,
     name: &str,
     body: &Value,
 ) -> Result<(), String> {
     let created = client.call(Method::POST, collection, Some(body)).await?;
+    if created.0 == 409 && !client.replace {
+        return Ok(());
+    }
     if created.0 == 409 {
         let replaced = client
             .call(Method::PUT, &format!("{collection}/{name}"), Some(body))
@@ -129,7 +142,7 @@ fn skipped(config: &Config) -> Vec<String> {
 }
 
 /// Apply everything in `config`.
-pub async fn apply_config(client: &MgmtClient, config: &Config) -> Result<Applied, String> {
+pub(crate) async fn apply_config(client: &Writer<'_>, config: &Config) -> Result<Applied, String> {
     let (mut counts, mut skipped) = (Counts::new(), self::skipped(config));
     for (name, section) in &config.envs {
         counts.extend(env::apply(client, name, section).await?);
@@ -154,10 +167,24 @@ pub async fn apply_config(client: &MgmtClient, config: &Config) -> Result<Applie
     Ok(Applied { counts, skipped })
 }
 
-/// Load the configuration at `args.dir` and apply it.
+/// Load the configuration at `args.dir` and apply it as `args.options`
+/// says.
 pub async fn apply(args: &Args) -> Result<Applied, String> {
     let config = source::load(&args.dir)?;
-    apply_config(&MgmtClient::new(&args.target), &config).await
+    let client = MgmtClient::new(&args.target);
+    let deleted = match args.options {
+        Options::Delete | Options::Sync => delete::delete_config(&client, &config).await?,
+        Options::None | Options::Create | Options::Update => Counts::new(),
+    };
+    let mut applied = match args.options {
+        Options::None | Options::Delete => Applied::default(),
+        Options::Create => apply_config(&Writer::new(&client, false), &config).await?,
+        Options::Update | Options::Sync => {
+            apply_config(&Writer::new(&client, true), &config).await?
+        }
+    };
+    applied.counts.splice(0..0, deleted);
+    Ok(applied)
 }
 
 pub async fn run(args: &Args) -> Result<(), String> {

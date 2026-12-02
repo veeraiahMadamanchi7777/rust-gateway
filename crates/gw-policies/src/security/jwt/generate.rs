@@ -37,6 +37,8 @@ pub(super) struct GenerateJwt {
     pub not_before: Option<Duration>,
     pub claims: Vec<ClaimSpec>,
     pub headers: Vec<ClaimSpec>,
+    /// `<CriticalHeaders>`: the names put in the `crit` header.
+    pub critical: Option<RefOrValue<String>>,
     pub compress: bool,
     pub output: String,
 }
@@ -100,6 +102,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
         not_before: duration(&reader, "NotBefore")?,
         claims: claims::read(&reader, Container::Claims)?,
         headers: claims::read(&reader, Container::Headers)?,
+        critical: RefOrValue::read(&reader, "CriticalHeaders")?,
         output: reader
             .text("OutputVariable")
             .unwrap_or(&default_output)

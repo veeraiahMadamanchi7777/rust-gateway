@@ -56,7 +56,9 @@ fn certs(pem: &str) -> Vec<CertificateDer<'static>> {
     certs.expect("valid certificates")
 }
 
-fn config(identity: &Issued, options: &TlsBackendOptions) -> ServerConfig {
+/// The server configuration of a TLS backend: `identity` as its
+/// certificate, `options` for client certificates and versions.
+pub fn server_config(identity: &Issued, options: &TlsBackendOptions) -> ServerConfig {
     let versions: &[&_] = match options.tls12_only {
         true => &[&version::TLS12],
         false => &[&version::TLS12, &version::TLS13],
@@ -82,7 +84,7 @@ impl TlsBackend {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await;
         let listener = listener.expect("bind a local port");
         let addr = listener.local_addr().expect("local address");
-        let acceptor = TlsAcceptor::from(Arc::new(config(identity, options)));
+        let acceptor = TlsAcceptor::from(Arc::new(server_config(identity, options)));
         let log = Log::default();
         let server = tokio::spawn(accept(listener, acceptor, log.clone()));
         TlsBackend { addr, log, server }

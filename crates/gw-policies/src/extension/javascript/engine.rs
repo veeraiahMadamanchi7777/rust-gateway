@@ -5,7 +5,7 @@
 
 use super::error::{in_script, thrown, Thrown};
 use super::host::Session;
-use super::http_calls::HttpCalls;
+use super::http_calls::{CalloutTls, HttpCalls};
 use super::program::Program;
 use gw_core::{Message, MessageContext};
 use rquickjs::{CatchResultExt, Context, Ctx, Function, Persistent, Runtime, Value};
@@ -156,17 +156,18 @@ fn take(program: &Program, policy: &Arc<()>) -> Result<Engine, Thrown> {
 /// script made before failing are kept.
 pub fn run(
     program: &Program,
-    policy: (&str, &Arc<()>),
+    policy: (&str, &Arc<()>, CalloutTls),
     ctx: &mut MessageContext,
 ) -> Result<(), ScriptError> {
     let engine = take(program, policy.1).map_err(ScriptError::Thrown)?;
     let deadline = Instant::now() + program.time_limit;
-    let http = ctx.services().ok().map(|services| services.http.clone());
+    let client = ctx.services().ok().map(|services| services.http.clone());
+    let http = HttpCalls::new(client, program.time_limit + REQUEST_GRACE, policy.2);
     let placeholder = MessageContext::new(Message::default());
     *engine.session.borrow_mut() = Some(Session {
         ctx: std::mem::replace(ctx, placeholder),
         policy: policy.0.to_string(),
-        http: HttpCalls::new(http, program.time_limit + REQUEST_GRACE),
+        http,
         deadline,
     });
     let limit = millis_since_start(deadline);

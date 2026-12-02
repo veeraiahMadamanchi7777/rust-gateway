@@ -7,10 +7,17 @@ use crate::syslog::SyslogServer;
 use crate::GatewayWorld;
 use cucumber::gherkin::Step;
 use cucumber::{given, then};
+use gw_testkit::{server_config, TlsBackendOptions};
+use std::sync::Arc;
 use std::time::Duration;
+use tokio_rustls::TlsAcceptor;
 
 async fn start(world: &mut GatewayWorld, protocol: &str, delay: u64) {
     let server = SyslogServer::start(protocol, Duration::from_millis(delay)).await;
+    keep(world, server);
+}
+
+fn keep(world: &mut GatewayWorld, server: SyslogServer) {
     world
         .vars
         .insert("syslog.port".into(), server.port.to_string());
@@ -27,6 +34,27 @@ async fn listening(world: &mut GatewayWorld, protocol: String) {
 #[given(regex = r"^a syslog server listening on (TCP|TLS) that waits (\d+) ms before reading$")]
 async fn listening_slowly(world: &mut GatewayWorld, protocol: String, millis: u64) {
     start(world, &protocol, millis).await;
+}
+
+/// Over TLS with a certificate the test CA issued, which the gateway does
+/// not trust unless a truststore says so; optionally asking for a client
+/// certificate from the test CA.
+#[given(
+    regex = r"^a syslog server listening on TLS with the certificate (\S+) from the test CA( that requires a client certificate from the test CA)?$"
+)]
+async fn listening_with_ca(world: &mut GatewayWorld, name: String, client: String) {
+    let name = name.trim_matches('"').to_string();
+    let identity = world.tls.certificate(&name, true);
+    let options = TlsBackendOptions {
+        client_ca_pem: (!client.is_empty()).then(|| world.tls.ca().pem()),
+        tls12_only: false,
+    };
+    let config = server_config(&identity, &options);
+    let acceptor = TlsAcceptor::from(Arc::new(config));
+    keep(
+        world,
+        SyslogServer::start_tcp(Some(acceptor), Duration::ZERO).await,
+    );
 }
 
 fn server(world: &GatewayWorld) -> &SyslogServer {

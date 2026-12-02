@@ -96,7 +96,8 @@ async fn pipeline(flight: Flight<'_>, state: &mut State) -> Result<(), Fault> {
     let (env, flows) = (flight.env, &flight.endpoint.flows);
     state.enter(Stage::ProxyRequest);
     buffering::proxy_request(flight, state).await?;
-    env.run_hook(&env.hooks.pre_proxy, &mut state.ctx).await?;
+    env.run_hook(("PreProxyFlowHook", &env.hooks.pre_proxy), &mut state.ctx)
+        .await?;
     let chosen = flows.select(&state.ctx);
     flows.request(flight.runner, chosen, &mut state.ctx).await?;
     if !skipping(&state.ctx) {
@@ -109,5 +110,6 @@ async fn pipeline(flight: Flight<'_>, state: &mut State) -> Result<(), Fault> {
     flows
         .response(flight.runner, chosen, &mut state.ctx)
         .await?;
-    env.run_hook(&env.hooks.post_proxy, &mut state.ctx).await
+    env.run_hook(("PostProxyFlowHook", &env.hooks.post_proxy), &mut state.ctx)
+        .await
 }

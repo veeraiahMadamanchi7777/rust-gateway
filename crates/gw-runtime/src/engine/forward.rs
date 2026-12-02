@@ -31,7 +31,8 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
     buffering::target_request(flight, state, target.connection.properties()).await?;
     state.ctx.set_built_in("target.name", target.name.as_str());
     state.ctx.set("route.target", target.name.as_str());
-    env.run_hook(&env.hooks.pre_target, &mut state.ctx).await?;
+    env.run_hook(("PreTargetFlowHook", &env.hooks.pre_target), &mut state.ctx)
+        .await?;
     let chosen = target.flows.select(&state.ctx);
     target
         .flows
@@ -40,8 +41,12 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
     if !skipping(&state.ctx) {
         let (ctx, bodies) = (&mut state.ctx, &mut state.bodies);
         env.observer.target_started(ctx, &target.name);
-        target.connection.send(env, ctx, bodies).await?;
-        env.observer.target_responded(ctx, &target.name);
+        let sent = target.connection.send(env, ctx, bodies).await;
+        // An error status is an answer too; a connect or I/O error is not.
+        if ctx.in_response {
+            env.observer.target_responded(ctx, &target.name);
+        }
+        sent?;
     }
     state.enter(Stage::TargetResponse);
     state.ctx.in_response = true;
@@ -49,5 +54,9 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
         .flows
         .response(flight.runner, chosen, &mut state.ctx)
         .await?;
-    env.run_hook(&env.hooks.post_target, &mut state.ctx).await
+    env.run_hook(
+        ("PostTargetFlowHook", &env.hooks.post_target),
+        &mut state.ctx,
+    )
+    .await
 }
