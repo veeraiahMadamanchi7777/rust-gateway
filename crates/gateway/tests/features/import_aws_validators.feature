@@ -132,3 +132,31 @@ Feature: import aws translates request validators into OASValidation
       {"sku": "A-1", "quantity": 2}
       """
     Then the response status is 200
+
+  # AWS: docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html
+  @assumed @jump-aws-request-validator
+  # Assumed: AWS docs not reachable from the build environment; API Gateway takes `openapi: "3.0"` as OpenAPI 3.0 (form taken from AWS SAM's translator output, which writes it so), while the OASValidation policy reads only 3.0.x, so the copy says 3.0.1
+  Scenario: A definition that says openapi 3.0 is given to the policy as 3.0.1
+    Given this AWS export:
+      """
+      openapi: "3.0"
+      info: {title: notes, version: "1"}
+      x-amazon-apigateway-request-validators:
+        params: {validateRequestBody: false, validateRequestParameters: true}
+      paths:
+        /notes:
+          get:
+            x-amazon-apigateway-request-validator: params
+            parameters:
+            - {name: q, in: query, required: true, schema: {type: string}}
+            x-amazon-apigateway-integration: {type: http_proxy, httpMethod: GET, uri: "https://notes.internal.example.com/notes"}
+      """
+    When I import it
+    Then the import exit code is 0
+    And the imported file "notes/apiproxy/resources/oas/notes.json" contains '"openapi": "3.0.1"'
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /notes
+    Then the response status is 400
+    When I send GET /notes?q=milk
+    Then the response status is 200

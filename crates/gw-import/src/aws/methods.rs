@@ -2,6 +2,7 @@
 //! verb, under the API's base path. A method's integration decides where
 //! its calls go and becomes a plugin of its route for its jump.
 
+use super::aws_calls::Refusal;
 use super::pattern::{method_label, pattern, route_name};
 use super::server::ApiSeen;
 use super::{integration, Reading};
@@ -33,7 +34,7 @@ fn defaults(fields: &mut Fields) {
     let described = ["parameters", "responses", "requestBody", "operationId"];
     fields.covered(&described);
     fields.covered(&["summary", "description", "tags", "deprecated"]);
-    fields.covered(&["x-amazon-apigateway-request-validator"]);
+    fields.covered(&["x-amazon-apigateway-request-validator", "isDefaultRoute"]);
 }
 
 /// The method's integration, read; why not when it cannot be.
@@ -43,14 +44,10 @@ fn integration_of(
     cx: &Reading,
 ) -> Result<integration::Read, String> {
     let found = fields.value("x-amazon-apigateway-integration");
-    let found = found.ok_or(
-        "it has no `x-amazon-apigateway-integration` (export with `extensions=integrations`)",
-    )?;
+    let found = found.ok_or(integration::missing(method.api.template))?;
     let urls = &cx.function_urls;
     integration::read(method.resource, &method.verb, &found, method.api, urls)
 }
-
-use super::aws_calls::Refusal;
 
 impl Method<'_> {
     /// One of the method's plugins: its integration, its authorization.

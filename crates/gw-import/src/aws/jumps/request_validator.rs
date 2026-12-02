@@ -33,6 +33,12 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     let body = cfg.bool("validateRequestBody").unwrap_or(false);
     let parameters = cfg.bool("validateRequestParameters").unwrap_or(false);
     let resource = cfg.string("resource").ok_or(Skip::because("no definition"))?;
+    let version = cfg.string("openapi").unwrap_or_default();
+    if !version.starts_with("3.0.") {
+        return Err(Skip::because(format!(
+            "the API's definition is OpenAPI {version}; the OASValidation policy reads 3.0"
+        )));
+    }
     if !body && !parameters {
         return Ok(());
     }

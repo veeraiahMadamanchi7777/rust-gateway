@@ -96,6 +96,22 @@ fn http_destination(
     Ok((destination, notes))
 }
 
+/// Why a method has no integration: SAM adds it to a template's
+/// definition from a function's events; an export without
+/// `extensions=integrations` leaves it out.
+pub fn missing(template: bool) -> &'static str {
+    match template {
+        true => {
+            "it has no `x-amazon-apigateway-integration` (SAM adds one from a function's \
+             events when the stack is deployed: import the processed template)"
+        }
+        false => {
+            "it has no `x-amazon-apigateway-integration` (export with \
+             `extensions=integrations`)"
+        }
+    }
+}
+
 /// Read the integration of the method `verb` on `resource`; the reason
 /// when it cannot be translated.
 pub fn read(

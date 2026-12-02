@@ -22,6 +22,7 @@ pub fn plugin(api: &ApiSeen, route: &str, label: &str, own: Option<Value>) -> Op
         "validateRequestBody": defined["validateRequestBody"] == true,
         "validateRequestParameters": defined["validateRequestParameters"] == true,
         "resource": file_name(&api.name),
+        "openapi": version(&api.openapi),
     });
     Some(Plugin {
         label: format!("request validator `{name}` (`{label}`)"),
@@ -31,6 +32,15 @@ pub fn plugin(api: &ApiSeen, route: &str, label: &str, own: Option<Value>) -> Op
         config,
         order: 0,
     })
+}
+
+/// The version the copy says: `3.0` (as SAM writes it) is written
+/// `3.0.1`, as the policy reads only `3.0.x`.
+fn version(found: &str) -> String {
+    match found {
+        "3" | "3.0" => "3.0.1".into(),
+        other => other.to_string(),
+    }
 }
 
 /// The file the definition is written to, under `resources/oas`.
@@ -82,6 +92,12 @@ pub fn document(doc: &Value) -> String {
     if let Some(map) = doc.as_object_mut() {
         map.remove("servers");
         map.remove("security");
+        let found = match map.get("openapi") {
+            Some(Value::String(found)) => found.clone(),
+            other => other.map(Value::to_string).unwrap_or_default(),
+        };
+        let version = version(&found);
+        map.insert("openapi".into(), Value::String(version));
     }
     if let Some(components) = doc.get_mut("components").and_then(Value::as_object_mut) {
         components.remove("securitySchemes");

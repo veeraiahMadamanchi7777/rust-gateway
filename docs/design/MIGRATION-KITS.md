@@ -387,6 +387,38 @@ the 152 into translated or approximated methods; function URLs already cover the
 service integrations, 9 would follow with G3 and request parameter mapping, and 26 need
 VTL translation as well.
 
+### Tested against real definitions
+
+The kit was run over the 131 files with `x-amazon-apigateway` extensions in three of
+AWS's own repositories: `aws-samples/serverless-patterns` (OpenAPI definitions used by
+SAM, CDK and Terraform patterns), `aws/serverless-application-model` (SAM's translator
+inputs and outputs and its integration templates) and
+`aws-samples/api-gateway-secure-pet-store` (a Swagger 2.0 REST API). The files are
+third-party and not in the repository; the scenarios use small fixtures of the same forms.
+
+| | Before | After |
+|---|---|---|
+| Imported (report written) | 27 | 130 |
+| Refused | 104: 88 no OpenAPI export (definitions inside templates), 12 not YAML (CloudFormation tags), 3 Swagger 2.0, 1 other | 1: a SAM translator output that holds only an error message |
+| Translated / approximated / not translated (report entries) | 0 / 0 / 75 | 29 / 24 / 307 |
+| Bundles, and passing `migrate-check` | 0 | 9, all 9 |
+
+The "not translated" entries left are, by kind: 152 APIs (108 because their methods call
+Lambda or an AWS service, each saying how many; 20 whose SAM `Auth` adds a default
+authorizer or a required key; 2 with no definition in the template; 22 whose methods
+fail for the reasons below), 84 Lambda functions and 30 AWS services (one line each with
+their methods), 18 paths chosen by `Fn::If` (SAM's tests of conditions), 14 mock
+integrations with response headers that are not fixed values, and 9 methods (without an
+integration, with a URI built by an intrinsic function, or through a VPC link). Given a made-up function URL for
+every Lambda function the reports name, the 70 files with Lambda functions import with
+160 translated, 255 approximated and 164 not translated entries; 137 Lambda proxy
+integrations go to their URL, and all 60 bundles pass `migrate-check` (this run found
+that SAM writes `openapi: "3.0"`, which the OASValidation policy refuses; the copy now
+says `3.0.1`). The pet store imports with its four CORS preflights translated and its
+five methods reported under one Lambda function: they are Lambda custom integrations
+with VTL templates, three of them also signed by callers (`x-amazon-apigateway-auth`
+`aws_iam`).
+
 Prompt: `Phase K2a of docs/design/MIGRATION-KITS.md. Expected values from
 docs.aws.amazon.com/apigateway, cited. The kit reads exported files only.`
 

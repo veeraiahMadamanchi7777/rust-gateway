@@ -97,7 +97,8 @@ Feature: import aws reads CloudFormation and SAM templates
                   },
                   "/beta": {
                     "Fn::If": ["IsBeta", {"get": {}}, {"Ref": "AWS::NoValue"}]
-                  }
+                  },
+                  "/bare": {"get": {"responses": {}}}
                 }
               }
             }
@@ -116,6 +117,8 @@ Feature: import aws reads CloudFormation and SAM templates
     And the import report mentions "Lambda function `OrdersFunction`"
     And the import report lists "path /beta" as "not translated"
     And the import report mentions "chosen by `Fn::If` when the stack is deployed"
+    And the import report lists "method GET /bare" as "not translated"
+    And the import report mentions "SAM adds one from a function's events when the stack is deployed"
 
   # AWS: docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-resource-httpapi.html
   # AWS: docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/create-reusable-transform-function-snippets-and-add-to-your-template-with-aws-include-transform.html
@@ -172,3 +175,87 @@ Feature: import aws reads CloudFormation and SAM templates
     And I send GET /health
     Then the response status is 200
     And the gateway called the URL "https://status.internal.example.com/health"
+
+  # AWS: docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-swagger-extensions-authorizer.html
+  # AWS: docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-api-apiauth.html
+  @assumed
+  # Assumed: AWS docs not reachable from the build environment; API Gateway gives a method one authorizer and an API key flag, so an authorizer and api_key written as two security requirements (as SAM writes them) are both applied, and SAM's NONE scheme means no authorizer (forms taken from AWS SAM's translator output)
+  Scenario: SAM's security requirements are read as API Gateway applies them
+    Given this AWS export:
+      """
+      {"Resources": {"MyApi": {"Type": "AWS::ApiGateway::RestApi", "Properties": {"Body": {
+        "swagger": "2.0",
+        "info": {"title": {"Ref": "AWS::StackName"}, "version": "1.0"},
+        "paths": {
+          "/users": {"get": {
+            "security": [{"MyCognitoAuth": []}, {"api_key": []}],
+            "x-amazon-apigateway-integration": {"type": "http_proxy", "httpMethod": "GET",
+              "uri": "https://users.internal.example.com/users"}}},
+          "/public": {"get": {
+            "security": [{"NONE": []}],
+            "x-amazon-apigateway-integration": {"type": "http_proxy", "httpMethod": "GET",
+              "uri": "https://users.internal.example.com/public"}}},
+          "/pool": {"get": {
+            "security": [{"PoolAuth": []}],
+            "x-amazon-apigateway-integration": {"type": "http_proxy", "httpMethod": "GET",
+              "uri": "https://users.internal.example.com/pool"}}}
+        },
+        "securityDefinitions": {
+          "api_key": {"type": "apiKey", "name": "x-api-key", "in": "header"},
+          "MyCognitoAuth": {"type": "apiKey", "name": "Authorization", "in": "header",
+            "x-amazon-apigateway-authtype": "cognito_user_pools",
+            "x-amazon-apigateway-authorizer": {"type": "cognito_user_pools",
+              "providerARNs": ["arn:aws:cognito-idp:eu-west-1:123456789012:userpool/eu-west-1_AbCdEf123"]}},
+          "PoolAuth": {"type": "apiKey", "name": "Authorization", "in": "header",
+            "x-amazon-apigateway-authtype": "cognito_user_pools",
+            "x-amazon-apigateway-authorizer": {"type": "cognito_user_pools",
+              "providerARNs": [{"Fn::GetAtt": ["UserPool", "Arn"]}]}}
+        }
+      }}},
+      "MyApiStage": {"Type": "AWS::ApiGateway::Stage", "Properties": {"RestApiId": {"Ref": "MyApi"}, "StageName": "Prod"}}}}
+      """
+    When I import it
+    Then the import exit code is 1
+    And the import report lists "authorization cognito_user_pools (GET /users)" as "translated"
+    And the import report lists "authorization api-key (GET /users)" as "approximated"
+    And the import report lists "method GET /public" as "translated"
+    And the import report lists "method GET /pool" as "not translated"
+    And the import report mentions "its user pool ARN is built by `Fn::GetAtt` of `UserPool.Arn`; give the resolved value"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /Prod/public
+    Then the response status is 200
+    When I send GET /Prod/users
+    Then the response status is 401
+
+  # AWS: docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-routes.html
+  @assumed
+  # Assumed: AWS docs not reachable from the build environment; an HTTP API's $default route takes every call no other route matches (form, a `$default` path key without a slash, taken from AWS SAM's translator input)
+  Scenario: A $default route written without a leading slash takes every path
+    Given this AWS export:
+      """
+      Resources:
+        Edge:
+          Type: AWS::Serverless::HttpApi
+          Properties:
+            DefinitionBody:
+              openapi: 3.0.1
+              info: {title: edge, version: '1'}
+              paths:
+                $default:
+                  x-amazon-apigateway-any-method:
+                    isDefaultRoute: true
+                    x-amazon-apigateway-integration:
+                      type: http_proxy
+                      httpMethod: ANY
+                      uri: https://edge.internal.example.com
+                      payloadFormatVersion: '1.0'
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "method ANY $default" as "translated"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send DELETE /anything/here
+    Then the response status is 200
+    And the gateway called the URL "https://edge.internal.example.com/anything/here"

@@ -31,6 +31,10 @@ pub(crate) struct ApiSeen {
     pub validators: Value,
     /// The validator of methods that name none.
     pub validator: Option<String>,
+    /// True when the definition comes from a template.
+    pub template: bool,
+    /// The definition's `openapi` version, as written.
+    pub openapi: String,
 }
 
 impl ApiSeen {
@@ -102,6 +106,11 @@ pub fn seen(found: &Definition) -> ApiSeen {
         validator: doc["x-amazon-apigateway-request-validator"]
             .as_str()
             .map(str::to_string),
+        template: found.name.is_some(),
+        openapi: match &doc["openapi"] {
+            Value::String(version) => version.clone(),
+            other => other.to_string(),
+        },
     };
     if let Some(stage) = &found.stage {
         staged(&mut seen, stage);
