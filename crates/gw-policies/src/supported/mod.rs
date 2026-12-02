@@ -10,6 +10,9 @@
 //! - `"Payload/*"`: an element whose content belongs to the user and is
 //!   not checked further.
 //!
+//! An entry written as a path from the policy root (`"Syslog/SSLInfo/KeyStore"`,
+//! `"Syslog/Message@contentType"`, `"Set/Payload/*"`) matches only there.
+//!
 //! When a policy starts reading something, add it here in the same
 //! change. `tests/supported.rs` fails for a registered policy with no
 //! entry.
@@ -73,26 +76,38 @@ impl Walk<'_> {
         self.reads.contains(&entry) || COMMON.contains(&entry)
     }
 
-    fn attrs(&mut self, element: &Element, owner: &str, path: &str) {
+    /// Known by its name, or by its path from the policy root.
+    fn knows_either(&self, (name, relative): (&str, &str), suffix: &str) -> bool {
+        self.knows(&format!("{name}{suffix}")) || self.knows(&format!("{relative}{suffix}"))
+    }
+
+    /// `owner` is the element's name and its path from the policy root
+    /// (both empty for the root itself).
+    fn attrs(&mut self, element: &Element, owner: (&str, &str), path: &str) {
         for (attr, _) in &element.attrs {
             let namespace = attr == "xmlns" || attr.starts_with("xmlns:");
-            if !namespace && !self.knows(&format!("{owner}@{attr}")) {
+            if !namespace && !self.knows_either(owner, &format!("@{attr}")) {
                 self.found.push(format!("{path}@{attr}"));
             }
         }
     }
 
-    fn children(&mut self, parent: &Element, path: &str) {
+    fn children(&mut self, parent: &Element, (path, relative): (&str, &str)) {
         for child in parent.children.iter().filter(|c| !is_empty_filler(c)) {
             let here = format!("{path}/{}", child.name);
-            let open = self.knows(&format!("{}/*", child.name));
-            if !open && !self.knows(&child.name) {
+            let rel = match relative {
+                "" => child.name.clone(),
+                _ => format!("{relative}/{}", child.name),
+            };
+            let names = (child.name.as_str(), rel.as_str());
+            let open = self.knows_either(names, "/*");
+            if !open && !self.knows_either(names, "") {
                 self.found.push(here);
                 continue;
             }
-            self.attrs(child, &child.name, &here);
+            self.attrs(child, names, &here);
             if !open {
-                self.children(child, &here);
+                self.children(child, (&here, &rel));
             }
         }
     }
@@ -106,8 +121,8 @@ pub fn unread_in(root: &Element, reads: &[&'static str]) -> Vec<String> {
         reads,
         found: Vec::new(),
     };
-    walk.attrs(root, "", &root.name);
-    walk.children(root, &root.name);
+    walk.attrs(root, ("", ""), &root.name);
+    walk.children(root, (&root.name, ""));
     walk.found
 }
 

@@ -31,7 +31,7 @@ async fn apply_path(world: &mut GatewayWorld, path: String) {
     apply(world, repo_path(&path)).await;
 }
 
-fn config_dir(world: &mut GatewayWorld) -> PathBuf {
+pub(super) fn config_dir(world: &mut GatewayWorld) -> PathBuf {
     let made = || tempfile::tempdir().expect("a temporary directory");
     world
         .config_dir

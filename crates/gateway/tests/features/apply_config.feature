@@ -78,9 +78,12 @@ Feature: apply loads the Apigee Maven config plugin's configuration
       When I call the management API GET /environments/test/keystores/testKeyStorename/aliases
       Then the management API JSON at "" has 1 items
 
-    @gateway-only
-    Scenario: Aliases in the selfsignedcert and pkcs12 formats are reported, not applied
-      Given the Apigee config file "env/test/keystores.json":
+    # The sample's selfsignedcert and pkcs12 entries, with the PKCS #12 file
+    # beside the configuration.
+    Scenario: Aliases in the selfsignedcert and pkcs12 formats are created
+      Given the certificate "gateway-client" from the test CA is kept as "client"
+      And the Apigee config file "certs/myKeystore.p12" is the PKCS #12 file of "client" protected by "dummy"
+      And the Apigee config file "env/test/keystores.json":
         """
         [{"name": "testKeyStorename"}]
         """
@@ -90,15 +93,42 @@ Feature: apply loads the Apigee Maven config plugin's configuration
           {"alias": "testSelfSignedCert", "keystorename": "testKeyStorename", "format": "selfsignedcert",
            "keySize": "2048", "sigAlg": "SHA256withRSA", "subject": {"commonName": "testcommonName"}},
           {"alias": "testAliasPKCS12", "keystorename": "testKeyStorename", "format": "pkcs12",
-           "filePath": "/tmp/certs/myKeystore.p12", "password": "dummy"}
+           "filePath": "certs/myKeystore.p12", "password": "dummy"}
         ]
         """
       When I apply the Apigee config files
       Then the apply succeeds
-      And apply reports "environment test alias testSelfSignedCert: format selfsignedcert is not supported by this gateway"
-      And apply reports "environment test alias testAliasPKCS12: format pkcs12 is not supported by this gateway"
       When I call the management API GET /environments/test/keystores/testKeyStorename
-      Then the management API JSON at "aliases" has 0 items
+      Then the management API JSON at "aliases" has 2 items
+      When I call the management API GET /environments/test/keystores/testKeyStorename/aliases/testSelfSignedCert
+      Then the management API JSON at "certsInfo.certInfo[0].sigAlgName" is "SHA256withRSA"
+      And the management API JSON at "certsInfo.certInfo[0].subject" is "CN=testcommonName"
+      When I call the management API GET /environments/test/keystores/testKeyStorename/aliases/testAliasPKCS12
+      Then the management API JSON at "type" is "KEY_CERT"
+
+    @assumed
+    # Assumed: as for keycertfile, applying again leaves the aliases as one each
+    Scenario: Applying selfsignedcert and pkcs12 aliases twice succeeds
+      Given the certificate "gateway-client" from the test CA is kept as "client"
+      And the Apigee config file "certs/myKeystore.p12" is the PKCS #12 file of "client" protected by "dummy"
+      And the Apigee config file "env/test/keystores.json":
+        """
+        [{"name": "testKeyStorename"}]
+        """
+      And the Apigee config file "env/test/aliases.json":
+        """
+        [
+          {"alias": "testSelfSignedCert", "keystorename": "testKeyStorename", "format": "selfsignedcert",
+           "subject": {"commonName": "testcommonName"}},
+          {"alias": "testAliasPKCS12", "keystorename": "testKeyStorename", "format": "pkcs12",
+           "filePath": "certs/myKeystore.p12", "password": "dummy"}
+        ]
+        """
+      When I apply the Apigee config files
+      And I apply the Apigee config files
+      Then the apply succeeds
+      When I call the management API GET /environments/test/keystores/testKeyStorename
+      Then the management API JSON at "aliases" has 2 items
 
   # Apigee: apigee-config-maven-plugin README#sample-project
   # Apigee: apigee-config-maven-plugin samples/EdgeConfig/resources/edge/org/appGroups.json

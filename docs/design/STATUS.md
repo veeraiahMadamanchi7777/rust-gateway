@@ -219,7 +219,8 @@ Policies
   per request against the environment's records.
 - Not acted on and reported by `migrate-check`: AssignMessage
   `AssignVariable/PropertySetRef` (needs `gw-kit`), a disabled Syslog `SSLInfo` block.
-- The `supported` tables match by element name, not full path (see `MIGRATION.md`).
+- The `supported` tables accept path entries; MessageLogging and JavaScript use them, the
+  other tables still match by element name (see `MIGRATION.md`).
 
 Management API
 
@@ -227,7 +228,6 @@ Management API
   (PKCS #8 encrypted keys are read). `selfsignedcert` takes the field names and defaults of
   Apigee's `CertificateGenerationSpec` as assumed (the reference page does not show it):
   RSA (2048 to 8192 bits) or ECDSA P-256/P-384 keys; SHA256withRSA, 2048 bits, 365 days.
-  `apply` still reports `selfsignedcert` and `pkcs12` aliases as not applied.
 - Debug sessions: a session records the proxy by name in the process that serves the call;
   its `filter` is evaluated against the request as the client sent it.
 - `generateDeployChangeReport` treats an environment in no group as its own group (named

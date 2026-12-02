@@ -141,25 +141,24 @@ Run it as two sessions, traffic first.
 | C6 | AppGroup in AccessEntity (`appgroup` entity, `appgroupname` identifier); the keys are done (VerifyAPIKey, OAuthV2) | `mediation/access_entity`, `gw_domain::entities::AppGroup` | `api-platform/publish/organizing-client-app-ownership` |
 | C8 | AssignMessage `AssignVariable/PropertySetRef` (needs B4's property sets and `gw-kit`; AccessControl `IgnoreTrueClientIPHeader` is done) | `gw-kit/src/message/message_mutator/assign_variable.rs` | `reference/policies/assign-message-policy` |
 | C10 | JavaScript: IANA time zones in `crypto.dateFormat` (needs `gw-kit`; `<SSLInfo>` for `httpClient` and `apigee.edge.flowhook.name` are done) | `gw-kit/src/time/time_zone.rs` | `reference/javascript-object-model` |
-| C11 | The `supported` tables match by full element path, not name | `crates/gw-policies/src/supported/`, `crates/gateway/src/migrate/` | MIGRATION.md |
+| C11 | The remaining `supported` tables written as paths (the matching takes path entries; MessageLogging and JavaScript are converted) | `crates/gw-policies/src/supported/` | MIGRATION.md |
 
 Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and
 `Phase C-rest of docs/design/PLAN.md, items C6 to C11 in order.`
 
 ## Phase D: analytics and the deployment branch (about 1 hour)
 
-D1 to D6 are done (deployment change reports, attachment paging, debug session filters,
-`selfsignedcert` / encrypted / `pkcs12` aliases, `apply --options`, analytics target
-host and response code). `target_ip` is still missing: the HTTP client port
+D1 to D7 are done (deployment change reports, attachment paging, debug session filters,
+`selfsignedcert` / encrypted / `pkcs12` aliases and their `apply`, `apply --options`,
+analytics target host and response code). `target_ip` is still missing: the HTTP client port
 (`gw_core::ports::Answer`) does not report the backend's address, a `gw-core` change.
 
 | # | Item | Where | Notes |
 |---|---|---|---|
-| D6 | Analytics: target host and response code; response time from the client's first byte (`target_ip` is done: `Answer::peer`, `target.ip`) | `gw-runtime/src/observe/` | `api-platform/analytics/analytics-reference` |
-| D7 | `apply`: aliases in the `selfsignedcert` and `pkcs12` formats, now that the management API takes them | `crates/gateway/src/apply/tls.rs` | the plugin's `aliases.json` sample; today they are reported as not applied (`@gateway-only` scenario in `apply_config.feature`, which would change) |
+| D6 | Analytics: response time from the client's first byte (target host, IP and response code are done) | `gw-runtime/src/observe/` | `api-platform/analytics/analytics-reference` |
 | D8 | `ci/docker-k8s-scaling`: merge it, keeping `main`'s Dockerfile and moving the branch's compose, Kubernetes and workflow files to the config path `/etc/rust-gateway/` | repository root | a decision, then a merge |
 
-Prompt: `Phase D of docs/design/PLAN.md, item D7; D8: <your decision>.`
+Prompt: `Phase D of docs/design/PLAN.md; D8: <your decision>.`
 
 ## Phase E: the API-key slowdown (cap it at 2 hours)
 
