@@ -104,3 +104,24 @@ Feature: import kong translates consumers and key-auth
     And the import report mentions "1 key holds characters"
     And the import report does not mention "has.a.dot"
     And the import report does not mention "secret-password"
+
+  # Apigee: docs.cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.developers.apps.keys/create ("Consumer keys and secrets can contain letters, numbers, underscores, and hyphens. No other special characters are allowed.")
+  # Kong: kong/plugins/key-auth/daos.lua (a key-auth credential's key is any string)
+  Scenario: A key that is a JWT, as Supabase's are, cannot be an Apigee consumer key and is named with the reason
+    Given this Kong export:
+      """
+      _format_version: "2.1"
+      consumers:
+      - username: anon
+        keyauth_credentials:
+        - key: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.c2lnbmF0dXJl
+        - key: $SUPABASE_PUBLISHABLE_KEY
+      """
+    When I import it
+    Then the import report lists "consumer anon" as "approximated"
+    And the import report mentions "2 keys hold characters Apigee does not accept in a consumer key"
+    And the import report mentions "organizations.developers.apps.keys/create"
+    And the import report mentions "1 looks like a placeholder"
+    And the import report does not mention "eyJhbGci"
+    And the import report does not mention "SUPABASE_PUBLISHABLE_KEY"
+    And the imported file "config/org/developers.json" contains "anon@consumers.invalid"

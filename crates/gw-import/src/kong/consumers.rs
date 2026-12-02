@@ -8,10 +8,38 @@ use crate::model::{Consumer, Scope};
 use crate::report::Entry;
 use serde_json::Value;
 
-/// What the management API accepts as a key: letters, digits, `_`, `-`.
+/// What Apigee accepts as a consumer key: "Consumer keys and secrets can
+/// contain letters, numbers, underscores, and hyphens. No other special
+/// characters are allowed." (organizations.developers.apps.keys/create).
 fn importable(key: &str) -> bool {
     let fine = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
     !key.is_empty() && key.chars().all(fine)
+}
+
+/// The report line for keys that cannot be imported; never their values.
+fn refused_note(refused: &[&String]) -> String {
+    let (count, verb) = match refused.len() {
+        1 => ("1 key".to_string(), "holds"),
+        n => (format!("{n} keys"), "hold"),
+    };
+    let placeholders = refused.iter().filter(|k| k.starts_with('$')).count();
+    let hint = match placeholders {
+        0 => String::new(),
+        n => format!(
+            "; {n} looks like a placeholder (`$NAME`) filled in when Kong starts: the real \
+             value is needed, and is refused the same way if it is a JWT"
+        ),
+    };
+    format!(
+        "{count} {verb} characters Apigee does not accept in a consumer key (only letters, \
+         digits, `_` and `-`: organizations.developers.apps.keys/create), so {} not \
+         imported: its callers need a new key{hint}",
+        if refused.len() == 1 {
+            "it was"
+        } else {
+            "they were"
+        }
+    )
 }
 
 fn keys(fields: &mut Fields, notes: &mut Vec<String>) -> Vec<String> {
@@ -20,12 +48,9 @@ fn keys(fields: &mut Fields, notes: &mut Vec<String>) -> Vec<String> {
     let values: Vec<String> = found
         .filter_map(|c| c["key"].as_str().map(str::to_string))
         .collect();
-    let refused = values.iter().filter(|k| !importable(k)).count();
-    if refused > 0 {
-        notes.push(format!(
-            "{refused} key holds characters the management API does not accept \
-             (only letters, digits, `_` and `-`); it was not imported"
-        ));
+    let refused: Vec<&String> = values.iter().filter(|k| !importable(k)).collect();
+    if !refused.is_empty() {
+        notes.push(refused_note(&refused));
     }
     values.into_iter().filter(|k| importable(k)).collect()
 }
