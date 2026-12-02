@@ -1,8 +1,11 @@
 //! Debug sessions: while one is open, every request's flows and steps are
-//! recorded and handed to it when the request ends.
+//! recorded and handed to it when the request ends. A session with a
+//! filter keeps only the requests its condition holds for, evaluated
+//! against the request as the client sent it (before the first step).
 
 use super::text;
 use gw_core::{Fault, FlowObserver, MessageContext};
+use gw_expr::Condition;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -40,21 +43,38 @@ pub struct Transaction {
 struct Session {
     /// Only requests to this proxy are kept, when set.
     proxy: Option<String>,
+    /// Only requests this condition holds for are kept, when set.
+    filter: Option<Condition>,
     transactions: Vec<Transaction>,
+}
+
+/// A request in flight: its events, and the sessions whose filter held
+/// for it.
+#[derive(Default)]
+struct Open {
+    events: Vec<TraceEvent>,
+    sessions: Vec<String>,
 }
 
 #[derive(Default)]
 pub struct TraceObserver {
     active: AtomicUsize,
     sessions: Mutex<HashMap<String, Session>>,
-    /// Events of requests in flight, by message id.
-    open: Mutex<HashMap<String, Vec<TraceEvent>>>,
+    /// Requests in flight, by message id.
+    open: Mutex<HashMap<String, Open>>,
 }
 
 impl TraceObserver {
     pub fn start_session(&self, id: &str, proxy: Option<&str>) {
+        self.start_filtered_session(id, proxy, None);
+    }
+
+    /// As [`TraceObserver::start_session`], keeping only the requests
+    /// `filter` holds for.
+    pub fn start_filtered_session(&self, id: &str, proxy: Option<&str>, filter: Option<Condition>) {
         let session = Session {
             proxy: proxy.map(str::to_string),
+            filter,
             transactions: Vec::new(),
         };
         let mut sessions = self.sessions.lock().unwrap();
@@ -90,7 +110,19 @@ impl TraceObserver {
             fault: fault.map(|f| f.name.clone()),
         };
         let mut open = self.open.lock().unwrap();
-        open.entry(text(ctx, "messageid")).or_default().push(event);
+        let entry = open.entry(text(ctx, "messageid")).or_insert_with(|| Open {
+            events: Vec::new(),
+            sessions: self.wanting(ctx),
+        });
+        entry.events.push(event);
+    }
+
+    /// The sessions whose filter holds for the request.
+    fn wanting(&self, ctx: &MessageContext) -> Vec<String> {
+        let sessions = self.sessions.lock().unwrap();
+        let holds = |s: &Session| s.filter.as_ref().is_none_or(|f| f.evaluate(ctx));
+        let wanting = sessions.iter().filter(|(_, s)| holds(s));
+        wanting.map(|(id, _)| id.clone()).collect()
     }
 }
 
@@ -112,7 +144,11 @@ impl FlowObserver for TraceObserver {
 
     fn request_finished(&self, ctx: &MessageContext) {
         let message_id = text(ctx, "messageid");
-        let Some(events) = self.open.lock().unwrap().remove(&message_id) else {
+        let Some(Open {
+            events,
+            sessions: ids,
+        }) = self.open.lock().unwrap().remove(&message_id)
+        else {
             return;
         };
         let transaction = Transaction {
@@ -124,9 +160,12 @@ impl FlowObserver for TraceObserver {
             events,
         };
         let mut sessions = self.sessions.lock().unwrap();
-        let wanted = |s: &&mut Session| s.proxy.as_ref().is_none_or(|p| p == &transaction.proxy);
-        for session in sessions.values_mut().filter(wanted) {
-            session.transactions.push(transaction.clone());
+        let wanted = |s: &Session| s.proxy.as_ref().is_none_or(|p| p == &transaction.proxy);
+        for id in ids {
+            match sessions.get_mut(&id) {
+                Some(session) if wanted(session) => session.transactions.push(transaction.clone()),
+                _ => {}
+            }
         }
     }
 }

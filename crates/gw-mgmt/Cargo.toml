@@ -11,6 +11,7 @@ workspace = true
 gw-domain.workspace = true
 gw-core.workspace = true
 gw-bundle.workspace = true
+gw-expr.workspace = true
 gw-control = { path = "../gw-control" }
 gw-runtime = { path = "../gw-runtime" }
 time = { version = "0.3", features = ["formatting"] }

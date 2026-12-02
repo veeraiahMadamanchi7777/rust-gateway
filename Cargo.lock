@@ -1563,6 +1563,7 @@ dependencies = [
  "gw-control",
  "gw-core",
  "gw-domain",
+ "gw-expr",
  "gw-runtime",
  "gw-testkit",
  "rand 0.8.8",

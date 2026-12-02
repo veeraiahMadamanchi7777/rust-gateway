@@ -22,7 +22,7 @@ type OneTransaction = Path<(String, String, String, String, String, String)>;
 async fn recorded(
     s: &MgmtState,
     (o, e, a, r, n): (String, String, String, String, String),
-) -> ApiResult<(String, Vec<Transaction>)> {
+) -> ApiResult<(String, DebugSession, Vec<Transaction>)> {
     let revision = deployed(s, &(o, e, a.clone(), r)).await?;
     let session: DebugSession = s
         .debug
@@ -38,7 +38,7 @@ async fn recorded(
     if session.expired() {
         trace.stop_session(&id);
     }
-    Ok((id, all))
+    Ok((id, session, all))
 }
 
 #[derive(Deserialize, Default)]
@@ -52,7 +52,7 @@ async fn list(
     Path(p): OneSession,
     Query(q): Query<Limit>,
 ) -> ApiResult<Json<Vec<String>>> {
-    let (_, all) = recorded(&s, p).await?;
+    let (_, _, all) = recorded(&s, p).await?;
     let ids = all.into_iter().map(|t| t.message_id);
     Ok(Json(ids.take(q.limit.unwrap_or(usize::MAX)).collect()))
 }
@@ -61,7 +61,7 @@ async fn one(
     State(s): State<MgmtState>,
     Path((o, e, a, r, n, t)): OneTransaction,
 ) -> ApiResult<Json<Value>> {
-    let (_, all) = recorded(&s, (o, e, a, r, n)).await?;
+    let (_, _, all) = recorded(&s, (o, e, a, r, n)).await?;
     let found = all.into_iter().find(|x| x.message_id == t);
     let found = found.ok_or_else(|| ApiError::not_found(format!("transaction {t}")))?;
     Ok(Json(super::debug_points::transaction(&found)))
@@ -69,10 +69,11 @@ async fn one(
 
 async fn delete(State(s): State<MgmtState>, Path(p): OneSession) -> ApiResult<Json<Value>> {
     let proxy = p.2.clone();
-    let (id, _) = recorded(&s, p).await?;
+    let (id, session, _) = recorded(&s, p).await?;
     if let Some(trace) = &s.trace {
         trace.stop_session(&id);
-        trace.start_session(&id, Some(&proxy));
+        let filter = super::debug_sessions::condition(&session)?;
+        trace.start_filtered_session(&id, Some(&proxy), filter);
     }
     Ok(Json(json!({})))
 }
