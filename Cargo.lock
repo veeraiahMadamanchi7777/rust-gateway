@@ -1616,7 +1616,6 @@ dependencies = [
  "async-trait",
  "bytes",
  "futures-util",
- "gw-bdd",
  "gw-bundle",
  "gw-core",
  "gw-domain",

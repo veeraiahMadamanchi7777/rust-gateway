@@ -281,7 +281,7 @@ File: `message_logging.feature`.
 
 ## Endpoint transport properties (`reference/endpoint-properties-reference`)
 
-Scenarios are in `crates/gw-runtime/tests/features/`.
+Scenarios are in `crates/gateway/tests/features/`.
 
 | Behaviour | Status |
 |---|---|
@@ -317,7 +317,7 @@ Scenarios are in `crates/gw-runtime/tests/features/`.
 
 ## Backend TLS (`reference/api-proxy-configuration-reference#advancedtargetendpoint`, `system-administration/options-configuring-tls`, `deploy/load-balancing-across-backend-servers`)
 
-Scenarios are in `crates/gw-runtime/tests/features/`, against a TLS backend with a test CA.
+Scenarios are in `crates/gateway/tests/features/`, against a TLS backend with a test CA.
 
 | Behaviour | Status |
 |---|---|
@@ -350,7 +350,7 @@ Scenarios are in `crates/gw-runtime/tests/features/`, against a TLS backend with
 
 | Behaviour | Status |
 |---|---|
-| `<APIProxy>` with `<ProxyEndpoint>` | covered: `crates/gw-runtime/tests/features/local_target.feature` |
+| `<APIProxy>` with `<ProxyEndpoint>` | covered: `crates/gateway/tests/features/local_target.feature` |
 | `<Path>` | covered: `local_target.feature` |
 | `<Path>`, `<APIProxy>` and `<ProxyEndpoint>` as message templates | covered: `local_target.feature` |
 | Verb, headers and body reach the chained proxy | covered: `local_target.feature` |
@@ -362,7 +362,7 @@ Scenarios are in `crates/gw-runtime/tests/features/`, against a TLS backend with
 
 | Behaviour | Status |
 |---|---|
-| Stop accepting; requests in flight and their PostClientFlow finish within the grace period; idle connections close at once; the rest is cut off when it ends | covered: `crates/gw-runtime/tests/features/graceful_shutdown.feature` |
+| Stop accepting; requests in flight and their PostClientFlow finish within the grace period; idle connections close at once; the rest is cut off when it ends | covered: `crates/gateway/tests/features/graceful_shutdown.feature` |
 | `rust-gateway run` does this on SIGTERM and SIGINT; `shutdown_grace_seconds` defaults to 30 | unit and end-to-end tests: `crates/gateway/tests/config.rs`, `tests/e2e/binary.rs` |
 
 ## ExtractVariables (`reference/policies/extract-variables-policy`)

@@ -34,8 +34,4 @@ uuid = { version = "1", features = ["v4"] }
 [dev-dependencies]
 gw-kit.workspace = true
 rcgen = "0.13"
-gw-bdd = { path = "../gw-bdd" }
 
-[[test]]
-name = "bdd"
-harness = false

@@ -23,7 +23,7 @@ this file and update STATUS.md.
   `tools/` and `corpus/`.
 - **Disk.** A full build of the workspace with tests takes about 20 GB in `target/`.
 - **Baseline.** `./scripts/check-all.sh` after R5.1 to R5.5 and R5.11 prints: tests exit 0,
-  624 unit and integration tests, `1307 scenarios (1307 passed)` and `137 scenarios (137 passed)`,
+  624 unit and integration tests, `1444 scenarios (1444 passed)`,
   `fmt: ok`, `file sizes ok`, `function sizes and complexity ok`. It takes about five
   minutes after the first build. Counts only ever go up.
 
@@ -84,7 +84,6 @@ None of these changes behaviour unless the row says so. One commit each.
 |---|---|---|---|
 | R5.3 | Faults, the rest: the catalog's `failed = "..."` family and `gw_kit::Refusal` exist and the security policies, RegularExpressionProtection and ExtractVariables use them. Left, to do after merging `claude/phase-a` (which edits these files): `traffic/*`, `jwt`, `oauth_v2` / `security/faults.rs` (VerifyAPIKey), and the `(FaultSpec, String)` pairs of ServiceCallout, XMLThreatProtection, JSONToXML, XMLToJSON; then drop `FaultSpec::fail`. `from_code` stays: `gw-kit/tests/fault_catalog.rs` uses it | 7 | none |
 | R5.5 | Duplicates, the rest (JSONPath, the `Environment` constructor, `gw_bundle::TokenPath` and `roxmltree` are done): the load-balancing algorithms shared by targets and ServiceCallout (the two differ on ties under LeastConnections and on weight 0, so sharing them changes ServiceCallout's choice: a scenario per difference first), and the four in-memory fake `EntityStore`s folded into `gw-testkit` | 10 | ServiceCallout's choice in edge cases |
-| R5.6 | Move the 12 gateway scenarios out of `gw-runtime/tests/features` into `gateway`; drop the `gw-runtime -> gw-bdd` dev-dependency | 13 | none |
 | R5.7 | Layout conventions: an `impl` lives in its type's module directory; a directory over about 12 files gets subfolders (`jwt/jwe/`, `resources/apps/`) | 12 | none |
 | R5.8 | Rewrite DESIGN.md in the present tense, checked against the code (the 15 disagreements listed in REVIEW.md); move the original plan to `HISTORY.md` | documents | none |
 | R5.9 | The two-behaviours-under-one-name switches: `MessageReach`, `ResponseFrom`, `parse_exact`. For each difference write a scenario from the Apigee page and collapse to what the page supports; make `MessageContext.response` an `Option` | 8 | yes, in edge cases: report each before changing |
