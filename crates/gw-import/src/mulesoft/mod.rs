@@ -8,6 +8,7 @@ mod expr;
 mod flex;
 mod instance;
 pub mod jumps;
+mod manager;
 mod paths;
 mod policies;
 mod refusals;
@@ -28,6 +29,8 @@ pub(crate) struct Reading {
     pub policies: Vec<Raw>,
     pub report: Report,
     pub records: Vec<Record>,
+    /// API Manager's tiers, contracts and applications, if any.
+    pub plans: Option<manager::Plans>,
 }
 
 impl Reading {
@@ -50,20 +53,29 @@ fn unique_names(export: &Export) -> Result<(), String> {
 /// document of every file: `(file, document)`.
 pub fn read(docs: &[(String, Value)]) -> Result<(Export, Report), String> {
     let mut cx = Reading::default();
-    let (flex, other): (Vec<_>, Vec<_>) = docs.iter().partition(|(_, d)| flex::is_flex(d));
-    if let Some((file, _)) = other.first() {
-        return Err(format!(
-            "`{file}` holds a document that is neither Flex Gateway configuration \
-             (apiVersion gateway.mulesoft.com/...) nor API Manager JSON"
-        ));
+    let (mut flex, mut managed) = (Vec::new(), Vec::new());
+    for (file, doc) in docs {
+        match (flex::is_flex(doc), manager::classify(doc)) {
+            (true, _) => flex.push(doc),
+            (false, Some(found)) => managed.push(found),
+            (false, None) => {
+                return Err(format!(
+                    "`{file}` holds a document that is neither Flex Gateway configuration \
+                 (apiVersion gateway.mulesoft.com/...) nor API Manager JSON"
+                ))
+            }
+        }
     }
-    let flex: Vec<&Value> = flex.into_iter().map(|(_, d)| d).collect();
     flex::read(&flex, &mut cx);
+    if !managed.is_empty() {
+        manager::read(managed, &mut cx)?;
+    }
     if cx.instances.is_empty() {
         return Err("the export holds no API instance".into());
     }
     let raws = std::mem::take(&mut cx.policies);
     let plugins = policies::resolve(raws, &mut cx.instances, &mut cx.report);
+    manager::configure(&mut cx);
     let apis = cx.instances.iter().flat_map(|i| i.apis.clone()).collect();
     let export = Export {
         apis,

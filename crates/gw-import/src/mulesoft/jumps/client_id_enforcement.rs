@@ -33,6 +33,12 @@ fn expression(cfg: &mut Fields) -> Result<(String, bool), Skip> {
 }
 
 pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
+    verify(cfg, out).map(|_| ())
+}
+
+/// The client id check, shared with `rate-limiting-sla-based`; the
+/// VerifyAPIKey policy's name.
+pub fn verify(cfg: &mut Fields, out: &mut Out) -> Result<String, Skip> {
     let origin = cfg.string("credentialsOriginHasHttpBasicAuthenticationHeader");
     let (key, secret) = match origin.as_deref().unwrap_or("customExpression") {
         BASIC => (basic(cfg, out), true),
@@ -45,8 +51,7 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
              the apps' secrets are in config/org/importKeys.json",
         );
     }
-    out.policy(Stage::Auth, "VerifyAPIKey", |p| {
+    Ok(out.policy(Stage::Auth, "VerifyAPIKey", |p| {
         p.child("APIKey").attr("ref", key);
-    });
-    Ok(())
+    }))
 }

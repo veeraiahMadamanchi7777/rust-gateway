@@ -14,6 +14,14 @@ pub enum Record {
     Kvm(String, Vec<(String, String)>),
     /// An API product, as the management API takes it.
     Product(Value),
+    /// A developer (`email`, `firstName`, `lastName`, `userName`).
+    Developer(Value),
+    /// An app of the developer with this e-mail.
+    App(String, Value),
+    /// An imported key (`name` of the app, `consumerKey`,
+    /// `consumerSecret`, `apiProducts`) of the developer with this
+    /// e-mail. A secret: written to `importKeys.json` only.
+    Key(String, Value),
 }
 
 /// Everything that goes to `config/`.
@@ -50,6 +58,14 @@ impl Config {
                     self.products.push(product);
                 }
             }
+            Record::Developer(developer) => {
+                let email = &developer["email"];
+                if !self.developers.iter().any(|d| d["email"] == *email) {
+                    self.developers.push(developer);
+                }
+            }
+            Record::App(email, app) => self.apps.entry(email).or_default().push(app),
+            Record::Key(email, key) => self.keys.entry(email).or_default().push(key),
         }
     }
 

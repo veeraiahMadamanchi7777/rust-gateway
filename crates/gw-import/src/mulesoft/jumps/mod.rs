@@ -22,7 +22,7 @@ macro_rules! jumps {
 mod ip;
 mod jwt_claims;
 mod nested;
-mod quota;
+pub(super) mod quota;
 
 jumps! {
     "cors" => cors,
@@ -37,4 +37,5 @@ jumps! {
     "jwt-validation" => jwt_validation,
     "client-id-enforcement" => client_id_enforcement,
     "message-logging" => message_logging,
+    "rate-limiting-sla-based" => rate_limiting_sla_based,
 }
