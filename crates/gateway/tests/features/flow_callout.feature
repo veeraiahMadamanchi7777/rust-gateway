@@ -285,3 +285,23 @@ Feature: FlowCallout calls a shared flow and passes it parameters
     And a proxy "strings" with base path "/strings" that runs "String-Handler" on the request
     When I run migrate-check on the inline bundle
     Then the migration report lists "String-Handler" as "supported"
+
+  @gateway-only
+  Scenario: A parameter named like a variable of the gateway's own does not skip the target
+    Given this policy XML:
+      """
+      <FlowCallout name="String-Handler">
+        <Parameters>
+          <Parameter name="input">x</Parameter>
+          <Parameter name="operations">tolowercase</Parameter>
+          <Parameter name="outputVariable">string.handler.output</Parameter>
+          <Parameter name="gateway.skip_to_response">true</Parameter>
+        </Parameters>
+        <SharedFlowBundle>StringHandler</SharedFlowBundle>
+      </FlowCallout>
+      """
+    And a proxy "strings" with base path "/strings" that runs "String-Handler" on the request
+    And the inline bundle is deployed to "test"
+    When I send GET /strings
+    Then the response status is 200
+    And the backend received 1 request

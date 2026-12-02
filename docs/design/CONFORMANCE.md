@@ -277,6 +277,7 @@ File: `message_logging.feature`.
 | JavaScript `context.setVariable` / `removeVariable` on a read-only variable throw | covered, @assumed: `read_only_variables.feature` |
 | A proxy that writes `apiproxy.name` keeps its quota counters | covered, @assumed: `read_only_variables.feature` |
 | ExtractVariables on any read-only variable raises `ImmutableVariable` | covered (for `apiproxy.name` and the others it listed before): `extract_variables_errors.feature` |
+| KeyValueMapOperations `assignTo`, HMAC `<Output>`, GenerateJWT `<OutputVariable>` and FlowCallout parameters leave a read-only variable (`gateway.*` included) as it is | covered, @gateway-only (KVM, FlowCallout): `read_only_variables.feature`, `flow_callout.feature` |
 
 ## Endpoint transport properties (`reference/endpoint-properties-reference`)
 

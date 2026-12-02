@@ -41,7 +41,7 @@ async fn apply(
         } => {
             let values = store.get(&key.resolve(ctx)).await?.unwrap_or_default();
             if let Some(value) = pick(&values, *index) {
-                ctx.set(assign_to, value);
+                ctx.set_named(assign_to, value);
             }
         }
         Operation::Put {

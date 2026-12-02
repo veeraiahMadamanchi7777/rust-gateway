@@ -177,7 +177,7 @@ impl Policy for GenerateJwt {
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
         match self.generate(ctx).await {
             Ok(token) => {
-                ctx.set(&self.output, token);
+                ctx.set_named(&self.output, token);
                 Ok(())
             }
             Err(refusal) => Err(fail(ctx, &self.name, refusal)),

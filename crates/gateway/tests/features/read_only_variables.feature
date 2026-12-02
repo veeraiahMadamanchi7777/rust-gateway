@@ -140,6 +140,27 @@ Feature: A bundle cannot change the variables Apigee marks read only
       Then the response status is 200
       And the backend received 1 request
 
+    @gateway-only
+    Scenario: A key value map read into a variable of the gateway's own does not skip the target
+      Given this policy XML:
+        """
+        <KeyValueMapOperations name="KVM-Skip" mapIdentifier="flags" continueOnError="true">
+          <Scope>environment</Scope>
+          <Put override="true">
+            <Key><Parameter>skip</Parameter></Key>
+            <Value>true</Value>
+          </Put>
+          <Get assignTo="gateway.skip_to_response">
+            <Key><Parameter>skip</Parameter></Key>
+          </Get>
+        </KeyValueMapOperations>
+        """
+      And a proxy "ro" with base path "/ro" that runs "KVM-Skip" on the request
+      And the inline bundle is deployed to "test"
+      When I send GET /ro
+      Then the response status is 200
+      And the backend received 1 request
+
   Rule: JavaScript
 
     # Apigee: reference/variables-reference#apiproxy

@@ -156,7 +156,7 @@ impl Policy for Hmac {
             return Err(self.fail(ctx, CALCULATION_FAILED, &self.algorithm));
         };
         let (output, encoding) = &self.output;
-        ctx.set(output, encode_bytes(encoding, &computed));
+        ctx.set_named(output, encode_bytes(encoding, &computed));
         ctx.set(
             &format!("hmac.{}.outputencoding", self.name),
             encoding.as_str(),

@@ -297,8 +297,9 @@ Runtime (tagged `@assumed` in the scenarios)
   domain.
 - Read-only variables (`read_only_variables.feature`): writing one with `<AssignVariable>`
   raises `SetVariableFailed`; JavaScript `setVariable` / `removeVariable` on one throw;
-  other policies (BasicAuthentication, KVM `assignTo`, ...) leave it unchanged without a
-  fault. The pages mark the variables read only but say nothing of what a write does.
+  other policies (BasicAuthentication, KVM `assignTo`, HMAC `<Output>`, GenerateJWT
+  `<OutputVariable>`, FlowCallout parameters, ...) leave it unchanged without a fault
+  (`MessageContext::set_named`). The pages mark the variables read only but say nothing of what a write does.
   `gateway.*` is reserved the same way.
 
 Policies

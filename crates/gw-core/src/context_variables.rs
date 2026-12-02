@@ -23,6 +23,18 @@ impl MessageContext {
         }
     }
 
+    /// Set a variable whose name the bundle chose (a KVM `assignTo`, an
+    /// HMAC `<Output>`, a FlowCallout parameter): in a sealed context a
+    /// read-only variable, the gateway's own signals included, is left
+    /// as it is. True when the variable was set.
+    pub fn set_named(&mut self, name: &str, value: impl Into<Value>) -> bool {
+        if self.sealed && is_read_only(name) {
+            return false;
+        }
+        self.set_built_in(name, value);
+        true
+    }
+
     /// Set a variable whether or not it is read only: for the runtime.
     pub fn set_built_in(&mut self, name: &str, value: impl Into<Value>) {
         if name == SKIP_TO_RESPONSE {

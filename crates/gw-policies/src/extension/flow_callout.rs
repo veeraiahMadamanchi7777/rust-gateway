@@ -72,7 +72,9 @@ impl Policy for FlowCallout {
         for parameter in &self.parameters {
             before.push((parameter.name.as_str(), ctx.get(&parameter.name)));
             match parameter.value(ctx) {
-                Some(value) => ctx.set(&parameter.name, value),
+                Some(value) => {
+                    ctx.set_named(&parameter.name, value);
+                }
                 None => ctx.remove(&parameter.name),
             }
         }
