@@ -1,0 +1,46 @@
+{
+  "audit": {
+    "created": {"date": "2025-03-04T10:12:41.312Z"},
+    "updated": {"date": "2025-09-18T08:01:07.004Z"}
+  },
+  "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+  "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+  "id": 19234567,
+  "instanceLabel": "payments-prod",
+  "groupId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+  "assetId": "payments-api",
+  "assetVersion": "1.2.0",
+  "productVersion": "v1",
+  "description": null,
+  "tags": [],
+  "order": 1,
+  "providerId": null,
+  "deprecated": false,
+  "lastActiveDate": "2025-11-30T23:58:10.000Z",
+  "endpointUri": "http://payments-proxy.example.com/payments",
+  "environmentId": "8b7c6d5e-4f3a-2b1c-0d9e-8f7a6b5c4d3e",
+  "isPublic": false,
+  "stage": "release",
+  "technology": "mule4",
+  "status": "active",
+  "autodiscoveryInstanceName": "v1:19234567",
+  "endpoint": {
+    "audit": {
+      "created": {"date": "2025-03-04T10:12:41.312Z"},
+      "updated": {}
+    },
+    "id": 3456789,
+    "type": "rest-api",
+    "uri": "https://payments.internal.example.com/api",
+    "apiGatewayVersion": "4.4.0",
+    "proxyUri": "http://0.0.0.0:8081/payments",
+    "proxyRegistrationUri": null,
+    "lastActiveDate": null,
+    "isCloudHub": false,
+    "deploymentType": "HY",
+    "policiesVersion": null,
+    "referencesUserDomain": null,
+    "responseTimeout": 20000,
+    "muleVersion4OrAbove": true
+  }
+}

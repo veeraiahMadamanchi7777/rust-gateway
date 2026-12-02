@@ -59,6 +59,7 @@ fn product(
         "visible",
         "masterOrganizationId",
         "organizationId",
+        "applicationCount",
     ]);
     let id = fields
         .value("id")

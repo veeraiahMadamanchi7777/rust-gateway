@@ -1,0 +1,191 @@
+# Flex Gateway in local mode: the declarative files of
+# /usr/local/share/mulesoft/flex-gateway/conf.d/, here in one file.
+# Test input for `rust-gateway import mulesoft`; never edit it to suit the
+# kit (crates/gateway/tests/features/import_mulesoft_compat.feature).
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: Configuration
+metadata:
+  name: logging-config
+spec:
+  logging:
+    outputs:
+      - name: default
+        type: file
+        parameters:
+          file: /var/log/flex-gateway/flex.log
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: Service
+metadata:
+  name: catalog-backend
+spec:
+  address: https://catalog.internal.example.com/api/v2
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: Extension
+metadata:
+  name: tenant-header-v1-0-impl
+spec:
+  extends:
+    - name: extension-definition
+      namespace: default
+  properties:
+    tenant:
+      type: string
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: ApiInstance
+metadata:
+  name: orders
+spec:
+  address: http://0.0.0.0:8081/orders
+  services:
+    orders-backend:
+      address: https://orders.internal.example.com/v1
+  policies:
+    - policyRef:
+        name: cors-flex
+      config:
+        publicResource: false
+        supportCredentials: true
+        originGroups:
+          - origins:
+              - https://shop.example.com
+              - https://admin.example.com
+            accessControlMaxAge: 600
+            allowedMethods:
+              - methodName: GET
+                isAllowed: true
+              - methodName: POST
+                isAllowed: true
+            headers:
+              - Content-Type
+              - client_id
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: ApiInstance
+metadata:
+  name: catalog
+spec:
+  address: http://0.0.0.0:8081/catalog
+  services:
+    upstream:
+      ref:
+        name: catalog-backend
+      routes:
+        - rules:
+            - path: /items(/.*)
+              methods: GET|HEAD
+          config:
+            destinationPath: /items
+        - rules:
+            - path: /admin(/.*)
+          config:
+            destinationPath: /admin
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: orders-client-id
+spec:
+  targetRef:
+    kind: ApiInstance
+    name: orders
+  policyRef:
+    kind: Extension
+    name: client-id-enforcement-flex
+  order: 1
+  config:
+    credentialsOriginHasHttpBasicAuthenticationHeader: customExpression
+    clientIdExpression: "#[attributes.headers['client_id']]"
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: orders-rate-limit
+spec:
+  targetRef:
+    kind: ApiInstance
+    name: orders
+  policyRef:
+    kind: Extension
+    name: rate-limiting-flex
+  order: 2
+  config:
+    rateLimits:
+      - maximumRequests: 100
+        timePeriodInMilliseconds: 60000
+    keySelector: "#[attributes.headers['client_id']]"
+    exposeHeaders: false
+    clusterizable: true
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: orders-spike-control
+spec:
+  targetRef:
+    kind: ApiInstance
+    name: orders
+  policyRef:
+    kind: Extension
+    name: spike-control-flex
+  order: 3
+  config:
+    maximumRequests: 10
+    timePeriodInMilliseconds: 1000
+    delayTimeInMillis: 1000
+    delayAttempts: 1
+    queuingLimit: 5
+    exposeHeaders: false
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: catalog-admin-allowlist
+spec:
+  targetRef:
+    kind: ApiInstance
+    name: catalog
+  policyRef:
+    kind: Extension
+    name: ip-allowlist-flex
+  rules:
+    - path: /admin/.*
+  config:
+    ipExpression: "#[attributes.remoteAddress]"
+    ips:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: catalog-response-headers
+spec:
+  targetRef:
+    kind: ApiInstance
+    name: catalog
+  policyRef:
+    kind: Extension
+    name: header-injection-flex
+  config:
+    outboundHeaders:
+      - key: x-served-by
+        value: flex-gateway
+      - key: strict-transport-security
+        value: max-age=31536000
+---
+apiVersion: gateway.mulesoft.com/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: catalog-tenant
+spec:
+  targetRef:
+    kind: ApiInstance
+    name: catalog
+  policyRef:
+    kind: Extension
+    name: tenant-header-v1-0-impl
+  config:
+    tenant: acme

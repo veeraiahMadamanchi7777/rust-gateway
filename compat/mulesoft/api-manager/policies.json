@@ -1,0 +1,117 @@
+{
+  "policies": [
+    {
+      "audit": {"created": {"date": "2025-03-04T10:20:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 5100201,
+      "policyTemplateId": "300412",
+      "configurationData": {
+        "credentialsOriginHasHttpBasicAuthenticationHeader": "customExpression",
+        "clientIdExpression": "#[attributes.headers['client_id']]",
+        "clientSecretExpression": "#[attributes.headers['client_secret']]",
+        "exposeHeaders": false,
+        "clusterizable": true
+      },
+      "order": 1,
+      "disabled": false,
+      "pointcutData": null,
+      "template": {
+        "groupId": "68ef9520-24e9-4cf2-b2f5-620025690913",
+        "assetId": "rate-limiting-sla-based",
+        "assetVersion": "1.3.1"
+      },
+      "apiId": 19234567
+    },
+    {
+      "audit": {"created": {"date": "2025-03-04T10:22:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 5100202,
+      "policyTemplateId": "300377",
+      "configurationData": {
+        "maxContainerDepth": 10,
+        "maxStringValueLength": 4096,
+        "maxObjectEntryNameLength": 256,
+        "maxObjectEntryCount": 200,
+        "maxArrayElementCount": 1000
+      },
+      "order": 2,
+      "disabled": false,
+      "pointcutData": [{"methodRegex": "POST|PUT", "uriTemplateRegex": ".*"}],
+      "template": {
+        "groupId": "68ef9520-24e9-4cf2-b2f5-620025690913",
+        "assetId": "json-threat-protection",
+        "assetVersion": "1.2.0"
+      },
+      "apiId": 19234567
+    },
+    {
+      "audit": {"created": {"date": "2025-03-04T10:24:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 5100203,
+      "policyTemplateId": "300388",
+      "configurationData": {
+        "inboundHeaders": [],
+        "outboundHeaders": [{"value": "x-powered-by"}, {"value": "server"}]
+      },
+      "order": 3,
+      "disabled": false,
+      "pointcutData": null,
+      "template": {
+        "groupId": "68ef9520-24e9-4cf2-b2f5-620025690913",
+        "assetId": "header-removal",
+        "assetVersion": "1.1.2"
+      },
+      "apiId": 19234567
+    },
+    {
+      "audit": {"created": {"date": "2025-05-12T14:02:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 5100204,
+      "policyTemplateId": "301120",
+      "configurationData": {
+        "loggingConfiguration": [
+          {
+            "itemName": "correlation",
+            "itemData": {
+              "message": "#[attributes.headers['x-correlation-id']]",
+              "level": "INFO",
+              "firstSection": true,
+              "secondSection": false
+            }
+          }
+        ]
+      },
+      "order": 4,
+      "disabled": false,
+      "pointcutData": null,
+      "template": {
+        "groupId": "68ef9520-24e9-4cf2-b2f5-620025690913",
+        "assetId": "message-logging",
+        "assetVersion": "2.0.1"
+      },
+      "apiId": 19234567
+    },
+    {
+      "audit": {"created": {"date": "2025-06-01T09:00:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 5100205,
+      "policyTemplateId": "402001",
+      "configurationData": {"auditTopic": "payments.audit"},
+      "order": 5,
+      "disabled": false,
+      "pointcutData": null,
+      "template": {
+        "groupId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+        "assetId": "audit-to-kafka",
+        "assetVersion": "1.0.4"
+      },
+      "apiId": 19234567
+    }
+  ],
+  "total": 5
+}

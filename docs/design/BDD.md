@@ -348,6 +348,9 @@ temporary output directory)
 - `Then no imported bundle contains "<text>"` (secrets stay in `config/`)
 - `When I deploy the import to "<env>"` (also `Given the import is deployed ...`): the shared
   flows, then `apply` of `config/`, then the proxies
+- `Given this MuleSoft export:` + docstring (Flex YAML and API Manager JSON documents,
+  separated by `---`); `When I import the MuleSoft export "<file or directory>"` (relative
+  to the repository root, such as `compat/mulesoft/flex-local`) (`steps/import_mulesoft.rs`)
 
 A `Scenario Outline` cannot hold XML in a docstring (`<Name>` is read as a placeholder); write
 plain scenarios instead.

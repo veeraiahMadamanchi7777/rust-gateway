@@ -1,0 +1,36 @@
+{
+  "total": 2,
+  "tiers": [
+    {
+      "audit": {"created": {"date": "2025-03-04T10:30:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 61001,
+      "name": "Gold",
+      "description": "Partners",
+      "limits": [
+        {"visible": true, "maximumRequests": 1000, "timePeriodInMilliseconds": 60000}
+      ],
+      "status": "ACTIVE",
+      "autoApprove": true,
+      "applicationCount": 1,
+      "apiId": 19234567
+    },
+    {
+      "audit": {"created": {"date": "2025-03-04T10:31:00.000Z"}, "updated": {}},
+      "masterOrganizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "organizationId": "5a1d9e7c-3b2f-4c8e-9d6a-1f0e2b3c4d5e",
+      "id": 61002,
+      "name": "Free",
+      "description": "Trial applications",
+      "limits": [
+        {"visible": true, "maximumRequests": 10, "timePeriodInMilliseconds": 60000},
+        {"visible": true, "maximumRequests": 500, "timePeriodInMilliseconds": 86400000}
+      ],
+      "status": "ACTIVE",
+      "autoApprove": false,
+      "applicationCount": 1,
+      "apiId": 19234567
+    }
+  ]
+}

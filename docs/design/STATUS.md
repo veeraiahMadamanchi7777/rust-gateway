@@ -159,6 +159,11 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   KVMs, target servers, flow hooks, keystores, aliases, references, resource files,
   AppGroups and their apps and keys. `--options` is the plugin's `apigee.config.options`:
   `create`, `update` (the default here), `delete`, `sync`, `none`.
+- `import mulesoft` (`gw-import/src/mulesoft/`) translates Flex Gateway local-mode YAML
+  and API Manager JSON (an API with its policies, SLA tiers, contracts and applications)
+  into bundles, config files and `REPORT.md`; 13 policy jumps, the rest named with the
+  reason (MIGRATION-KITS.md, "K3a and K3b: done"). The MuleSoft key names are assumed
+  from memory of MuleSoft's documentation, which the build environment could not reach.
 - Release profile (fat LTO, one codegen unit, unwinding panics) and a distroless
   `Dockerfile` (about 57 MB). Benchmarks and their results: `benches/README.md`.
 - Behaviour scenarios (`BDD.md`) with the shared harness in `gw-bdd`; `@known-gap`
