@@ -19,4 +19,5 @@ macro_rules! jumps {
 jumps! {
     "cors" => cors,
     "key-auth" => key_auth,
+    "rate-limiting" => rate_limiting,
 }

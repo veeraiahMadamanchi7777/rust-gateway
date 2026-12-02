@@ -1,0 +1,73 @@
+//! Kong `rate-limiting`: `second` to SpikeArrest, `minute` to `year` to
+//! one Quota each; `limit_by` to the Identifier; a shared counter
+//! (`cluster`, `redis`) to `Distributed`.
+
+use crate::prelude::*;
+
+/// Kong's window, and Apigee's interval and time unit for it.
+const WINDOWS: [(&str, &str, &str); 5] = [
+    ("minute", "1", "minute"),
+    ("hour", "1", "hour"),
+    ("day", "1", "day"),
+    ("month", "1", "month"),
+    ("year", "12", "month"),
+];
+
+const REDIS: [&str; 13] = [
+    "redis", "redis_host", "redis_port", "redis_password", "redis_username", "redis_ssl",
+    "redis_ssl_verify", "redis_server_name", "redis_timeout", "redis_database",
+    "redis_connect_timeout", "redis_read_timeout", "redis_send_timeout",
+];
+
+fn identifier(cfg: &mut Fields) -> Result<String, Skip> {
+    match cfg.string("limit_by").as_deref().unwrap_or("consumer") {
+        "consumer" => Ok("developer.app.name".into()),
+        "credential" => Ok("client_id".into()),
+        "ip" => Ok("client.ip".into()),
+        "service" => Ok("apiproxy.name".into()),
+        "header" => match cfg.string("header_name") {
+            Some(header) => Ok(format!("request.header.{header}")),
+            None => Err(Skip::because("limit_by header names no header_name")),
+        },
+        other => Err(Skip::because(format!("limit_by `{other}` is not translated"))),
+    }
+}
+
+pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
+    cfg.defaults(&[("fault_tolerant", "true"), ("sync_rate", "-1"), ("error_code", "429")]);
+    cfg.defaults(&[("error_message", "API rate limit exceeded"), ("path", "null")]);
+    let id = identifier(cfg)?;
+    let shared = cfg.string("policy").is_some_and(|p| p != "local");
+    if cfg.string("policy").as_deref() == Some("redis") {
+        cfg.covered(&REDIS);
+        out.approximated("the counters are in the gateway's own store; Kong's Redis settings are not used");
+    }
+    if !cfg.bool("hide_client_headers").unwrap_or(false) {
+        out.approximated("Kong's X-RateLimit-* and RateLimit-* response headers are not sent");
+    }
+    let second = cfg.int("second");
+    let windows: Vec<_> = WINDOWS.iter().filter_map(|w| Some((cfg.int(w.0)?, w))).collect();
+    if second.is_none() && windows.is_empty() {
+        return Err(Skip::because("no limit is set"));
+    }
+    if let Some(rate) = second {
+        out.approximated("SpikeArrest spreads the per-second rate evenly (one call every 1/n s), where Kong allows n calls anywhere in each second");
+        out.policy(Stage::Traffic, "SpikeArrest", |p| {
+            p.child("Rate").text(format!("{rate}ps"));
+            p.child("Identifier").attr("ref", &id);
+        });
+    }
+    for (count, (window, interval, unit)) in windows {
+        if *window == "year" {
+            out.approximated("a year is counted as 12 months");
+        }
+        out.policy(Stage::Traffic, "Quota", |p| {
+            p.child("Allow").attr("count", count.to_string());
+            p.child("Interval").text(*interval);
+            p.child("TimeUnit").text(*unit);
+            p.child("Identifier").attr("ref", &id);
+            p.child("Distributed").text(shared.to_string());
+        });
+    }
+    Ok(())
+}
