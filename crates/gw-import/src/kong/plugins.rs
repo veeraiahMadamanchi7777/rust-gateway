@@ -24,6 +24,7 @@ const PRIORITIES: &[(&str, i64)] = &[
     ("request-size-limiting", 951),
     ("acl", 950),
     ("rate-limiting", 910),
+    ("rate-limiting-advanced", 910),
     ("request-transformer", 801),
     ("response-transformer", 800),
     ("proxy-cache", 100),

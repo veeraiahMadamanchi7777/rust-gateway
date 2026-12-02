@@ -26,6 +26,7 @@ jumps! {
     "ip-restriction" => ip_restriction,
     "key-auth" => key_auth,
     "rate-limiting" => rate_limiting,
+    "rate-limiting-advanced" => rate_limiting_advanced,
     "pre-function" => pre_function,
     "post-function" => post_function,
     "request-termination" => request_termination,

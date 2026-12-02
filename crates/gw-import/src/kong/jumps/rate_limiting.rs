@@ -19,24 +19,25 @@ const REDIS: [&str; 13] = [
     "redis_connect_timeout", "redis_read_timeout", "redis_send_timeout",
 ];
 
-fn identifier(cfg: &mut Fields) -> Result<String, Skip> {
-    match cfg.string("limit_by").as_deref().unwrap_or("consumer") {
+/// The Quota identifier for Kong's `limit_by` (or `identifier`, read from `field`).
+pub(super) fn identifier(cfg: &mut Fields, field: &str) -> Result<String, Skip> {
+    match cfg.string(field).as_deref().unwrap_or("consumer") {
         "consumer" => Ok("developer.app.name".into()),
         "credential" => Ok("client_id".into()),
         "ip" => Ok("client.ip".into()),
         "service" => Ok("apiproxy.name".into()),
         "header" => match cfg.string("header_name") {
             Some(header) => Ok(format!("request.header.{header}")),
-            None => Err(Skip::because("limit_by header names no header_name")),
+            None => Err(Skip::because(format!("{field} header names no header_name"))),
         },
-        other => Err(Skip::because(format!("limit_by `{other}` is not translated"))),
+        other => Err(Skip::because(format!("{field} `{other}` is not translated"))),
     }
 }
 
 pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     cfg.defaults(&[("fault_tolerant", "true"), ("sync_rate", "-1"), ("error_code", "429")]);
     cfg.defaults(&[("error_message", "API rate limit exceeded"), ("path", "null")]);
-    let id = identifier(cfg)?;
+    let id = identifier(cfg, "limit_by")?;
     let shared = cfg.string("policy").is_some_and(|p| p != "local");
     cfg.covered(&REDIS);
     cfg.covered(&["partials"]); // a linked partial holds Redis settings
