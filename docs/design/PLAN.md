@@ -22,7 +22,7 @@ this file and update STATUS.md.
   `redis-server` on the `PATH` (the cluster scenarios use it when present), Python 3 for
   `tools/` and `corpus/`.
 - **Disk.** A full build of the workspace with tests takes about 20 GB in `target/`.
-- **Baseline.** `./scripts/check-all.sh` after phase R1 prints: tests exit 0, 602 unit
+- **Baseline.** `./scripts/check-all.sh` after phase R2 prints: tests exit 0, 606 unit
   and integration tests, `1299 scenarios (1299 passed)` and `137 scenarios (137 passed)`,
   `fmt: ok`, `file sizes ok`, `function sizes and complexity ok`. It takes about five
   minutes after the first build. Counts only ever go up.
