@@ -22,20 +22,12 @@ pub fn tail(ctx: &MessageContext, properties: &TargetProperties) -> String {
         }
     }
     let kept = |(name, _): &&(String, String)| properties.query.keeps(name);
-    let pairs: Vec<String> = ctx.request.query.iter().filter(kept).map(pair).collect();
-    if enabled(ctx, "target.copy.queryparams") && !pairs.is_empty() {
+    let query = gw_core::url_code::query_string(ctx.request.query.iter().filter(kept));
+    if enabled(ctx, "target.copy.queryparams") && !query.is_empty() {
         tail.push('?');
-        tail.push_str(&pairs.join("&"));
+        tail.push_str(&query);
     }
     tail
-}
-
-fn pair((name, value): &(String, String)) -> String {
-    if value.is_empty() {
-        name.clone()
-    } else {
-        format!("{name}={value}")
-    }
 }
 
 /// Join a base URL and a tail without doubling or dropping the slash.

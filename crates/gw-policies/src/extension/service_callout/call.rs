@@ -39,9 +39,10 @@ pub fn full_url(base: &str, message: &Message) -> String {
             message.path.trim_start_matches('/')
         );
     }
-    for (name, value) in &message.query {
+    if !message.query.is_empty() {
         let separator = if url.contains('?') { '&' } else { '?' };
-        url.push_str(&format!("{separator}{name}={value}"));
+        let query = gw_core::url_code::query_string(message.query.iter());
+        url.push_str(&format!("{separator}{query}"));
     }
     url
 }

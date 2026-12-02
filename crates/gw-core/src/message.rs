@@ -8,7 +8,7 @@ pub struct Message {
     pub verb: String,
     /// Request only: the path without the query string.
     pub path: String,
-    /// Request only: query parameters in order.
+    /// Request only: query parameters in order, decoded.
     pub query: Vec<(String, String)>,
     /// Response only.
     pub status: u16,
@@ -46,12 +46,12 @@ impl Message {
         String::from_utf8_lossy(&self.body).into_owned()
     }
 
-    /// The path with its query string, as sent on the request line.
+    /// The path with its query string, encoded as on a request line.
     pub fn uri(&self) -> String {
         if self.query.is_empty() {
             return self.path.clone();
         }
-        let pairs: Vec<String> = self.query.iter().map(|(n, v)| format!("{n}={v}")).collect();
-        format!("{}?{}", self.path, pairs.join("&"))
+        let query = crate::url_code::query_string(self.query.iter());
+        format!("{}?{}", self.path, query)
     }
 }

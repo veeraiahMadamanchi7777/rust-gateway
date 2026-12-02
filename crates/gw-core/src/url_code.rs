@@ -45,6 +45,32 @@ pub fn decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Encode a decoded query parameter name or value for a request line:
+/// characters a query may carry stay as they are; a space is `%20`, and
+/// `&`, `=`, `+`, `#` and `%` are escaped.
+pub fn encode_query(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' => out.push(byte as char),
+            b'-' | b'.' | b'_' | b'~' | b'!' | b'$' | b'\'' | b'(' | b')' | b'*' | b',' | b';'
+            | b':' | b'@' | b'/' | b'?' => out.push(byte as char),
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+/// A query string from decoded pairs; a pair with an empty value is the
+/// name alone.
+pub fn query_string<'a>(pairs: impl Iterator<Item = &'a (String, String)>) -> String {
+    let pair = |(n, v): &(String, String)| match v.is_empty() {
+        true => encode_query(n),
+        false => format!("{}={}", encode_query(n), encode_query(v)),
+    };
+    pairs.map(pair).collect::<Vec<_>>().join("&")
+}
+
 /// Encode everything but letters, digits and `-_.*`; a space is `+`.
 pub fn encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());

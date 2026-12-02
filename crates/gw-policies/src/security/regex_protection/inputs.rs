@@ -23,12 +23,6 @@ fn is_xml(media: &str) -> bool {
     ["application/xml", "text/xml"].contains(&media) || media.ends_with("+xml")
 }
 
-/// A query parameter as the client meant it: percent-decoded.
-fn decoded(value: &str) -> String {
-    let pairs = gw_kit::form::decode(&format!("v={value}"));
-    pairs.into_iter().map(|(_, text)| text).collect()
-}
-
 fn named(pairs: Vec<(String, String)>, name: &str) -> Vec<String> {
     let matching = pairs.into_iter().filter(|(n, _)| n == name);
     matching.map(|(_, value)| value).collect()
@@ -64,10 +58,7 @@ pub fn inputs(
     let headers = |name: &str| message.headers.get_all(name).into_iter();
     Ok(match target {
         Target::UriPath => vec![message.path.clone()],
-        Target::QueryParam(name) => {
-            let values = named(message.query.clone(), name);
-            values.iter().map(|value| decoded(value)).collect()
-        }
+        Target::QueryParam(name) => named(message.query.clone(), name),
         Target::Header(name) => headers(name).map(str::to_string).collect(),
         Target::FormParam(name) => match media_type(message).as_str() {
             "application/x-www-form-urlencoded" => named(gw_kit::form_params(message), name),

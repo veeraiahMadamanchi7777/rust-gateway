@@ -2,7 +2,7 @@
 //! variable its element names, or from its default location.
 
 use gw_core::{MessageContext, Variables};
-use gw_kit::{form, form_param};
+use gw_kit::form_param;
 
 fn present(value: Option<String>) -> Option<String> {
     value
@@ -10,11 +10,9 @@ fn present(value: Option<String>) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-/// A query parameter, percent-decoded.
+/// A query parameter; the listener has decoded it.
 fn query_param(ctx: &MessageContext, name: &str) -> Option<String> {
-    let raw = ctx.request.query_param(name)?;
-    let decoded = form::decode(&format!("v={raw}")).into_iter().next();
-    decoded.map(|(_, value)| value)
+    ctx.request.query_param(name).map(str::to_string)
 }
 
 /// The value of a flow variable named in the policy. Query and form

@@ -170,8 +170,6 @@ Runtime
 - No 408 for a slow client request; no 504 and Apigee's three retries for a connect
   timeout behind a load balancer.
 - The client IP of a chained call is the original client's.
-- Query parameter values reach policies percent-encoded (`request.queryparam.*`, in
-  `gw-runtime/src/listener/convert.rs`); RegularExpressionProtection decodes them itself.
 - Indexed message variables are read only: writing `request.queryparam.type.2` sets a
   query parameter named `type.2`. `request.header.h` still gives the whole first header
   line, not the text up to the first comma the variables reference describes.

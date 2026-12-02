@@ -30,13 +30,6 @@ fn nth(pairs: &[(String, String)], name: &str, n: usize) -> Option<String> {
     named.nth(n - 1).map(|(_, v)| v.clone())
 }
 
-/// A query parameter value as the client meant it: the listener keeps
-/// it percent-encoded.
-fn decoded(value: String) -> String {
-    let pairs = form::decode(&format!("v={value}"));
-    pairs.into_iter().next().map_or(value, |(_, v)| v)
-}
-
 impl Part {
     pub fn parse(element: &str, name: &str) -> Part {
         let (base, n) = indexed(name);
@@ -80,7 +73,7 @@ impl Part {
                     .or_else(|| Some(request?.path.clone()))
                     .filter(|_| request.is_some())
             }
-            Part::Query(name, n) => nth(&request?.query, name, *n).map(decoded),
+            Part::Query(name, n) => nth(&request?.query, name, *n),
             Part::Form(name, n) => nth(&form::read(input.form()?), name, *n),
             Part::Header(name, n) => {
                 let values = message.headers.get_all(name);

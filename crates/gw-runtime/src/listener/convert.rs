@@ -9,13 +9,10 @@ use http::request::Parts;
 use hyper::Response;
 use std::net::SocketAddr;
 
+/// Query parameters decoded once, here: policies read them as the client
+/// meant them (`reference/variables-reference`, `request.queryparam.*`).
 fn query(raw: Option<&str>) -> Vec<(String, String)> {
-    let pairs = raw.unwrap_or_default().split('&').filter(|p| !p.is_empty());
-    let split = |pair: &str| {
-        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-        (name.to_string(), value.to_string())
-    };
-    pairs.map(split).collect()
+    gw_core::url_code::decode_pairs(raw.unwrap_or_default())
 }
 
 /// The request without its body.

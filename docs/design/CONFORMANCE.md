@@ -289,6 +289,7 @@ File: `message_logging.feature`.
 | `request.queryparams.names.string`; `headers.*` and `formparams.*` `count`, `names`, `names.string` | covered, @assumed (a repeated name listed once): `multi_valued_variables.feature` |
 | `request.formparam.f`, `.N`, `.values.count`, read from a form body | covered, @assumed (indexing as for query parameters): `multi_valued_variables.feature` |
 | Writing an indexed variable (`request.queryparam.type.1`) | not-supported |
+| A query parameter is read decoded (`request.queryparam.*`, ExtractVariables, RegularExpressionProtection, OAuthV2); `request.uri` and the target's query string encode it again | covered, @assumed: `query_parameters.feature` |
 
 ## Endpoint transport properties (`reference/endpoint-properties-reference`)
 
