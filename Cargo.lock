@@ -1372,6 +1372,7 @@ dependencies = [
  "gw-control",
  "gw-core",
  "gw-domain",
+ "gw-import",
  "gw-kit",
  "gw-mgmt",
  "gw-policies",
@@ -1508,6 +1509,7 @@ dependencies = [
  "gw-bundle",
  "gw-core",
  "gw-domain",
+ "gw-import",
  "gw-kit",
  "gw-policies",
  "gw-runtime",
@@ -1596,6 +1598,16 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.21",
  "uuid",
+]
+
+[[package]]
+name = "gw-import"
+version = "0.1.0"
+dependencies = [
+ "gw-bundle",
+ "gw-core",
+ "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]

@@ -29,6 +29,7 @@ gw-bundle.workspace = true
 gw-core.workspace = true
 gw-store.workspace = true
 gw-kit.workspace = true
+gw-import.workspace = true
 gw-control = { path = "../gw-control" }
 gw-mgmt = { path = "../gw-mgmt" }
 gw-policies = { path = "../gw-policies", default-features = false }

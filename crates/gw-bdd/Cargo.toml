@@ -13,6 +13,7 @@ gw-domain.workspace = true
 gw-kit.workspace = true
 gateway = { path = "../gateway" }
 gw-bundle.workspace = true
+gw-import.workspace = true
 gw-core.workspace = true
 gw-store.workspace = true
 gw-testkit.workspace = true

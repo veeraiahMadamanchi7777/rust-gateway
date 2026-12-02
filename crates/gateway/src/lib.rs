@@ -8,6 +8,7 @@ pub mod config;
 pub mod convert;
 pub mod deploy;
 pub mod entity_feed;
+pub mod import;
 pub mod instance;
 pub mod kvm_feed;
 pub mod migrate;

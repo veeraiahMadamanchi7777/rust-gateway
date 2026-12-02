@@ -51,6 +51,8 @@ pub struct GatewayWorld {
     /// the scenario wrote.
     pub applied: Option<Result<gateway::apply::Applied, String>>,
     pub config_dir: Option<tempfile::TempDir>,
+    /// The export of an import scenario and what the import wrote.
+    pub import: crate::steps::import::ImportRun,
     /// Things a step started that must live as long as the scenario.
     kept: Vec<Box<dyn std::any::Any + Send>>,
     /// The test CA and TLS backend of a TLS scenario.

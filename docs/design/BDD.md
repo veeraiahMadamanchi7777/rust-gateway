@@ -334,6 +334,21 @@ is left out where `redis-server` is not installed)
 - `Then the migration report mentions "<text>"`
 - `Then the migrate-check exit code is <n>`
 
+**Import** (`steps/import.rs`, `steps/import_files.rs`; `rust-gateway import` in-process, into a
+temporary output directory)
+
+- `Given this generic export:` + docstring (YAML or JSON)
+- `When I import it`
+- `Then the import report lists "<object>" as "<translated | approximated | not translated>"`
+  (the object as the report names it, without backquotes: `plugin cors (global)`)
+- `Then the import report mentions "<text>"` / `does not mention "<text>"`
+- `Then the import exit code is <n>` / `Then the import fails` (the export could not be read)
+- `Then every imported bundle passes migrate-check` (each bundle, exit code 0)
+- `Then the imported file "<path under the output directory>" contains "<text>"`
+- `Then no imported bundle contains "<text>"` (secrets stay in `config/`)
+- `When I deploy the import to "<env>"` (also `Given the import is deployed ...`): the shared
+  flows, then `apply` of `config/`, then the proxies
+
 A `Scenario Outline` cannot hold XML in a docstring (`<Name>` is read as a placeholder); write
 plain scenarios instead.
 

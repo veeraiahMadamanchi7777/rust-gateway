@@ -1,0 +1,17 @@
+[package]
+name = "gw-import"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Translates another gateway's export into Apigee bundles, config files and a report."
+
+[lints]
+workspace = true
+
+[dependencies]
+gw-core.workspace = true
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml_ng = "0.10"
+
+[dev-dependencies]
+gw-bundle.workspace = true

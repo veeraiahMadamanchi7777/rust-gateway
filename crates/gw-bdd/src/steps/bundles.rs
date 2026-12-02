@@ -63,7 +63,7 @@ async fn config_is_applied(world: &mut GatewayWorld, path: String) {
 }
 
 #[then("the deployment succeeds")]
-fn deployment_succeeds(world: &mut GatewayWorld) {
+pub fn deployment_succeeds(world: &mut GatewayWorld) {
     let outcome = world.deployment.as_ref().expect("nothing was deployed");
     if let Err(reason) = outcome {
         panic!("the deployment was refused: {reason}");
