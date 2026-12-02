@@ -1,4 +1,4 @@
-//! The gateway's policies, one per file, grouped by category. Each category
+//! The gateway's policies, one per module, grouped by category. Each category
 //! exposes `register(&mut PolicyRegistry)`.
 
 pub mod extension;

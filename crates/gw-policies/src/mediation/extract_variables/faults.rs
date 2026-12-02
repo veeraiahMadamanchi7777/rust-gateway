@@ -1,3 +1,4 @@
+use gw_core::ConfigError;
 use gw_kit::FaultSpec;
 
 pub const EXECUTION_FAILED: FaultSpec = FaultSpec::from_code(
@@ -40,3 +41,9 @@ pub const UNABLE_TO_CAST: FaultSpec = FaultSpec::from_code(
 /// return, so that they need no access to the context. `raise` sets
 /// `extractvariables.<policy>.failed`.
 pub type Failure = gw_kit::Refusal;
+
+/// A refusal carrying the name Apigee gives the deployment error, such as
+/// `NothingToExtract`, followed by what is wrong.
+pub fn deploy_error(policy: &str, name: &str, problem: &str) -> ConfigError {
+    ConfigError::new(policy, format!("{name}: {problem}"))
+}

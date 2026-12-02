@@ -1,4 +1,4 @@
-use super::deploy_error::deploy_error;
+use super::faults::deploy_error;
 use super::faults::{Failure, EXECUTION_FAILED, INVALID_JSON_PATH};
 use super::var_type::VarType;
 use gw_core::{ConfigError, Value, Variables};

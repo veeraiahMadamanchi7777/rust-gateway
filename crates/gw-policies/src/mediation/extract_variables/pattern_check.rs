@@ -1,4 +1,4 @@
-use super::deploy_error::deploy_error;
+use super::faults::deploy_error;
 use gw_core::{ConfigError, Element};
 use gw_kit::{PatternExtractor, PatternStyle};
 

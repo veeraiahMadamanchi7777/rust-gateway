@@ -3,8 +3,8 @@
 //! and `RequestInfo`.
 
 use crate::context::MessageContext;
-use crate::flow_signals::SKIP_TO_RESPONSE;
 use crate::read_only::is_read_only;
+use crate::read_only::SKIP_TO_RESPONSE;
 use crate::value::{Value, Variables};
 use crate::variables::message_variable;
 

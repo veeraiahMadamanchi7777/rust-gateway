@@ -1,7 +1,6 @@
 //! ExtractVariables: copy parts of a message or variable into flow
 //! variables, by `{name}` patterns, JSONPath or XPath.
 
-mod deploy_error;
 mod faults;
 mod json;
 mod part_value;
@@ -47,11 +46,7 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     if policy.extractions.is_empty() && policy.json.is_empty() && policy.xml.is_none() {
         let problem = "the policy has no URIPath, QueryParam, Header, FormParam, Variable, \
                        JSONPayload or XMLPayload element";
-        return Err(deploy_error::deploy_error(
-            &def.name,
-            "NothingToExtract",
-            problem,
-        ));
+        return Err(faults::deploy_error(&def.name, "NothingToExtract", problem));
     }
     Ok(Arc::new(policy))
 }

@@ -19,7 +19,7 @@ const NAMES: [&str; 15] = [
     "target.name",
     "current.flow.name",
     "current.flow.description",
-    crate::flow_signals::SKIP_TO_RESPONSE,
+    SKIP_TO_RESPONSE,
 ];
 
 /// Families that are read only as a whole.
@@ -41,3 +41,10 @@ impl fmt::Display for ReadOnlyVariable {
 }
 
 impl std::error::Error for ReadOnlyVariable {}
+
+/// Reads true once a policy has called `MessageContext::respond_now`
+/// (a ResponseCache hit, a CORS preflight answer); the runtime then skips
+/// the rest of the request flow and the target, and continues with the
+/// response flow. A policy's own code may also set it to true with
+/// `ctx.set`; a bundle cannot (`gw_core::is_read_only`).
+pub const SKIP_TO_RESPONSE: &str = "gateway.skip_to_response";

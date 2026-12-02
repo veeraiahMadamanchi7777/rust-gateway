@@ -1,7 +1,7 @@
 //! Puts the periodic version check behind the change feed, as the
 //! configuration asks (`version_check_seconds`).
 
-use crate::config::GatewayConfig;
+use super::GatewayConfig;
 use gw_control::VersionCheck;
 use gw_core::ports::{ChangeStream, EntityStore};
 use std::sync::Arc;

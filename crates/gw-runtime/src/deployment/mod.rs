@@ -7,6 +7,7 @@ mod env_settings;
 mod policies;
 pub mod proxy_properties;
 mod rebuild;
+mod shared_flows;
 
 pub use builder::{DeploymentBuilder, Ports};
 pub use rebuild::Rebuild;

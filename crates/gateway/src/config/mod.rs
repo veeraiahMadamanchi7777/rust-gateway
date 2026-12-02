@@ -1,5 +1,7 @@
 //! The gateway's YAML configuration file (see examples/config/gateway.yaml).
 
+mod version_check;
+
 use gw_store::StoreConfig;
 use serde::Deserialize;
 use std::net::SocketAddr;

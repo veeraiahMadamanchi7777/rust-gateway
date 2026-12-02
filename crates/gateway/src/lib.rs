@@ -15,7 +15,6 @@ pub mod observability;
 mod package;
 pub mod policy_ports;
 pub mod progress;
-mod safety_net;
 pub mod validate;
 pub mod wiring;
 

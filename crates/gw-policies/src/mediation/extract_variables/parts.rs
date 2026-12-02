@@ -1,4 +1,4 @@
-use super::deploy_error::deploy_error;
+use super::faults::deploy_error;
 use super::faults::Failure;
 use super::part_value::Part;
 use super::pattern_check;

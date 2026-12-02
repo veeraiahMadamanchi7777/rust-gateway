@@ -121,8 +121,11 @@ two a test may replace, the clock and the HTTP client.
 
 ## Project rules that shape the code
 
-- No source file over 200 lines, no function over 40 (`scripts/check-sizes.sh`). This is
-  why types are sometimes spread over several files: search for `impl TypeName`.
+- No source file over 200 lines, no function over 40 (`scripts/check-sizes.sh`). A type
+  that outgrows one file gets a module directory, and every `impl` of it lives in that
+  directory (`gateway/src/config/`, `gw-runtime/src/deployment/`).
+- One policy per module (a file or a directory), not per file: OAuthV2, JWT and JavaScript
+  are directories. A directory over about 12 files gets subfolders by concept.
 - Scenario first; Apigee's documentation, not the code, is the source of expected values.
 - Apigee bundles are never edited to suit the gateway ([MIGRATION.md](MIGRATION.md)).
 
