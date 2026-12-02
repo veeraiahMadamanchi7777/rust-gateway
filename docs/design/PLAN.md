@@ -110,6 +110,20 @@ which matters only if the management API should run without the data plane.
 | B5 | Transport properties, one commit each: `compression.algorithm`, `supports.http11`, `allow.*.without.content.length`, `ignore.allow.header.for.405`, `HTTPHeader.*`, the query charset | `gw-runtime/src/target/properties.rs` and the listener | `reference/endpoint-properties-reference`; the table in CONFORMANCE.md lists them |
 | B7 | Version check covers consumer records (or the consumer cache has a shorter safety TTL); R5.4 may already have done this | `gw-control/src/version_check.rs`, `gw-domain/src/entity_cache` | gateway-only; decide the cost first: listing every key record every 30 s is expensive |
 
+B7, options and their cost (not built). Today `VersionCheck` lists 3 organization kinds
+and 6 environment kinds every 30 s; the consumer records (key index, apps, developers,
+API products) are not checked, so a change the feed lost is served from the consumer
+cache for up to its TTL (180 s by default).
+
+| Option | Staleness bound | Cost per instance | Change |
+|---|---|---|---|
+| 1. Shorter consumer-cache TTL (`entity_cache_seconds`, e.g. 30) | the TTL | one store read per key/app/developer/product on every miss: with 30 s about six times today's reads for hot keys; nothing for cold ones | configuration only |
+| 2. List the consumer kinds in `VersionCheck` | 30 s | every key, app, developer and product record read every 30 s: 100 000 keys is 100 000 reads (Redis: `SCAN` plus `MGET`) per instance per interval | `gw-control` only |
+| 3. A change counter per organization and kind, bumped on every write; `VersionCheck` reads four counters and on a difference empties the consumer cache | 30 s | one `INCR` per write; four reads per interval | a new `EntityStore` method in `gw-core` and its three adapters in `gw-store` |
+
+Recommended: 3, with 1 as a stopgap until then. R5.4 (one list of what each kind feeds)
+does not change this.
+
 Prompt: `Phase B of docs/design/PLAN.md, items B1 to B6 in order. B2: first list every
 existing scenario and test that would change and stop for my answer before changing code.
 B7: report the options and their cost only; build nothing.`
