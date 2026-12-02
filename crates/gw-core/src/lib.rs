@@ -12,6 +12,7 @@ pub mod fault;
 pub mod headers;
 pub mod local_state;
 pub mod message;
+pub mod message_parts;
 pub mod observer;
 pub mod policy;
 pub mod ports;
@@ -19,6 +20,7 @@ pub mod read_only;
 pub mod registry;
 pub mod request_info;
 pub mod services;
+pub mod url_code;
 pub mod value;
 pub mod variables;
 

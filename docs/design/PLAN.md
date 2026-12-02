@@ -129,7 +129,6 @@ for it).
 
 | # | Item | Where | Notes |
 |---|---|---|---|
-| B1 | Indexed and multi-valued header variables: `request.header.h.2`, `.values`, `.values.count`, `.values.string`; the same for `queryparam` and `formparam` counts | `crates/gw-core/src/variables.rs` (shared crate) | `reference/variables-reference` |
 | B2 | Query parameter values decoded before policies read them | `crates/gw-runtime/src/listener/convert.rs` | Touches every policy that reads `request.queryparam.*`; RegularExpressionProtection decodes them itself today and must stop. Expect existing scenarios to move: report each before changing anything. |
 | B3 | 408 for a slow client request; 504 for a connect or I/O timeout, and the retries behind a load balancer | `gw-runtime/src/listener/accept.rs`, `target/{send,faults}.rs`, `target/balancer` | `reference/endpoint-properties-reference`, `api-platform/deploy/load-balancing-across-backend-servers` |
 | B4 | Environment resource files read by the runtime (`jsc://`, `properties` and other types at environment and organization scope, with Apigee's precedence: proxy, environment, organization) | `gw-control` loader, `gw-runtime/src/deployment`, the policies' `Resources` | `api-platform/develop/resource-files` |

@@ -172,8 +172,9 @@ Runtime
 - The client IP of a chained call is the original client's.
 - Query parameter values reach policies percent-encoded (`request.queryparam.*`, in
   `gw-runtime/src/listener/convert.rs`); RegularExpressionProtection decodes them itself.
-- Indexed and multi-valued header variables (`request.header.h.2`, `.values`,
-  `.values.count`), which are `gw-core` built-ins, are not read.
+- Indexed message variables are read only: writing `request.queryparam.type.2` sets a
+  query parameter named `type.2`. `request.header.h` still gives the whole first header
+  line, not the text up to the first comma the variables reference describes.
 - Environment resource files are stored but not read by the runtime.
 - Reload, measured with the shipped wiring (`CountedLoader` around `StoreLoader`;
   `cargo run --release -p gw-control --example reload_timing -- 1000`, file stores, a
