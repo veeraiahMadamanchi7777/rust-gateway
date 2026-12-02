@@ -40,6 +40,7 @@ pub fn builder(store: Arc<MemStore>, observer: Option<Arc<dyn FlowObserver>>) ->
     let ports = Ports {
         entities: store,
         counters: Arc::new(NoCounters),
+        local: Arc::new(gw_core::LocalState::new(Arc::new(NoCounters))),
         cache: Arc::new(NoCache),
         tokens: Arc::new(NoTokens),
         clock: Arc::new(SystemClock),

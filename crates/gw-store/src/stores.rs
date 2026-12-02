@@ -13,3 +13,9 @@ pub struct Stores {
     /// OAuth tokens; they follow the records backend, not on the feed.
     pub tokens: Arc<dyn TokenStore>,
 }
+
+/// A gateway instance's own state, with its local counters in memory.
+pub fn local_state(clock: Arc<dyn gw_core::ports::Clock>) -> Arc<gw_core::LocalState> {
+    let counters = crate::memory::MemoryCounterStore::new(clock);
+    Arc::new(gw_core::LocalState::new(Arc::new(counters)))
+}

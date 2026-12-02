@@ -24,6 +24,7 @@ pub fn builder(
     let ports = Ports {
         entities: stores.entities.clone(),
         counters: stores.counters.clone(),
+        local: gw_store::local_state(wiring.clock.clone()),
         cache: stores.cache.clone(),
         tokens: stores.tokens.clone(),
         clock: wiring.clock,

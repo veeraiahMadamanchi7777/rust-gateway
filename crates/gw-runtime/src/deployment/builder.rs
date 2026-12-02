@@ -12,7 +12,7 @@ use crate::spec::{DeploymentSpec, EnvironmentSpec};
 use crate::target::{load_servers, TargetContext};
 use gw_bundle::SharedFlowBundle;
 use gw_core::ports::{CacheStore, Clock, CounterStore, EntityStore, HttpClient, TokenStore};
-use gw_core::{DeployContext, FlowObserver, MessageContext, PolicyRegistry, Services};
+use gw_core::{DeployContext, FlowObserver, LocalState, MessageContext, PolicyRegistry, Services};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 
@@ -21,6 +21,8 @@ use std::sync::{Arc, Weak};
 pub struct Ports {
     pub entities: Arc<dyn EntityStore>,
     pub counters: Arc<dyn CounterStore>,
+    /// Made once per instance; every snapshot's `Services` share it.
+    pub local: Arc<LocalState>,
     pub cache: Arc<dyn CacheStore>,
     pub tokens: Arc<dyn TokenStore>,
     pub clock: Arc<dyn Clock>,
@@ -152,6 +154,7 @@ impl DeploymentBuilder {
             environment: env.to_string(),
             entities: self.ports.entities.clone(),
             counters: self.ports.counters.clone(),
+            local: self.ports.local.clone(),
             cache: self.ports.cache.clone(),
             tokens: self.ports.tokens.clone(),
             clock: self.ports.clock.clone(),

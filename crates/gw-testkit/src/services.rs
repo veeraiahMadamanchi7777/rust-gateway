@@ -37,6 +37,7 @@ impl TestServices {
             environment: environment.to_string(),
             entities: stores.entities.clone(),
             counters: stores.counters.clone(),
+            local: gw_store::local_state(clock.clone()),
             cache: stores.cache.clone(),
             tokens: stores.tokens.clone(),
             clock: clock.clone(),

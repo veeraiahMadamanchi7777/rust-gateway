@@ -94,7 +94,7 @@ impl ResetQuota {
 /// own counters, the central store, and what is waiting to be reported.
 async fn restore(services: &Services, node: &Node, key: &str, amount: u64) -> StoreResult<()> {
     let now = services.clock.now();
-    RateWindow::restore(&node.local, key, now, Some(amount)).await?;
+    RateWindow::restore(&*node.local, key, now, Some(amount)).await?;
     RateWindow::restore(&*services.counters, key, now, Some(amount)).await?;
     if let Some(entry) = node.pending().get_mut(key) {
         let waiting = amount.min(entry.unsynced);

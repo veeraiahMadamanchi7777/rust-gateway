@@ -134,6 +134,7 @@ impl Control {
         let ports = gw_runtime::Ports {
             entities: stores.entities.clone(),
             counters: stores.counters.clone(),
+            local: gw_store::local_state(self.test.clock.clone()),
             cache: stores.cache.clone(),
             tokens: stores.tokens.clone(),
             clock: self.test.clock.clone(),

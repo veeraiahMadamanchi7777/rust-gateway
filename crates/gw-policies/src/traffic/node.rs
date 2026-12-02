@@ -1,11 +1,11 @@
 //! What the rate limiting policies keep per gateway instance: the
 //! counters of quotas that are not distributed, the unreported counts of
 //! asynchronous ones, and which Quota policies have run (for ResetQuota).
+//! It lives in the instance's `LocalState`, so it outlives snapshots.
 
 use super::quota::sync::Pending;
+use gw_core::ports::CounterStore;
 use gw_core::Services;
-use gw_kit::PerInstance;
-use gw_store::memory::MemoryCounterStore;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -20,12 +20,10 @@ pub struct QuotaInfo {
 
 pub struct Node {
     /// Counters no other instance sees, whatever store is configured.
-    pub local: MemoryCounterStore,
+    pub local: Arc<dyn CounterStore>,
     pending: Mutex<HashMap<String, Pending>>,
     quotas: Mutex<HashMap<String, QuotaInfo>>,
 }
-
-static NODES: PerInstance<Node> = PerInstance::new();
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
@@ -33,8 +31,9 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Node {
     pub fn of(services: &Services) -> Arc<Node> {
-        NODES.of(services, |services| Node {
-            local: MemoryCounterStore::new(services.clock.clone()),
+        let local = &services.local;
+        local.get(|| Node {
+            local: local.counters().clone(),
             pending: Mutex::default(),
             quotas: Mutex::default(),
         })
