@@ -92,10 +92,10 @@ keeps being reported. The same goes for the endpoint tables when the loader or
 the runtime learns something new.
 
 Write an entry as a path when the element is read in one place only: an
-element written elsewhere in the policy is then reported. MessageLogging and
-JavaScript are written as paths; the other tables still match by name, so for
-them an element read in one place is not reported where it appears elsewhere in
-the same policy. Convert a table when you next change its policy.
+element written elsewhere in the policy is then reported. Every policy table is
+written as paths; keep it that way. A plain name is still accepted by the
+matcher (it matches anywhere), but use it only for an element the policy really
+reads at any depth.
 
 ## The `compat/` bundles
 
