@@ -1465,7 +1465,7 @@ version = "0.1.0"
 dependencies = [
  "gw-core",
  "gw-expr",
- "roxmltree 0.21.2",
+ "roxmltree",
  "serde_json",
  "serde_yaml_ng",
  "thiserror 2.0.21",
@@ -1479,6 +1479,7 @@ dependencies = [
  "async-trait",
  "gw-bundle",
  "gw-core",
+ "gw-domain",
  "gw-kit",
  "gw-policies",
  "gw-runtime",
@@ -1544,8 +1545,9 @@ dependencies = [
  "jsonwebtoken",
  "pkcs8 0.11.0",
  "regex",
- "roxmltree 0.21.2",
+ "roxmltree",
  "serde_json",
+ "serde_json_path",
  "spki 0.8.1",
  "tokio",
  "x509-cert",
@@ -1593,7 +1595,7 @@ dependencies = [
  "md-5",
  "rcgen",
  "regex",
- "roxmltree 0.20.0",
+ "roxmltree",
  "rquickjs",
  "serde",
  "serde_json",
@@ -3066,12 +3068,6 @@ dependencies = [
  "untrusted",
  "windows-sys 0.52.0",
 ]
-
-[[package]]
-name = "roxmltree"
-version = "0.20.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
 name = "roxmltree"

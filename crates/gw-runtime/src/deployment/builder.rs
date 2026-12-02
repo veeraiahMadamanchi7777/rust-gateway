@@ -3,6 +3,7 @@
 use super::compile;
 use super::compiled::{CompiledProxy, CompiledStep};
 use super::policies::PolicySet;
+use super::rebuild::{kept, Rebuild};
 use super::{Deployment, Environment, ResponseHooks};
 use crate::engine::invoker::EnvInvoker;
 use crate::error::DeployError;
@@ -73,8 +74,19 @@ impl DeploymentBuilder {
         org: &str,
         spec: &EnvironmentSpec,
     ) -> Result<Arc<Environment>, DeployError> {
-        let servers = load_servers(self.ports.entities.as_ref(), org, &spec.name).await?;
+        self.assemble(org, spec, None).await
+    }
+
+    /// The one place an `Environment` is put together. With `reuse`, a
+    /// proxy that the change did not touch keeps its compiled form.
+    pub(super) async fn assemble(
+        &self,
+        org: &str,
+        spec: &EnvironmentSpec,
+        reuse: Option<(&Environment, &Rebuild)>,
+    ) -> Result<Arc<Environment>, DeployError> {
         let entities = self.ports.entities.as_ref();
+        let servers = load_servers(entities, org, &spec.name).await?;
         let tls = gw_domain::entities::TlsStores::load(entities, org, &spec.name).await;
         let tls = Arc::new(tls.map_err(|e| DeployError::Store(e.to_string()))?);
         let ssl_enforce = super::env_settings::ssl_enforce(entities, org, &spec.name).await?;
@@ -85,7 +97,11 @@ impl DeploymentBuilder {
         };
         let mut proxies = Vec::new();
         for proxy in &spec.proxies {
-            proxies.push(Arc::new(self.proxy(org, &spec.name, proxy, &targets)?));
+            let old = reuse.and_then(|(before, scope)| kept(before, scope, &spec.name, proxy));
+            proxies.push(match old {
+                Some(old) => old,
+                None => Arc::new(self.proxy(org, &spec.name, proxy, &targets)?),
+            });
         }
         let mut shared_flows = BTreeMap::new();
         for bundle in &spec.shared_flows {

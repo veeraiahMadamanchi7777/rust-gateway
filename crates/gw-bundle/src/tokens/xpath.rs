@@ -1,4 +1,4 @@
-//! The XPath subset `config.json` rules are written in: an absolute
+//! The TokenPath subset `config.json` rules are written in: an absolute
 //! path of element names, each optionally narrowed by `[@attr='value']`
 //! or a 1-based `[n]`, optionally ending in `@attr` (an attribute) or
 //! `text()`. Anything else is refused by name rather than guessed at.
@@ -19,7 +19,7 @@ struct Step {
 
 /// A parsed path: the elements to reach and what of them to set.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct XPath {
+pub struct TokenPath {
     steps: Vec<Step>,
     /// The attribute to set; `None` sets the element's text.
     attribute: Option<String>,
@@ -65,8 +65,8 @@ fn step(text: &str, whole: &str) -> Result<Step, String> {
     }
 }
 
-impl XPath {
-    pub fn parse(text: &str) -> Result<XPath, String> {
+impl TokenPath {
+    pub fn parse(text: &str) -> Result<TokenPath, String> {
         let path = text.trim();
         let relative = || format!("xpath `{text}` must be absolute (start with one `/`)");
         let body = path
@@ -87,7 +87,7 @@ impl XPath {
         let steps = steps?;
         match steps.is_empty() {
             true => Err(format!("xpath `{text}` names no element")),
-            false => Ok(XPath { steps, attribute }),
+            false => Ok(TokenPath { steps, attribute }),
         }
     }
 

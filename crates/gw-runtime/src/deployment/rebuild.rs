@@ -7,7 +7,6 @@ use super::{Deployment, Environment};
 use crate::error::DeployError;
 use crate::router::Router;
 use crate::spec::{DeploymentSpec, EnvironmentSpec};
-use crate::target::{load_servers, TargetContext};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -64,9 +63,18 @@ impl Rebuild {
     }
 }
 
-fn kept(previous: &Environment, name: &str, revision: &str) -> Option<Arc<CompiledProxy>> {
+/// The compiled form of `proxy` in `previous`, when `scope` leaves it.
+pub(super) fn kept(
+    previous: &Environment,
+    scope: &Rebuild,
+    env: &str,
+    proxy: &gw_bundle::ApiProxy,
+) -> Option<Arc<CompiledProxy>> {
+    if scope.proxy(env, &proxy.name) {
+        return None;
+    }
     let found = previous.proxies.iter();
-    let mut found = found.filter(|p| p.name == name && p.revision == revision);
+    let mut found = found.filter(|p| p.name == proxy.name && p.revision == proxy.revision);
     found.next().cloned()
 }
 
@@ -107,41 +115,6 @@ impl DeploymentBuilder {
         before: &Environment,
         scope: &Rebuild,
     ) -> Result<Arc<Environment>, DeployError> {
-        let entities = self.ports.entities.as_ref();
-        let servers = load_servers(entities, org, &spec.name).await?;
-        let tls = gw_domain::entities::TlsStores::load(entities, org, &spec.name).await;
-        let tls = Arc::new(tls.map_err(|e| DeployError::Store(e.to_string()))?);
-        let ssl_enforce = super::env_settings::ssl_enforce(entities, org, &spec.name).await?;
-        let targets = TargetContext {
-            servers: &servers,
-            http: self.ports.http.clone(),
-            tls: tls.clone(),
-        };
-        let mut proxies = Vec::new();
-        for proxy in &spec.proxies {
-            let reuse = !scope.proxy(&spec.name, &proxy.name);
-            let old = kept(before, &proxy.name, &proxy.revision).filter(|_| reuse);
-            proxies.push(match old {
-                Some(old) => old,
-                None => Arc::new(self.proxy(org, &spec.name, proxy, &targets)?),
-            });
-        }
-        let mut shared_flows = BTreeMap::new();
-        for bundle in &spec.shared_flows {
-            let flow = self.shared_flow(org, &spec.name, bundle)?;
-            shared_flows.insert(bundle.name.clone(), flow);
-        }
-        Ok(Arc::new_cyclic(|env| Environment {
-            organization: org.to_string(),
-            name: spec.name.clone(),
-            services: Arc::new(self.services(org, &spec.name, env.clone())),
-            proxies,
-            shared_flows,
-            hooks: spec.flow_hooks.clone(),
-            observer: self.observer.clone(),
-            response_hooks: self.response_hooks.clone(),
-            tls,
-            ssl_enforce,
-        }))
+        self.assemble(org, spec, Some((before, scope))).await
     }
 }

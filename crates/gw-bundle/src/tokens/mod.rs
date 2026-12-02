@@ -15,7 +15,7 @@
 
 mod xpath;
 
-pub use xpath::XPath;
+pub use xpath::TokenPath;
 
 use crate::element::{ElementSource, XmlSource};
 use crate::source::RawBundle;
@@ -56,7 +56,7 @@ fn rewrite(
             Value::Null => return Err(format!("{file}: the token `{path}` has no `value`")),
             other => other.to_string(),
         };
-        match XPath::parse(path)?.set(&mut root, &value) {
+        match TokenPath::parse(path)?.set(&mut root, &value) {
             0 => report
                 .unmatched
                 .push(format!("{file}: `{path}` matched nothing")),

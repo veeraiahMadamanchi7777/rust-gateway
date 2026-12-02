@@ -20,7 +20,7 @@ async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 serde_json_path = "0.7"
-roxmltree = "0.20"
+roxmltree = "0.21"
 base64 = "0.22"
 regex.workspace = true
 hmac = "0.12"
