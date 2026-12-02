@@ -163,7 +163,7 @@ An investigation, not a build; it needs a quiet machine, so a local run suits it
 measured is in `benches/README.md` ("The API-key slowdown ... parked"): about 11% fewer
 requests per second on pass-through between `8900fbb` and `9e7634e`, cause unknown.
 
-1. Reproduce with `benches/fixed-rate/alternate.sh` ( ten alternating rounds, pinned cores).
+1. Reproduce with `benches/fixed-rate/alternate.sh` (ten alternating rounds, pinned cores).
 2. The experiment not yet tried: `9e7634e` with no observer and no store wrappers at all,
    to tell the code's cost from code-layout effects.
 3. Bisect the commits between the two with the same script.
