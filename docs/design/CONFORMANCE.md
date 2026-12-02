@@ -314,7 +314,8 @@ Scenarios are in `crates/gw-runtime/tests/features/`.
 | `allow.tls.session.resumption` (default true) | covered: `target_tls_validation.feature` |
 | `use.proxy.host.header.with.target.uri` (default true) | covered: `request_headers.feature` |
 | `use.proxy`, `use.proxy.tunneling` (hybrid's forward proxy, which the gateway does not have) | accepted without effect |
-| `allow.post.without.content.length`, `allow.put.without.content.length`, `ignore.allow.header.for.405`, `supports.http11`, `compression.algorithm` (target) | not-supported (reported by `migrate-check`) |
+| `ignore.allow.header.for.405`: a backend's 405 reaches the client as 405, or 502 when false | covered: `status_405.feature` |
+| `allow.post.without.content.length`, `allow.put.without.content.length`, `supports.http11`, `compression.algorithm` (target) | not-supported (reported by `migrate-check`) |
 | `X-Forwarded-For` (default false) | covered: `request_headers.feature` (the client's address, `@assumed`) |
 | `compression.algorithm`, `HTTPHeader.allowDuplicates`, `HTTPHeader.multiValued`, `request.queryparams.ignore.content.type.charset` (proxy) | not-supported (reported by `migrate-check`) |
 | `X-Apigee-*` request headers removed | covered: `request_headers.feature` |

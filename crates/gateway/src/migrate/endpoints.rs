@@ -115,6 +115,7 @@ const TARGET_PROPERTIES: &[&str] = &[
     "response.payload.parse.limit",
     "allow.tls.session.resumption",
     "use.proxy.host.header.with.target.uri",
+    "ignore.allow.header.for.405",
     // Hybrid's forward proxy: there is none here.
     "use.proxy",
     "use.proxy.tunneling",

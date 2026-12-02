@@ -153,11 +153,14 @@ impl HttpTarget {
         if self.properties.success.contains(status) {
             return Ok(());
         }
+        if status == 405 && !self.properties.pass_405 {
+            ctx.response.status = 502;
+        }
         if let Some(body) = call.bodies.response.take() {
             let read = read_all(body, self.properties.response_limit).await;
             ctx.response.body = read.map_err(of_io)?;
         }
-        let mut fault = error_response(status);
+        let mut fault = error_response(ctx.response.status);
         fault.response = Some(Box::new(ctx.response.clone()));
         Err(fault)
     }

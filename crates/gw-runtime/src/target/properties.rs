@@ -52,6 +52,9 @@ pub struct TargetProperties {
     /// `use.proxy.host.header.with.target.uri`: the Host header names
     /// the target; when false the client's Host header is sent on.
     pub target_host_header: bool,
+    /// `ignore.allow.header.for.405`: a backend's 405 reaches the client
+    /// as 405; when false, as 502.
+    pub pass_405: bool,
 }
 
 struct Reader<'a>(Option<&'a Element>);
@@ -93,6 +96,7 @@ impl TargetProperties {
             response_limit: crate::limits::DEFAULT_LIMIT,
             tls_resumption: true,
             target_host_header: true,
+            pass_405: true,
         }
     }
 
@@ -113,6 +117,7 @@ impl TargetProperties {
             response_limit: parse_limit(limit, read.get(limit))?,
             tls_resumption: flag(read.get("allow.tls.session.resumption"), true),
             target_host_header: flag(read.get("use.proxy.host.header.with.target.uri"), true),
+            pass_405: flag(read.get("ignore.allow.header.for.405"), true),
         })
     }
 }
