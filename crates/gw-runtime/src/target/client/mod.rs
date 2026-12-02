@@ -15,6 +15,7 @@ use gw_core::ports::{
 use gw_core::Message;
 use http_body_util::{BodyExt, Limited};
 use hyper::body::Incoming;
+use hyper_util::client::legacy::connect::HttpInfo;
 use profile::Pooled;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -81,16 +82,23 @@ async fn receive(
 ) -> Result<Answer, HttpError> {
     let (parts, body) = response.into_parts();
     let mut message = head(&parts);
+    let info = parts.extensions.get::<HttpInfo>();
+    let peer = info.map(HttpInfo::remote_addr);
     if stream {
         let body: BodyStream = Box::new(IncomingReader(body));
         let body = Some(body);
-        return Ok(Answer { message, body });
+        return Ok(Answer {
+            message,
+            body,
+            peer,
+        });
     }
     let collected = Limited::new(body, limit).collect().await;
     message.body = collected.map_err(errors::of_body)?.to_bytes().to_vec();
     Ok(Answer {
         message,
         body: None,
+        peer,
     })
 }
 

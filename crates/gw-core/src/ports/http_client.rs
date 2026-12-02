@@ -45,6 +45,7 @@ pub trait HttpClient: Send + Sync {
         Ok(Answer {
             message,
             body: None,
+            peer: None,
         })
     }
 }

@@ -16,7 +16,7 @@ use std::time::Duration;
 const NOT_SET: &str = "(not set)";
 
 /// Record field and the flow variable it is read from.
-const DIMENSIONS: [(&str, &str); 14] = [
+const DIMENSIONS: [(&str, &str); 15] = [
     ("organization", "organization.name"),
     ("environment", "environment.name"),
     ("apiproxy", "apiproxy.name"),
@@ -30,6 +30,7 @@ const DIMENSIONS: [(&str, &str); 14] = [
     ("client_id", "client_id"),
     ("target", "target.name"),
     ("target_url", "target.url"),
+    ("target_ip", "target.ip"),
     ("client_ip", "client.ip"),
 ];
 

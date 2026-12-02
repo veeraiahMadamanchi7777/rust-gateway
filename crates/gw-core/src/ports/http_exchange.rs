@@ -77,6 +77,8 @@ pub struct Answer {
     pub message: Message,
     /// The response body when it was asked for as a stream.
     pub body: Option<BodyStream>,
+    /// The address the answer came from, when the client knows it.
+    pub peer: Option<std::net::SocketAddr>,
 }
 
 impl HttpError {

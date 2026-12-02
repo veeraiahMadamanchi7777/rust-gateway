@@ -175,7 +175,7 @@ Prompts: `Phase C-traffic of docs/design/PLAN.md, items C1 to C5 in order.` and
 | D3 | Debug session `filter` | `gw-mgmt/src/resources/debug_*.rs` | `organizations.environments.apis.revisions.debugsessions` |
 | D4 | Aliases: `selfsignedcert`, encrypted PEM keys, then `pkcs12` | `gw-mgmt/src/resources/alias_*.rs` | `rcgen` is already a dependency; pkcs12 needs a new one without OpenSSL |
 | D5 | `apply`: the config plugin's `create` / `update` / `delete` / `sync` options | `crates/gateway/src/apply/` | the plugin's README |
-| D6 | Analytics: target host, IP and response code; response time from the client's first byte | `gw-runtime/src/observe/` | `api-platform/analytics/analytics-reference` |
+| D6 | Analytics: target host and response code; response time from the client's first byte (`target_ip` is done: `Answer::peer`, `target.ip`) | `gw-runtime/src/observe/` | `api-platform/analytics/analytics-reference` |
 | D8 | `ci/docker-k8s-scaling`: merge it, keeping `main`'s Dockerfile and moving the branch's compose, Kubernetes and workflow files to the config path `/etc/rust-gateway/` | repository root | a decision, then a merge |
 
 Prompt: `Phase D of docs/design/PLAN.md, items D1 to D6 in order; D8: <your

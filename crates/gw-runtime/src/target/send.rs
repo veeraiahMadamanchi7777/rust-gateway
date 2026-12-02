@@ -139,6 +139,9 @@ impl HttpTarget {
     async fn accept(&self, call: Call<'_>, answer: Answer) -> Result<(), Fault> {
         crate::engine::request_limits::check_response(&answer.message)?;
         let (ctx, mut response) = (call.ctx, answer.message);
+        if let Some(peer) = answer.peer {
+            ctx.set("target.ip", peer.ip().to_string());
+        }
         keep_only(&mut response, |name| {
             self.properties.response_headers.keeps(name)
         });

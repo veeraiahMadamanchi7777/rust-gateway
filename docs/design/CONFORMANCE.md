@@ -1082,7 +1082,8 @@ request, with Apigee's dimension and metric names. Scenarios are in
 | Metrics `total_response_time`, `target_response_time`, `request_processing_latency`, `response_processing_latency` (milliseconds) | covered (lower bounds only) |
 | `developer` (`org@@@id` form), `target_url`, `client_ip`, `request_uri`, `ax_execution_fault_flow_name` | written, not-covered |
 | `total_response_time` from the client's first byte | not-supported: measured from the first flow to the end of PostClientFlow |
-| `target_host`, `target_ip`, `target_response_code`, `target_basepath`, `target_error`, `policy_error`, `ax_cache_*`, `ax_ua_*`, `ax_resolved_client_ip`, `proxy_client_ip`, `x_apigee_mintng_*`, `access_token`, `environment group`, date dimensions | not-supported |
+| `target_ip` (from `target.ip`, the address the backend answered from; `target_ip.feature` covers the variable) | written, not-covered |
+| `target_host`, `target_response_code`, `target_basepath`, `target_error`, `policy_error`, `ax_cache_*`, `ax_ua_*`, `ax_resolved_client_ip`, `proxy_client_ip`, `x_apigee_mintng_*`, `access_token`, `environment group`, date dimensions | not-supported |
 
 ## Prometheus metrics (gateway-only)
 
