@@ -4,9 +4,11 @@
 //! HTTP Basic credentials (decoded by BasicAuthentication first).
 //! VerifyAPIKey does not check a client secret: when MuleSoft would, the
 //! difference is reported, and the secrets are imported with the apps
-//! (`config/org/importKeys.json`) for a check added by hand.
+//! (`config/org/importKeys.json`) for a check added by hand. A refused
+//! call carries the `WWW-Authenticate` header MuleSoft documents.
 
 use super::super::expr;
+use super::answer;
 use crate::prelude::*;
 
 const BASIC: &str = "httpBasicAuthenticationHeader";
@@ -40,9 +42,12 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
 /// VerifyAPIKey policy's name.
 pub fn verify(cfg: &mut Fields, out: &mut Out) -> Result<String, Skip> {
     let origin = cfg.string("credentialsOriginHasHttpBasicAuthenticationHeader");
-    let (key, secret) = match origin.as_deref().unwrap_or("customExpression") {
-        BASIC => (basic(cfg, out), true),
-        "customExpression" => expression(cfg)?,
+    let (key, secret, challenge) = match origin.as_deref().unwrap_or("customExpression") {
+        BASIC => (basic(cfg, out), true, "Basic realm=\"mule-realm\""),
+        "customExpression" => {
+            let (key, secret) = expression(cfg)?;
+            (key, secret, "Client-ID-Enforcement")
+        }
         other => return Err(Skip::because(format!("the credentials origin `{other}` is not translated"))),
     };
     if secret {
@@ -54,5 +59,8 @@ pub fn verify(cfg: &mut Fields, out: &mut Out) -> Result<String, Skip> {
     let verify = out.policy(Stage::Auth, "VerifyAPIKey", |p| {
         p.child("APIKey").attr("ref", key);
     });
-    Ok(verify.name().to_string())
+    let name = verify.name().to_string();
+    let failed = format!("verifyapikey.{name}.failed = true");
+    answer::header(out, failed, "WWW-Authenticate", challenge);
+    Ok(name)
 }

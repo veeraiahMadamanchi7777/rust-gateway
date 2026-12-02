@@ -223,6 +223,7 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
       | name      | value   |
       | client_id | unknown |
     Then the response status is 401
+    And the response header "WWW-Authenticate" is "Client-ID-Enforcement"
     When I send GET /orders/1
     Then the response status is 401
 
@@ -259,6 +260,7 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
       | name          | value                    |
       | Authorization | Basic dW5rbm93bjpzZWNyZXQ= |
     Then the response status is 401
+    And the response header "WWW-Authenticate" is 'Basic realm="mule-realm"'
 
   # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-message-logging (loggingConfiguration, itemData: message, level, firstSection, secondSection)
   @assumed @jump-mulesoft-message-logging
