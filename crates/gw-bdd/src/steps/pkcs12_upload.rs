@@ -3,7 +3,7 @@
 
 use super::mgmt_forms::{send, Body};
 use crate::GatewayWorld;
-use cucumber::when;
+use cucumber::{given, when};
 use p12_keystore::{Certificate, KeyStore, KeyStoreEntry, PrivateKey, PrivateKeyChain};
 
 fn der(pem: &str) -> Vec<u8> {
@@ -41,4 +41,15 @@ async fn upload(world: &mut GatewayWorld, path: String, name: String, password: 
         ("password".to_string(), password.into_bytes()),
     ];
     send(world, "POST", &path, Body::Parts(parts)).await;
+}
+
+/// A PKCS #12 file written among the Apigee config files, for `apply`.
+#[given(
+    regex = r#"^the Apigee config file "([^"]*)" is the PKCS #12 file of "([^"]*)" protected by "([^"]*)"$"#
+)]
+fn config_file(world: &mut GatewayWorld, path: String, name: String, password: String) {
+    let file = pkcs12(world, &name, &password);
+    let target = super::apply::config_dir(world).join(path);
+    std::fs::create_dir_all(target.parent().expect("a parent")).expect("a directory");
+    std::fs::write(target, file).expect("the file is written");
 }

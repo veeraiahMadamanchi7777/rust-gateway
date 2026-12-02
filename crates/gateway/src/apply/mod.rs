@@ -31,6 +31,7 @@
 //! the default, `update`, can be run again. Entities the gateway has no
 //! resource for (reports, spaces, ...) are listed as not applied.
 
+mod aliases;
 mod delete;
 mod env;
 mod kvms;

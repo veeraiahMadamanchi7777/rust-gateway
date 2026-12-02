@@ -1308,7 +1308,7 @@ JSONThreatProtection, AssertCondition, the management API resources without a se
 | `kvms` with entries at organization, environment and proxy scope | covered: `apply_config.feature` |
 | `targetServers`, `flowhooks` (`flowHookPoint`, or `name` as in the `edge.json` sample) | covered: `apply_config.feature` |
 | `keystores`, `aliases` (`format: keycertfile`, `certFilePath`, `keyFilePath`, `password`) and `references`, in that order | covered: `apply_config.feature`; applying twice replaces an existing alias (`@assumed`) |
-| `aliases` in the `selfsignedcert` and `pkcs12` formats | not-supported: reported by name as not applied (`apply_config.feature`, `@gateway-only`) |
+| `aliases` in the `selfsignedcert` (the entry sent as the `CertificateGenerationSpec`) and `pkcs12` (`filePath`, `password`) formats | covered: `apply_config.feature`; applying twice `@assumed` |
 | `resourcefiles` (`{name, type, file}`), `appGroups`, `appGroupApps` (grouped by AppGroup), `importAppGroupAppKeys` | covered: `apply_config.feature`; applying twice succeeds (`@assumed`) |
 | `caches` | not-supported: Apigee X has no method that creates a cache; reported by name as not applied (`apply_config.feature`, `@assumed`) |
 | `reports`, `ratePlans`, `spaces`, `apiCategories`, `apiDocs` | not-supported: listed as not applied (`apply_config.feature`) |
