@@ -1320,6 +1320,32 @@ One rule for every policy that writes a variable a bundle names (AssignMessage's
 | A `<Source>` with spaces around the name names that message | covered: `message_variables.feature` (`@assumed`) |
 | `response.*` written before the response exists is a plain variable (scope "Target response") | covered: `gw-kit/tests/request.rs` |
 
+## OASValidation (`reference/policies/oas-validation-policy`)
+
+Scenarios are in `oas_validation*.feature`; unit tests in `gw-policies/tests/validation/`.
+What the policy does not check is listed in `STATUS.md` (Known gaps, Policies).
+
+| Behaviour | Status |
+|---|---|
+| `<OASResource>oas://name.json|.yaml|.yml</OASResource>` from `resources/oas`, parsed at deployment | covered: `oas_validation.feature` |
+| `<OASResource>` as a message template (`{oas.resource.url}`) | covered: `oas_validation_faults.feature` |
+| Deployment errors `ResourceDoesNotExist`, `BadResourceURL` (not `oas://`, not JSON or YAML), `ResourceCompileFailed` (not parsable, not OpenAPI 3.0) | covered: `oas_validation.feature` |
+| A `$ref` outside the document refused at deployment | covered (assumed): `oas_validation.feature` |
+| Patterns: an invalid one in the recommended subset refused at deployment; a lookahead applied at runtime; an invalid one outside the subset detected only at runtime | covered: `oas_validation.feature`, `oas_validation_parameters.feature` (the runtime fault: assumed) |
+| Request path minus the proxy base path matched; the specification's servers base path ignored; verb matched | covered: `oas_validation_paths.feature` |
+| Concrete paths before templated ones | covered (assumed): `oas_validation_paths.feature` |
+| `fault.reason` of the page's example: `POST operation not allowed on path '/persons/13'.` | covered: `oas_validation_paths.feature`, `oas_validation_faults.feature` |
+| Required path, query, header and cookie parameters; values against type, enum, minimum/maximum, format, pattern, array items | covered: `oas_validation_parameters.feature` |
+| `<AllowUnspecifiedParameters>` `Header`, `Query`, `Cookie`: default true; false refuses parameters not in the specification | covered: `oas_validation_parameters.feature` (transport headers and apiKey names exempt: assumed) |
+| Operation-level security (apiKey in header or query, http); document-level security not enforced | covered: `oas_validation_parameters.feature` |
+| Request body: existence when required (whatever `ValidateMessageBody`); schema validated only with `ValidateMessageBody` true and Content-Type `application/json`; other types pass | covered: `oas_validation_body.feature` |
+| Schema keywords of the page's table: `$ref`, `additionalProperties` (boolean), `allOf` (ignored when `additionalProperties` is false: unit level only), `anyOf`, `oneOf`, `not`, discriminator, `enum`, exclusive bounds, `format`, `items`, min/max of every kind, `multipleOf`, `nullable`, `pattern`, `properties`, `required`, `type`, `uniqueItems` | covered: `oas_validation_body.feature`, `gw-policies/tests/validation/oas_schema.rs` |
+| Response: matched by the target path; status or `default` response; required headers present and matching; body with `ValidateMessageBody` | covered: `oas_validation_response.feature` (optional headers: assumed) |
+| `<Source>` `request` (default), `response`, `message` | covered: `oas_validation_response.feature`, `oas_validation_faults.feature` |
+| `steps.oasvalidation.Failed` 400 (request), 500 (response); `SourceMessageNotAvailable` 500; `NonMessageVariable` 500 | covered: `oas_validation_*.feature` |
+| `fault.category` `Step`, `fault.subcategory` `OASValidationFailure`, `fault.name`, `OASValidation.{policy}.failed` | covered: `oas_validation_faults.feature` |
+| `continueOnError="true"` continues the flow | covered: `oas_validation_faults.feature` |
+
 ## Not yet tabled
 
 AccessControl `<IgnoreTrueClientIPHeader>`: read and checked as a boolean; True-Client-IP

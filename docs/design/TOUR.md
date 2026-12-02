@@ -31,7 +31,7 @@ Each crate may only use the ones above it in this list.
 | `gw-domain` | The records several crates share: developers, apps, keys, products, OAuth tokens, keystores, target servers, key value maps, the control-plane records (`records/`); `repo`, the one typed read/write helper; the cache of consumer records; `SslInfo`. | `src/entities/mod.rs` (its doc comment is the map) |
 | `gw-store` | Adapters for the ports: `memory/`, `file/`, `redis/`. | `src/stores.rs` |
 | `gw-kit` | Building blocks policies share, in folders by job: `config`, `message`, `faults`, `traffic`, `crypto`, `time`, `xml`. Every name imports from the crate root. | `src/lib.rs`, then `src/config/reader.rs` |
-| `gw-policies` | The policies, by family: `traffic/`, `security/`, `mediation/`, `extension/`. `supported/` lists what each one reads. | `src/lib.rs` (`register_all`), then one small policy |
+| `gw-policies` | The policies, by family: `traffic/`, `security/`, `mediation/`, `extension/`, `validation/` (OASValidation, with its own OpenAPI schema validator). `supported/` lists what each one reads. | `src/lib.rs` (`register_all`), then one small policy |
 | `gw-runtime` | The data plane: listener, router, flow engine, targets, observers, the feed follower. | `src/engine/exchange.rs` |
 | `gw-control` | The loader that turns stored records into a deployment spec. | `src/loader/mod.rs` |
 | `gw-mgmt` | The management REST API (Apigee's paths), one file per resource, in folders by area (`developer_apps/`, `tls/`, `proxies/`, ...). | `src/resources/mod.rs` |

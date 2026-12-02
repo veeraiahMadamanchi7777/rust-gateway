@@ -72,13 +72,13 @@ scenario-first from Apigee's documentation where Apigee has the feature:
 
 | # | Gap | Needed by | Kind |
 |---|---|---|---|
-| G1 | `OASValidation` policy (request validation against an OpenAPI document) | AWS request validators, Mule APIkit validation, Kong `request-validator` | Apigee policy, documented |
+| G1 | `OASValidation` policy (request validation against an OpenAPI document) | AWS request validators, Mule APIkit validation, Kong `request-validator` | Apigee policy, documented. **Done** (`claude/oas-validation`; gaps in STATUS.md) |
 | G2 | A credential check for Basic authentication (Apigee's policy only decodes; the usual Apigee pattern is KVM lookup plus RaiseFault) | Kong `basic-auth`, Mule basic auth | emitted as a pattern, no gateway change; confirm with a scenario |
 | G3 | AWS Signature Version 4 on outbound calls | AWS Lambda and AWS service integrations | gateway-only addition (Apigee uses Google authentication instead); needs AWS credentials handling: decide first |
 | G4 | Mutual TLS client certificate checks on the listener | Kong `mtls-auth`, AWS mutual TLS custom domains | Apigee has it on environment groups; check what `tls.client.*` variables exist |
 | G5 | gRPC, WebSocket and TCP proxying | Kong stream routes, AWS WebSocket APIs | not planned; reported as not translated |
 
-G1 is worth doing first: all three kits need it.
+G1 is done: `OASValidation` validates requests and responses against an OpenAPI 3.0 document in `resources/oas` (what it does not check is listed in STATUS.md, Known gaps).
 
 ---
 
@@ -242,7 +242,7 @@ and turn each into a scenario.`
 | Order | Phase | Effort | Why here |
 |---|---|---|---|
 | 1 | K0 shared core | 4 to 6 h | everything depends on it |
-| 2 | G1 OASValidation | 4 to 6 h | all three kits need it |
+| 2 | G1 OASValidation | 4 to 6 h | all three kits need it; done |
 | 3 | K1a, K1b Kong | 8 to 12 h | declarative input, closest plugin-to-policy match, can be verified side by side |
 | 4 | K2a AWS routing, keys, JWT | 4 to 6 h | OpenAPI input, mostly mechanical |
 | 5 | K3a Flex Gateway, K3b API Manager | 6 to 8 h | policy list maps well |

@@ -97,6 +97,10 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
   ServiceCallout (`LoadBalancer`, `LocalTargetConnection`, `SSLInfo`, fire-and-forget
   without `<Response>`), MessageLogging (buffered, written by a background task; Syslog
   over TCP and TLS, file), FlowCallout, AssertCondition.
+- Validation: OASValidation against an OpenAPI 3.0 document in `resources/oas` (JSON or
+  YAML, parsed and checked at deployment): path below the base path and verb, parameters,
+  operation-level security, request and response bodies (in-crate schema validator),
+  response headers; the documented faults and fault variables. Gaps below.
 - XPath 1.0 (`gw_kit::XPath`): the full expression grammar, the `child`, `descendant`,
   `descendant-or-self`, `self` and `attribute` axes, namespace prefixes declared by the
   policy, the core function library.
@@ -226,6 +230,20 @@ Policies
   flow variables are not resolved.
 - Every `supported` table is written as element paths from the policy root, so an element
   read in one place is reported where it appears anywhere else (see `MIGRATION.md`).
+- OASValidation does not check, and lets through without saying so at runtime: bodies of
+  any content type but `application/json` (the page says so for requests; `hal+json` and
+  `x-www-form-urlencoded`, listed as supported, are therefore not validated either);
+  `additionalProperties` given as a schema; `readOnly` / `writeOnly`; the formats
+  `binary`, `byte`, `password` and any format not on the page's list; parameters described
+  by `content` instead of `schema`; object parameters in `form` style with `explode`
+  (each property its own parameter); security schemes of type `oauth2` or
+  `openIdConnect`, and `apiKey` in a cookie; response codes written as ranges (`2XX`); a
+  response status with neither an entry nor `default`; a JSON content type whose
+  `content` map has no `application/json` entry. The page says Apigee refuses to deploy a
+  specification using a feature it does not support; this gateway deploys it and ignores
+  the feature. Patterns use `fancy-regex` (Rust syntax close to ECMA 262: `\d` and `\w`
+  are Unicode-aware, and conditionals such as `(?(1)c|d)`, which the page says fail in
+  Apigee at runtime, may be applied).
 
 Management API
 
@@ -313,6 +331,18 @@ Policies
 
 - RegularExpressionProtection: the error code prefix `steps.regexprotection` and the
   statuses (400 for `ThreatDetected`, 500 otherwise).
+- OASValidation: the reasons other than the page's `POST operation not allowed on path
+  '...'.` follow the same `[ERROR - ...: []]` shape with this gateway's wording; a `$ref`
+  outside the document refuses the deployment; concrete paths match before templated ones;
+  an invalid pattern outside the recommended subset raises `Failed` when used; with
+  `<Header>false</Header>` the transport headers (`Host`, `Content-Length`, `User-Agent`,
+  `Accept-Encoding`, `Connection`, ...), `Cookie` and the headers OpenAPI 3.0 forbids as
+  parameters (`Accept`, `Content-Type`, `Authorization`) are never unspecified, and the
+  names apiKey security schemes read count as defined; an optional response header may be
+  absent; a response is matched by the path of `target.url` (the proxy path when there is no
+  target), and a named message variable by its own path; a template naming a specification
+  that does not exist raises `Failed`; the wording of `SourceMessageNotAvailable` and
+  `NonMessageVariable`.
 - KeyValueMapOperations: `KeyValueMapStoreFailed` for a map named by `<MapName>` that does
   not exist (the page documents only `UnsupportedOperationException`).
 - AccessEntity: `EntityStoreFailed` for a store failure (the reference lists no runtime
