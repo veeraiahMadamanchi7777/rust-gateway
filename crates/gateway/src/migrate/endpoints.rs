@@ -116,6 +116,7 @@ const TARGET_PROPERTIES: &[&str] = &[
     "allow.tls.session.resumption",
     "use.proxy.host.header.with.target.uri",
     "ignore.allow.header.for.405",
+    "compression.algorithm",
     "use.proxy",
     "use.proxy.tunneling",
 ];

@@ -70,8 +70,8 @@ Feature: Apigee bundles work unchanged
     And the migration report mentions "Quota/PreciseAtSecondsLevel"
     And the migrate-check exit code is 1
 
-  # The supports.http11 and compression.algorithm properties are not
-  # applied (STATUS.md).
+  # The supports.http11 and allow.post.without.content.length properties are
+  # not applied (STATUS.md).
   Scenario: An endpoint feature the gateway does not act on is named in the report
     Given this target endpoint XML:
       """
@@ -80,7 +80,7 @@ Feature: Apigee bundles work unchanged
         <HTTPTargetConnection>
           <URL>https://backend.example.com</URL>
           <Properties>
-            <Property name="compression.algorithm">gzip</Property>
+            <Property name="allow.post.without.content.length">true</Property>
             <Property name="supports.http11">false</Property>
           </Properties>
           <SSLInfo>
@@ -108,5 +108,5 @@ Feature: Apigee bundles work unchanged
     When I run migrate-check on the inline bundle
     Then the migration report lists "targets/default.xml" as "partially supported"
     And the migration report mentions "property `supports.http11`"
-    And the migration report mentions "property `compression.algorithm`"
+    And the migration report mentions "property `allow.post.without.content.length`"
     And the migrate-check exit code is 1
