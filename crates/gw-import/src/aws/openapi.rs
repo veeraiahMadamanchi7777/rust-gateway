@@ -46,6 +46,7 @@ pub fn read(index: usize, doc: &Value, cx: &mut Reading) {
         super::extensions::read(&name, &mut fields, cx);
     }
     let mut notes = vec![NO_ROUTE.to_string()];
+    notes.extend(seen.notes.iter().cloned());
     notes.extend(fields.unread_notes());
     if routes.is_empty() {
         let reason = "none of its methods could be translated, so nothing reaches it";

@@ -2,15 +2,18 @@
 //! An OpenAPI 3.0 export with the `x-amazon-apigateway-*` extensions per
 //! API (`aws apigateway get-export --export-type oas30 --parameters
 //! extensions=integrations,authorizers`, or `aws apigatewayv2
-//! export-api`), YAML or JSON, to the neutral model; the integrations and
-//! authorizers are translated by the jumps in `jumps/`.
+//! export-api`), YAML or JSON, or the definitions inside CloudFormation
+//! and SAM templates (`template.rs`), to the neutral model; the
+//! integrations and authorizers are translated by the jumps in `jumps/`.
 
+mod aws_target;
 mod cors;
 mod domains;
 mod extensions;
 mod files;
 mod gateway_responses;
 mod integration;
+mod intrinsic;
 pub mod jumps;
 mod keys;
 mod methods;
@@ -21,7 +24,12 @@ mod security;
 mod server;
 mod stage_vars;
 mod stages;
+mod template;
+mod template_props;
 mod uri;
+mod yaml;
+
+pub use yaml::parse;
 
 use crate::model::Export;
 use crate::report::{Entry, Report};
@@ -59,6 +67,10 @@ fn others(sorted: &files::Sorted, cx: &mut Reading) {
         let label = format!("file `{file}`");
         cx.report.add(Entry::not_translated(label, reason));
     }
+    for (name, reason) in &sorted.missing {
+        let label = format!("API `{name}`");
+        cx.report.add(Entry::not_translated(label, reason.clone()));
+    }
     for file in &sorted.empty {
         let label = format!("file `{file}`");
         cx.report
@@ -84,14 +96,10 @@ fn keys_and_plans(sorted: &files::Sorted, cx: &mut Reading) {
 pub fn read(files: &[(String, Value)]) -> Result<(Export, Report), String> {
     let mut cx = Reading::default();
     let sorted = files::sort(files)?;
-    if sorted.apis.is_empty() {
+    if sorted.apis.is_empty() && sorted.missing.is_empty() {
         return Err("no OpenAPI export among the files".into());
     }
-    let seen = sorted
-        .apis
-        .iter()
-        .map(|(file, doc)| server::seen(file, doc));
-    cx.apis = seen.collect();
+    cx.apis = sorted.apis.iter().map(server::seen).collect();
     for (_, doc) in &sorted.domains {
         domains::read_domains(doc, &mut cx);
     }
@@ -102,8 +110,8 @@ pub fn read(files: &[(String, Value)]) -> Result<(Export, Report), String> {
         stages::read(file, doc, &mut cx);
     }
     keys_and_plans(&sorted, &mut cx);
-    for (index, (_, doc)) in sorted.apis.iter().enumerate() {
-        openapi::read(index, doc, &mut cx);
+    for (index, found) in sorted.apis.iter().enumerate() {
+        openapi::read(index, &found.doc, &mut cx);
     }
     others(&sorted, &mut cx);
     Ok((cx.export, cx.report))

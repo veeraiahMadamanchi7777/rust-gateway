@@ -4,6 +4,7 @@
 //! APIs by id; it may change the base path and give stage variables.
 
 use super::clean;
+use super::template::Definition;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -24,6 +25,8 @@ pub(crate) struct ApiSeen {
     pub security: Value,
     /// `components.securitySchemes`.
     pub schemes: Value,
+    /// What its template says that is not read.
+    pub notes: Vec<String>,
 }
 
 impl ApiSeen {
@@ -67,18 +70,35 @@ fn name(doc: &Value, file: &str) -> String {
     }
 }
 
-/// The API of one export, before its methods are read.
-pub fn seen(file: &str, doc: &Value) -> ApiSeen {
+/// The stage a template deploys the API to: its base path is the
+/// stage's, but `/` for `$default`.
+fn staged(seen: &mut ApiSeen, stage: &str) {
+    seen.base_path = match stage {
+        "$default" => "/".into(),
+        stage => format!("/{stage}"),
+    };
+    seen.stage = Some(stage.to_string());
+}
+
+/// The API of one definition, before its methods are read.
+pub fn seen(found: &Definition) -> ApiSeen {
+    let doc = &found.doc;
     let (base_path, id, stage) = server(doc);
-    ApiSeen {
-        name: name(doc, file),
+    let named = found.name.as_deref().map(clean);
+    let mut seen = ApiSeen {
+        name: named.unwrap_or_else(|| name(doc, &found.file)),
         id,
         stage,
         base_path,
-        variables: BTreeMap::new(),
+        variables: found.variables.iter().cloned().collect(),
         security: doc["security"].clone(),
         schemes: doc["components"]["securitySchemes"].clone(),
+        notes: found.notes.clone(),
+    };
+    if let Some(stage) = &found.stage {
+        staged(&mut seen, stage);
     }
+    seen
 }
 
 /// The API a file of AWS CLI output belongs to: the one its name names,

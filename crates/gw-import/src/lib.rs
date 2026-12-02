@@ -133,7 +133,7 @@ fn read(kind: Kind, files: &[(String, String)]) -> Result<(Export, Report), Stri
     if kind == Kind::Aws {
         let docs = files
             .iter()
-            .map(|(name, text)| Ok((name.clone(), parse(text)?)));
+            .map(|(name, text)| Ok((name.clone(), aws::parse(text)?)));
         return aws::read(&docs.collect::<Result<Vec<_>, String>>()?);
     }
     let [(_, text)] = files else {

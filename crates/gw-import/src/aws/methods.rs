@@ -121,6 +121,15 @@ fn route(method: &Method, value: &Value, cx: &mut Reading) -> Option<Route> {
 /// Every method of one resource.
 fn resource(api: &ApiSeen, path: &str, item: &Value, cx: &mut Reading) -> Vec<Route> {
     let mut found = Vec::new();
+    if let Some((function, _)) = super::intrinsic::function(item) {
+        let label = format!("path `{path}`");
+        let reason = format!(
+            "its methods are chosen by `{function}` when the stack is deployed; give the \
+             resolved definition"
+        );
+        cx.report.add(Entry::not_translated(label, reason));
+        return found;
+    }
     let Some(item) = item.as_object() else {
         return found;
     };

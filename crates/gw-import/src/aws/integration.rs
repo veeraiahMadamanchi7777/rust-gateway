@@ -2,6 +2,7 @@
 //! route's destination, decided here) and the rest of its configuration,
 //! which the integration's jump translates.
 
+use super::aws_target::Target;
 use super::server::ApiSeen;
 use crate::model::Destination;
 use serde_json::{Map, Value};
@@ -21,15 +22,23 @@ const SIGV4: &str = "which needs AWS Signature Version 4 on outbound calls (plan
                      put a Lambda function URL or a load balancer in front and use an HTTP \
                      integration, or wait for G3";
 
+/// What an `aws` or `aws_proxy` integration calls, for the report.
+fn aws_call(kind: &str, config: &Map<String, Value>) -> String {
+    match super::aws_target::of(config) {
+        Target::Lambda(name) => {
+            format!("its `{kind}` integration invokes the AWS Lambda function `{name}`, {SIGV4}")
+        }
+        Target::Service(service, action) => format!(
+            "its `{kind}` integration calls the AWS service `{service}` (`{action}`), {SIGV4}"
+        ),
+        Target::Unknown(what) => format!("its `{kind}` integration calls AWS ({what}), {SIGV4}"),
+    }
+}
+
 fn refused(kind: &str, config: &Map<String, Value>) -> Option<String> {
     let vpc = config.get("connectionType").and_then(Value::as_str) == Some("VPC_LINK");
     match kind {
-        "aws_proxy" => Some(format!(
-            "its `aws_proxy` integration invokes AWS Lambda, {SIGV4}"
-        )),
-        "aws" => Some(format!(
-            "its `aws` integration calls an AWS service, {SIGV4}"
-        )),
+        "aws_proxy" | "aws" => Some(aws_call(kind, config)),
         "http" | "http_proxy" if vpc => Some(
             "its integration goes through a VPC link (a private integration): infrastructure \
              outside the gateway; give the backend an address the gateway can reach"
@@ -73,9 +82,13 @@ fn http_destination(
     resource: &str,
     api: &ApiSeen,
 ) -> Result<(Destination, Vec<String>), String> {
-    let uri = config.remove("uri");
-    let uri = uri.and_then(|u| u.as_str().map(str::to_string));
-    let uri = uri.ok_or("its integration has no `uri`")?;
+    let uri = config.remove("uri").ok_or("its integration has no `uri`")?;
+    let Some(uri) = uri.as_str().map(str::to_string) else {
+        let how = super::intrinsic::describe(&uri);
+        return Err(format!(
+            "its URI is built by {how}; give the resolved value"
+        ));
+    };
     let (uri, mut notes) = super::stage_vars::resolve(&uri, api)?;
     let (destination, more) = super::uri::destination(&renamed(&uri, config), resource)?;
     notes.extend(more);
