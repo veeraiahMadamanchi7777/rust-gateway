@@ -26,6 +26,7 @@ pub mod debug_points;
 pub mod debug_sessions;
 pub mod debug_store;
 pub mod deployment_lists;
+pub mod deployment_reports;
 pub mod deployments;
 pub mod developer_list;
 pub mod developers;

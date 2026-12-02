@@ -16,7 +16,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 /// Every deployment of `kind` in the environments named (all when none).
-async fn deployments(
+pub(crate) async fn deployments(
     s: &MgmtState,
     kind: BundleType,
     only: Option<&str>,

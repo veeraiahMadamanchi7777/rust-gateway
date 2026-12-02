@@ -18,6 +18,7 @@ pub mod eventually;
 pub mod files;
 pub mod header_values;
 pub mod inline;
+pub mod inline_import;
 pub mod inline_short;
 pub mod keystores;
 pub mod management;

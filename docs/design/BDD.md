@@ -124,7 +124,9 @@ Paths of bundles are relative to the repository root. `VERB` is an HTTP verb.
 - `Given the resource file "<jsc/name.js>":` + docstring
 - `Given a proxy "<name>" with base path "<path>" that runs "<P1, P2>" on the request`
   (`... and "<P3>" on the response`): a pass-through proxy around inline policies
+- `Given a proxy "<name>" with base path "<path>"`: the same pass-through proxy with no policy
 - `Given the inline bundle is deployed to "<env>"` / `When I deploy the inline bundle to "<env>"`
+- `Given the inline bundle is imported` (`steps/inline_import.rs`): a new revision, not deployed
 - `Given the inline bundle is converted to YAML and deployed to "<env>"` (also `... to YAML and
   back to XML and deployed ...`; `steps/convert.rs`): the bundle goes through `rust-gateway convert` first
 - `Then the deployment succeeds` / `is refused` / `Then the deployment error mentions "<text>"`
