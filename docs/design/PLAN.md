@@ -146,7 +146,6 @@ Small, documented, and they close out the JWT and OAuth work.
 | # | Item | Where | Apigee page |
 |---|---|---|---|
 | A4 | InvalidateToken on a refresh token tied to a JWT access token is a runtime error | `security/oauth_v2/` (`token_status`) | `security/oauth/validating-and-invalidating-access-tokens` |
-| A5 | OAuthV2 `CacheExpiryInSeconds` limited to 1..180 | `security/cache_expiry.rs` | `reference/policies/oauthv2-policy#cache_expiry` |
 | A6 | A refresh asking for a subset or partial overlap of scopes filters them | `security/oauth_v2/refresh.rs` | `security/oauth/working-scopes`, `access-tokens#refreshinganaccesstoken` |
 
 Decisions to make before running it:

@@ -35,3 +35,24 @@ impl CacheExpiry {
         Duration::from_secs(seconds.clamp(*VALID.start(), *VALID.end()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gw_core::MessageContext;
+
+    // Apigee: reference/policies/oauthv2-policy#cache_expiry ("The supported
+    // range is between 1 and 180 seconds"). @assumed: a larger OAuthV2
+    // literal deploys and is used as 180, since the page lists no error.
+    #[test]
+    fn an_age_over_180_seconds_is_used_as_180() {
+        let ctx = MessageContext::new(gw_core::Message::default());
+        let expiry = CacheExpiry(Some(RefOrValue::literal(300)));
+        assert_eq!(expiry.max_age(&ctx), Duration::from_secs(180));
+        let mut ctx = ctx;
+        ctx.set("ttl", "999");
+        let referenced = CacheExpiry(Some(RefOrValue::new(Some("ttl"), Some(30))));
+        assert_eq!(referenced.max_age(&ctx), Duration::from_secs(180));
+        assert_eq!(CacheExpiry(None).max_age(&ctx), Duration::from_secs(180));
+    }
+}

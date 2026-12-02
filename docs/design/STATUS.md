@@ -194,8 +194,6 @@ Policies
   - InvalidateToken revokes a refresh token tied to a JWT access token, which
     `security/oauth/validating-and-invalidating-access-tokens#revokingaccessandrefreshtokens-tokenstokenelement`
     documents as a runtime error.
-  - `<CacheExpiryInSeconds>` is documented as 1 to 180 (`reference/policies/oauthv2-policy#cache_expiry`);
-    any positive literal deploys and is capped at 180 at runtime.
   - A refresh asking for scopes that only partly overlap the token's is refused with
     `Invalid Scope`, whereas generation filters them
     (`security/oauth/working-scopes#howarescopesassignedtoaccesstokens`; the refresh `scope` is
@@ -317,7 +315,10 @@ Policies
   each with its reason in the scenario: an authorization code's default lifetime, single use,
   binding to its app and the place of `state` in the redirect; the expiry fault of a JWT access
   token and the error when revoking one; the cause of a refresh's `Invalid Scope`;
-  `CacheExpiryInSeconds` 0 refused at deployment.
+  `CacheExpiryInSeconds` 0 refused at deployment, and a literal over 180 deployed and used
+  as 180.
+- VerifyJWT: a future `iat` fails with `TokenNotYetValid`; a `MaxLifespan` breach or a
+  missing `exp` / `nbf` fails with `InvalidToken` (the page names no fault for either).
 - OAuthV2: a token none of whose scopes the app still recognizes fails VerifyAccessToken with
   `InvalidAPICallAsNoApiProductMatchFound` (401), checked after `<Scope>` and the product
   match (`security/oauth/working-scopes#summary` says the call fails but names no fault).
