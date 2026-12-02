@@ -16,6 +16,7 @@ mod jwt_generate;
 mod jwt_verify;
 mod jwt_verify_times;
 mod oauth_generate;
+mod oauth_invalidate_jwt;
 mod oauth_refresh;
 mod oauth_support;
 mod oauth_verify;

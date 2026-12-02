@@ -200,9 +200,6 @@ Policies
 - KeyValueMapOperations: `<InitialEntries>` are written the first time the policy runs
   after a deployment, not at the deployment itself.
 - OAuthV2, where the gateway differs from the page named (not yet changed):
-  - InvalidateToken revokes a refresh token tied to a JWT access token, which
-    `security/oauth/validating-and-invalidating-access-tokens#revokingaccessandrefreshtokens-tokenstokenelement`
-    documents as a runtime error.
   - A refresh asking for scopes that only partly overlap the token's is refused with
     `Invalid Scope`, whereas generation filters them
     (`security/oauth/working-scopes#howarescopesassignedtoaccesstokens`; the refresh `scope` is
@@ -326,6 +323,8 @@ Policies
   token and the error when revoking one; the cause of a refresh's `Invalid Scope`;
   `CacheExpiryInSeconds` 0 refused at deployment, and a literal over 180 deployed and used
   as 180.
+- OAuthV2: InvalidateToken on a refresh token issued with a JWT access token fails with
+  `invalid_refresh_token` (401); the page says only "a runtime error will occur".
 - VerifyJWT: a future `iat` fails with `TokenNotYetValid`; a `MaxLifespan` breach or a
   missing `exp` / `nbf` fails with `InvalidToken` (the page names no fault for either).
 - OAuthV2: a token none of whose scopes the app still recognizes fails VerifyAccessToken with
