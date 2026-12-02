@@ -29,7 +29,10 @@ use async_trait::async_trait;
 use engine::ScriptError;
 use error::Thrown;
 use gw_core::{ConfigError, Fault, MessageContext, Policy, PolicyDef};
+use gw_domain::entities::TlsStores;
+use gw_domain::SslInfo;
 use gw_kit::FaultSpec;
+use http_calls::CalloutTls;
 use program::Program;
 use std::sync::Arc;
 
@@ -52,6 +55,8 @@ const SCRIPT_SECURITY_ERROR: FaultSpec = FaultSpec::from_code(
 pub struct JavaScript {
     name: String,
     program: Program,
+    /// `<SSLInfo>`: TLS for every `httpClient` call to an `https` URL.
+    ssl: Option<SslInfo>,
     /// Engines built for this policy are dropped when it is.
     alive: Arc<()>,
 }
@@ -60,11 +65,25 @@ pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
     Ok(Arc::new(JavaScript {
         name: def.name.clone(),
         program: config::program(def)?,
+        ssl: config::ssl_info(def)?,
         alive: Arc::new(()),
     }))
 }
 
 impl JavaScript {
+    /// The `<SSLInfo>` options resolved against the environment's keystores,
+    /// truststores and references as they are now.
+    async fn callout_tls(&self, ctx: &MessageContext) -> CalloutTls {
+        let Some(info) = self.ssl.as_ref().filter(|info| info.enabled(ctx, true)) else {
+            return Ok(None);
+        };
+        let services = ctx.services().map_err(|e| e.message)?;
+        let (org, env) = (&services.organization, &services.environment);
+        let stores = TlsStores::load(services.entities.as_ref(), org, env).await;
+        let stores = stores.map_err(|e| format!("keystores: {e}"))?;
+        info.resolve(ctx, &stores).map(Some)
+    }
+
     /// The fault for what a script threw. An error of the script's own
     /// code is `ScriptExecutionFailed`; an error raised by the object
     /// model carries the line of the call that caused it.
@@ -94,7 +113,8 @@ impl Policy for JavaScript {
     /// The script runs to completion on the calling thread; `timeLimit`
     /// bounds how long that can take, waits for `httpClient` included.
     async fn execute(&self, ctx: &mut MessageContext) -> Result<(), Fault> {
-        match engine::run(&self.program, (&self.name, &self.alive), ctx) {
+        let tls = self.callout_tls(ctx).await;
+        match engine::run(&self.program, (&self.name, &self.alive, tls), ctx) {
             Ok(()) => Ok(()),
             Err(ScriptError::TimeLimit) => {
                 let limit = self.program.time_limit.as_millis();
