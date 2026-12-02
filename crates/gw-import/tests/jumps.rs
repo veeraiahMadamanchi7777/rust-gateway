@@ -34,6 +34,19 @@ fn every_kong_jump_has_a_scenario() {
 }
 
 #[test]
+fn every_aws_jump_has_a_scenario() {
+    let registry = gw_import::aws::jumps::registry();
+    let text = feature_text();
+    let missing: Vec<String> = registry
+        .names()
+        .into_iter()
+        .map(|name| format!("@jump-{}-{name}", registry.source()))
+        .filter(|tag| !tagged(&text, tag))
+        .collect();
+    assert!(missing.is_empty(), "jumps with no scenario: {missing:?}");
+}
+
+#[test]
 fn the_check_sees_a_missing_tag() {
     assert!(tagged("  @assumed @jump-kong-cors\n", "@jump-kong-cors"));
     assert!(!tagged("  @assumed @jump-kong-cors-x\n", "@jump-kong-cors"));

@@ -2,25 +2,29 @@
 //! and the target server records they name.
 
 use super::flow::pre_and_post;
-use super::routes::{target_name, Endpoint};
+use super::route_extra::own_url;
+use super::routes::Endpoint;
 use crate::model::{Algorithm, Api, Servers, Upstream};
 use crate::node::{leaf, Node};
 use serde_json::{json, Value};
 
 /// The target endpoints the routes of `endpoints` use, by name, each
-/// with the path it keeps after the upstream's own (`""` or more).
-fn wanted(endpoints: &[Endpoint]) -> Vec<(String, String)> {
-    let mut found: Vec<(String, String)> = Vec::new();
+/// with its URL of its own, if any, and the path it keeps after the
+/// upstream's (or that URL's) own (`""` or more).
+fn wanted(endpoints: &[Endpoint]) -> Vec<(String, Option<String>, String)> {
+    let mut found: Vec<(String, Option<String>, String)> = Vec::new();
     for endpoint in endpoints {
         for reached in &endpoint.routes {
-            let kept = endpoint.kept(reached);
-            let name = target_name(&kept);
-            if !found.iter().any(|(n, _)| *n == name) {
-                found.push((name, kept));
+            let Some(name) = endpoint.target_of(reached) else {
+                continue;
+            };
+            let own = own_url(reached.route).map(str::to_string);
+            if !found.iter().any(|(n, _, _)| *n == name) {
+                found.push((name, own, endpoint.kept(reached)));
             }
         }
     }
-    found.sort_by_key(|(name, _)| name != "default");
+    found.sort_by_key(|(name, _, _)| name != "default");
     found
 }
 
@@ -54,13 +58,16 @@ fn load_balancer(servers: &Servers) -> Node {
     balancer
 }
 
-fn connection(api: &Api, extra: &str) -> Node {
+fn connection(api: &Api, own: Option<&str>, extra: &str) -> Node {
     let mut connection = Node::new("HTTPTargetConnection");
-    match &api.upstream {
-        Upstream::Url(url) => {
+    match (own, &api.upstream) {
+        (Some(url), _) => {
             connection.push(leaf("URL", joined(url, extra)));
         }
-        Upstream::Servers(servers) => {
+        (None, Upstream::Url(url)) => {
+            connection.push(leaf("URL", joined(url, extra)));
+        }
+        (None, Upstream::Servers(servers)) => {
             connection.push(load_balancer(servers));
             connection.push(leaf("Path", joined(&servers.path, extra)));
         }
@@ -76,14 +83,14 @@ fn connection(api: &Api, extra: &str) -> Node {
 
 /// Every `<TargetEndpoint>` the API's routes use.
 pub fn target_endpoints(api: &Api, endpoints: &[Endpoint]) -> Vec<Node> {
-    let make = |(name, extra): (String, String)| {
+    let make = |(name, own, extra): (String, Option<String>, String)| {
         let mut node = Node::new("TargetEndpoint");
         node.attr("name", name);
         let (pre, post) = pre_and_post(&[], &[]);
         node.push(pre);
         node.push(Node::new("Flows"));
         node.push(post);
-        node.push(connection(api, &extra));
+        node.push(connection(api, own.as_deref(), &extra));
         node
     };
     wanted(endpoints).into_iter().map(make).collect()

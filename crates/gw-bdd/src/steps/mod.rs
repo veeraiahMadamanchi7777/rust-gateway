@@ -19,6 +19,7 @@ pub mod eventually;
 pub mod files;
 pub mod header_values;
 pub mod import;
+pub mod import_aws;
 pub mod import_files;
 pub mod inline;
 pub mod inline_import;

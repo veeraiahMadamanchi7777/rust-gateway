@@ -11,6 +11,9 @@ pub struct Export {
     pub consumers: Vec<Consumer>,
     /// Every plugin of the export, whatever its scope, in source order.
     pub plugins: Vec<Plugin>,
+    /// Configuration records the reader found itself (API products,
+    /// developers, apps, key value maps), beside those jumps add.
+    pub records: Vec<crate::emit::config::Record>,
 }
 
 /// One API: becomes one API proxy.
@@ -34,6 +37,24 @@ pub struct Route {
     pub hosts: Vec<String>,
     /// Whether the matched path prefix is removed before the upstream call.
     pub strip_path: bool,
+    /// An Apigee path pattern the path after the base path must match
+    /// (`/orders/{id}`, `/files/**`); `None` takes any path.
+    pub pattern: Option<String>,
+    /// Where the route's calls go.
+    pub destination: Destination,
+}
+
+/// Where one route's calls go.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Destination {
+    /// The API's upstream.
+    #[default]
+    Upstream,
+    /// A URL of the route's own; the path after the route's prefix and
+    /// the query string follow it, as they follow the upstream's.
+    Url(String),
+    /// Nowhere: the route's own policies answer the call.
+    Answered,
 }
 
 /// Where an API's calls go.

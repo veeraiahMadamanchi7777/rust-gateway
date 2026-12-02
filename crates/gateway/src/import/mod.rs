@@ -15,6 +15,9 @@ pub enum Source {
     Generic,
     /// A decK declarative file (`deck gateway dump`), format 3.0.
     Kong,
+    /// An AWS API Gateway OpenAPI 3.0 export with its extensions, plus
+    /// optional AWS CLI output (stages, domain names, keys, usage plans).
+    Aws,
 }
 
 impl From<Source> for Kind {
@@ -22,6 +25,7 @@ impl From<Source> for Kind {
         match source {
             Source::Generic => Kind::Generic,
             Source::Kong => Kind::Kong,
+            Source::Aws => Kind::Aws,
         }
     }
 }
@@ -33,6 +37,8 @@ pub struct Args {
     pub kind: Source,
     /// The export file (YAML or JSON).
     pub path: PathBuf,
+    /// More files of the same export (AWS: the AWS CLI's JSON output).
+    pub more: Vec<PathBuf>,
     /// The output directory; created, and refused when it is not empty.
     #[arg(long)]
     pub out: PathBuf,
@@ -47,13 +53,17 @@ fn empty_or_missing(dir: &Path) -> bool {
 
 /// Read, translate and write; the import, or why it failed.
 pub fn import(args: &Args) -> Result<gw_import::Import, String> {
-    let text = std::fs::read_to_string(&args.path)
-        .map_err(|e| format!("cannot read {}: {e}", args.path.display()))?;
+    let mut files = Vec::new();
+    for path in std::iter::once(&args.path).chain(&args.more) {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let file = path.file_name().unwrap_or_default().to_string_lossy();
+        files.push((file.to_string(), text));
+    }
     if !empty_or_missing(&args.out) {
         return Err(format!("{} is not empty", args.out.display()));
     }
-    let file = args.path.file_name().unwrap_or_default().to_string_lossy();
-    let imported = gw_import::import(args.kind.into(), &text, &file, &args.env)?;
+    let imported = gw_import::import_files(args.kind.into(), &files, &args.env)?;
     imported
         .write(&args.out)
         .map_err(|e| format!("cannot write {}: {e}", args.out.display()))?;

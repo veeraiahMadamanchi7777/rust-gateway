@@ -2,7 +2,8 @@
 //! path prefix (its base path), and inside it one conditional flow per
 //! route, by verb and host.
 
-use crate::model::{Api, Route};
+use super::route_extra::{own_target, pattern_condition, pattern_rank};
+use crate::model::{Api, Destination, Route};
 
 /// A route as one endpoint sees it.
 pub struct Reached<'a> {
@@ -38,9 +39,15 @@ impl Endpoint<'_> {
     }
 
     /// The target endpoint a route's calls go to: `default` when nothing
-    /// is kept, else one named after the kept path (`keep-orders`).
-    pub fn target_of(&self, reached: &Reached) -> String {
-        target_name(&self.kept(reached))
+    /// is kept, else one named after the kept path (`keep-orders`); a
+    /// route with a URL of its own has its own; `None` when the route's
+    /// policies answer.
+    pub fn target_of(&self, reached: &Reached) -> Option<String> {
+        match reached.route.destination {
+            Destination::Upstream => Some(target_name(&self.kept(reached))),
+            Destination::Url(_) => Some(own_target(self, reached)),
+            Destination::Answered => None,
+        }
     }
 
     /// True when some route takes every call that reaches the endpoint.
@@ -126,8 +133,9 @@ pub fn endpoints(api: &Api) -> Vec<Endpoint<'_>> {
     bases.into_iter().map(endpoint).collect()
 }
 
-fn specificity(route: &Route) -> usize {
-    usize::from(!route.methods.is_empty()) + usize::from(!route.hosts.is_empty())
+fn specificity(route: &Route) -> (Vec<u8>, usize) {
+    let rest = usize::from(!route.methods.is_empty()) + usize::from(!route.hosts.is_empty());
+    (pattern_rank(route), rest)
 }
 
 fn any_of(variable: &str, values: &[String], op: &str) -> String {
@@ -145,10 +153,13 @@ fn host_pattern(host: &str) -> String {
     format!("{escaped}(:[0-9]+)?")
 }
 
-/// The flow condition of a route: its verbs and hosts. `None` when the
+/// The flow condition of a route: its path pattern, verbs and hosts. `None` when the
 /// route takes every call that reaches its endpoint.
 pub fn condition(route: &Route) -> Option<String> {
     let mut parts = Vec::new();
+    if let Some(pattern) = &route.pattern {
+        parts.push(pattern_condition(pattern));
+    }
     if !route.methods.is_empty() {
         parts.push(any_of("request.verb", &route.methods, "="));
     }

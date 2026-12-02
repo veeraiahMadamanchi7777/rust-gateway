@@ -1,0 +1,123 @@
+//! Resources and methods: a conditional flow each, by path pattern and
+//! verb, under the API's base path. A method's integration decides where
+//! its calls go and becomes a plugin of its route for its jump.
+
+use super::pattern::{method_label, pattern, route_name};
+use super::{integration, Reading};
+use crate::fields::Fields;
+use crate::model::{Plugin, Route, Scope};
+use crate::report::Entry;
+use serde_json::Value;
+
+const VERBS: [&str; 8] = [
+    "get", "put", "post", "delete", "options", "head", "patch", "trace",
+];
+const ANY: &str = "x-amazon-apigateway-any-method";
+
+/// One method of one resource.
+struct Method<'a> {
+    api: &'a str,
+    resource: &'a str,
+    /// Upper case; `ANY` for every verb.
+    verb: String,
+}
+
+impl Method<'_> {
+    fn label(&self) -> String {
+        method_label(&self.verb, self.resource)
+    }
+}
+
+fn defaults(fields: &mut Fields) {
+    let described = ["parameters", "responses", "requestBody", "operationId"];
+    fields.covered(&described);
+    fields.covered(&["summary", "description", "tags", "deprecated"]);
+}
+
+/// The method's integration, read; why not when it cannot be.
+fn integration_of(method: &Method, fields: &mut Fields) -> Result<integration::Read, String> {
+    let found = fields.value("x-amazon-apigateway-integration");
+    let found = found.ok_or(
+        "it has no `x-amazon-apigateway-integration` (export with `extensions=integrations`)",
+    )?;
+    integration::read(method.resource, &method.verb, &found)
+}
+
+impl Method<'_> {
+    /// One of the method's plugins: its integration, its authorization.
+    fn plugin(&self, name: &str, what: &str, config: Value) -> Plugin {
+        Plugin {
+            label: format!("{what} `{name}` (`{}`)", self.label()),
+            name: name.to_string(),
+            scope: Scope::Route(self.api.to_string(), self.route_name()),
+            consumer: None,
+            config,
+            order: 0,
+        }
+    }
+
+    fn route_name(&self) -> String {
+        route_name(&self.verb, self.resource)
+    }
+}
+
+/// The route of a method, and its integration as a plugin.
+fn route(method: &Method, value: &Value, base: &str, cx: &mut Reading) -> Option<Route> {
+    let label = format!("method `{}`", method.label());
+    let mut fields = Fields::new(value);
+    defaults(&mut fields);
+    let read = match integration_of(method, &mut fields) {
+        Ok(read) => read,
+        Err(reason) => {
+            cx.report.add(Entry::not_translated(label, reason));
+            return None;
+        }
+    };
+    let plugin = method.plugin(&read.kind, "integration", read.config);
+    cx.export.plugins.push(plugin);
+    cx.report
+        .add(Entry::with_notes(label, fields.unread_notes()));
+    Some(Route {
+        name: method.route_name(),
+        paths: vec![base.to_string()],
+        methods: match method.verb.as_str() {
+            "ANY" => Vec::new(),
+            verb => vec![verb.to_string()],
+        },
+        strip_path: true,
+        pattern: Some(pattern(method.resource)),
+        destination: read.destination,
+        ..Route::default()
+    })
+}
+
+/// Every method of one resource.
+fn resource(api: &str, path: &str, item: &Value, base: &str, cx: &mut Reading) -> Vec<Route> {
+    let mut found = Vec::new();
+    let Some(item) = item.as_object() else {
+        return found;
+    };
+    for (key, value) in item {
+        let verb = match key.as_str() {
+            ANY => "ANY".to_string(),
+            verb if VERBS.contains(&verb) => verb.to_uppercase(),
+            _ => continue,
+        };
+        let method = Method {
+            api,
+            resource: path,
+            verb,
+        };
+        found.extend(route(&method, value, base, cx));
+    }
+    found
+}
+
+/// The routes of every resource of the API `api` under `base`.
+pub fn read(api: &str, base: &str, paths: &Value, cx: &mut Reading) -> Vec<Route> {
+    let mut routes = Vec::new();
+    for (path, item) in paths.as_object().into_iter().flatten() {
+        routes.extend(resource(api, path, item, base, cx));
+    }
+    routes
+}

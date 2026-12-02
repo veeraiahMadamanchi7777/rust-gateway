@@ -66,7 +66,9 @@ fn route_rules(endpoint: &Endpoint, into: &mut Node) {
         if let Some(condition) = &condition {
             rule.push(leaf("Condition", condition));
         }
-        rule.push(leaf("TargetEndpoint", endpoint.target_of(reached)));
+        if let Some(target) = endpoint.target_of(reached) {
+            rule.push(leaf("TargetEndpoint", target));
+        }
         if condition.is_none() {
             return;
         }

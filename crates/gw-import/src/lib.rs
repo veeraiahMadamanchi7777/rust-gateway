@@ -7,6 +7,7 @@
 //! places their policies ([`place`]) and writes everything ([`emit`],
 //! [`report`]).
 
+pub mod aws;
 pub mod emit;
 pub mod fields;
 pub mod generic;
@@ -32,6 +33,7 @@ use std::path::Path;
 pub enum Kind {
     Generic,
     Kong,
+    Aws,
 }
 
 impl Kind {
@@ -40,6 +42,7 @@ impl Kind {
         match self {
             Kind::Generic => Registry::new("generic"),
             Kind::Kong => kong::jumps::registry(),
+            Kind::Aws => aws::jumps::registry(),
         }
     }
 
@@ -47,6 +50,7 @@ impl Kind {
         match self {
             Kind::Generic => "generic",
             Kind::Kong => "Kong",
+            Kind::Aws => "AWS API Gateway",
         }
     }
 }
@@ -102,17 +106,36 @@ fn reachable(export: &Export, report: &mut Report) -> Vec<Plugin> {
 
 /// Translate the export in `text`; `file` names it in the report.
 pub fn import(kind: Kind, text: &str, file: &str, env: &str) -> Result<Import, String> {
-    let doc = parse(text)?;
-    let (export, mut report) = match kind {
-        Kind::Generic => generic::read(&doc)?,
-        Kind::Kong => kong::read(&doc)?,
-    };
-    report.source = format!("{} export `{file}`", kind.title());
+    import_files(kind, &[(file.to_string(), text.to_string())], env)
+}
+
+/// Read the files of an export, `(file name, text)`, by kind: one file,
+/// except for AWS, whose exports come with the AWS CLI's output.
+fn read(kind: Kind, files: &[(String, String)]) -> Result<(model::Export, Report), String> {
+    let docs = files
+        .iter()
+        .map(|(name, text)| Ok((name.clone(), parse(text)?)));
+    let docs: Vec<(String, Value)> = docs.collect::<Result<_, String>>()?;
+    match (kind, docs.as_slice()) {
+        (Kind::Aws, _) => aws::read(&docs),
+        (Kind::Generic, [(_, doc)]) => generic::read(doc),
+        (Kind::Kong, [(_, doc)]) => kong::read(doc),
+        _ => Err(format!("a {} export is one file", kind.title())),
+    }
+}
+
+/// Translate the export in `files`, the first naming it in the report.
+pub fn import_files(kind: Kind, files: &[(String, String)], env: &str) -> Result<Import, String> {
+    let (mut export, mut report) = read(kind, files)?;
+    let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+    report.source = format!("{} export `{}`", kind.title(), names.join("`, `"));
     let plugins = reachable(&export, &mut report);
     let outcome = translate::translate(&kind.registry(), plugins, &mut report);
     let placement = place::place(&outcome.translated, &export.apis);
     let source = report.source.clone();
-    let emitted = emit::emit(&export, &placement, outcome.records, &source, env);
+    let mut records = std::mem::take(&mut export.records);
+    records.extend(outcome.records);
+    let emitted = emit::emit(&export, &placement, records, &source, env);
     Ok(Import {
         files: emitted.files,
         report,
