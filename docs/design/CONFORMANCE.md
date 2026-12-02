@@ -124,7 +124,8 @@ Scenarios are in `response_cache.feature`.
 | `invalidentry` | not-covered |
 | `InvalidTimeout`, `InvalidMessagePatternForErrorCode` at deployment | covered |
 | `InvalidCacheResourceReference`, `CacheNotFound` | not-supported (a named cache exists as soon as a policy names it) |
-| `ResponseCacheStepAttachmentNotAllowedReq` / `Resp`; not allowed in a shared flow; 256 KB object and 2 KB key limits | not-supported |
+| A response over 256 KB is sent and not cached; a key over 2 KB is neither looked up nor stored (`#Usage_Notes`, `#CacheKeyElement`, `api-platform/reference/limits`) | covered: `response_cache.feature` (`@assumed`: the pages give the limits, not the behaviour past them) |
+| `ResponseCacheStepAttachmentNotAllowedReq` / `Resp`; not allowed in a shared flow | not-supported |
 
 ## PopulateCache, LookupCache, InvalidateCache (`reference/policies/populate-cache-policy`, `lookup-cache-policy`, `invalidate-cache-policy`)
 

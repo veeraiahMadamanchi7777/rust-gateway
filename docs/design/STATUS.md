@@ -193,8 +193,8 @@ Policies
 
 - Quota: the product's `quotaCounterScope` per-operation counters are not enforced. ResetQuota raises `InvalidRLPolicy` for a name no Quota policy built in the
   process has (not checked per proxy).
-- ResponseCache: attachment and size limits, `InvalidCacheResourceReference` and
-  `CacheNotFound` are not implemented.
+- ResponseCache: attachment limits, `InvalidCacheResourceReference` and `CacheNotFound` are
+  not implemented (the two faults need the environment's caches at deployment, phase R4).
 - KeyValueMapOperations: `<InitialEntries>` are written the first time the policy runs
   after a deployment, not at the deployment itself.
 - JWT: nested signed-then-encrypted JWTs are not generated.
@@ -320,6 +320,8 @@ Policies
   `invalid_refresh_token` (401); the page says only "a runtime error will occur".
 - Quota: `second` on a distributed quota is refused with `InvalidQuotaTimeUnit`; a
   `SyncIntervalInSeconds` under 10 is used as 10 (the page sets both limits, names no error).
+- ResponseCache: a response over 256 KB is sent and not cached; a key over 2 KB is neither
+  looked up nor stored (the pages give the limits only).
 - VerifyJWT: a future `iat` fails with `TokenNotYetValid`; a `MaxLifespan` breach or a
   missing `exp` / `nbf` fails with `InvalidToken` (the page names no fault for either).
 - OAuthV2: a token none of whose scopes the app still recognizes fails VerifyAccessToken with
