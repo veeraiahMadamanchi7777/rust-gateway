@@ -4,8 +4,10 @@
 use super::destination::Destination;
 use super::syslog::{Protocol, Syslog};
 use super::tls;
+use super::TlsSetup;
 use std::io::{Error, ErrorKind, Result};
 use std::net::SocketAddr;
+use std::sync::Arc;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::net::{lookup_host, TcpStream, UdpSocket};
 use tokio_rustls::rustls::pki_types::ServerName;
@@ -15,9 +17,10 @@ enum Link {
     Stream(Box<dyn AsyncWrite + Send + Unpin>),
 }
 
-#[derive(Default)]
 pub struct Writer {
     link: Option<Link>,
+    /// The `<SSLInfo>` options, resolved when the first line was queued.
+    tls: Arc<TlsSetup>,
 }
 
 /// The server's address; IPv4 is preferred when a name has both.
@@ -30,7 +33,7 @@ async fn resolve(syslog: &Syslog) -> Result<SocketAddr> {
     chosen.ok_or_else(|| Error::new(ErrorKind::NotFound, "the syslog host has no address"))
 }
 
-async fn connect(syslog: &Syslog) -> Result<Link> {
+async fn connect(syslog: &Syslog, tls: &TlsSetup) -> Result<Link> {
     let address = resolve(syslog).await?;
     match syslog.protocol {
         Protocol::Udp => {
@@ -45,17 +48,23 @@ async fn connect(syslog: &Syslog) -> Result<Link> {
         Protocol::Tls => {
             let name = ServerName::try_from(syslog.host.clone());
             let name = name.map_err(|e| Error::new(ErrorKind::InvalidInput, e))?;
+            let options = tls.as_ref().map_err(|e| Error::other(e.clone()))?;
+            let connector = tls::connector(options.as_ref())?;
             let tcp = TcpStream::connect(address).await?;
-            let stream = tls::connector()?.connect(name, tcp).await?;
+            let stream = connector.connect(name, tcp).await?;
             Ok(Link::Stream(Box::new(stream)))
         }
     }
 }
 
 impl Writer {
+    pub fn new(tls: Arc<TlsSetup>) -> Self {
+        Writer { link: None, tls }
+    }
+
     async fn send(&mut self, syslog: &Syslog, line: &str) -> Result<()> {
         if self.link.is_none() {
-            self.link = Some(connect(syslog).await?);
+            self.link = Some(connect(syslog, &self.tls).await?);
         }
         match self.link.as_mut() {
             Some(Link::Udp(socket, address)) => {

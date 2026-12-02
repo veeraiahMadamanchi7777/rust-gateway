@@ -207,10 +207,14 @@ Policies
   `consumerkey_scope` are refused by name.
 - ServiceCallout: Google `<Authentication>` is refused; properties other than
   `success.codes` are accepted without a report.
-- MessageLogging: Cloud Logging is refused by name; Syslog's `KeyStore` and `TrustStore`
-  are not read (reported; TLS trusts the web roots, `SSL_CERT_FILE` and
-  `message_logging::trust_also`); `BufferMessage` and file rotation are not acted on;
-  lines are dropped when the buffer of 2500 is full.
+- MessageLogging: Cloud Logging is refused by name. Syslog's `<SSLInfo>` reads
+  `TrustStore`, `KeyStore`, `KeyAlias` and `ClientAuthEnabled` from the environment's
+  records, resolved once per deployment by the first request that logs; its `Ciphers`,
+  `Protocols`, `CommonName` and `IgnoreValidationErrors` are not applied (reported).
+  Without a `TrustStore`, TLS trusts the web roots, `SSL_CERT_FILE` and
+  `message_logging::trust_also`. `BufferMessage` and file rotation are Apigee Edge
+  elements the current page does not document; they are not acted on. Lines are dropped
+  when the buffer of 2500 is full.
 - JavaScript: `crypto.wsSecRsaSign` / `wsSecRsaValidate`, the policy's `<SSLInfo>`, E4X
   syntax, `apigee.edge.flowhook.name`, and time zones beyond UTC, fixed offsets and the US
   zones in `crypto.dateFormat`.

@@ -636,7 +636,7 @@ Feature: MessageLogging sends log messages to syslog
       And the deployment error mentions "CloudLogging"
 
     @gateway-only
-    Scenario: Both documented Syslog samples are supported in full; key and trust stores are reported
+    Scenario: Both documented Syslog samples and two-way TLS are supported in full
       Given this policy XML:
         """
         <MessageLogging name="LogToSyslog">
@@ -689,6 +689,4 @@ Feature: MessageLogging sends log messages to syslog
       When I run migrate-check on the inline bundle
       Then the migration report lists "LogToSyslog" as "supported"
       And the migration report lists "LogToSyslogTls" as "supported"
-      And the migration report lists "LogToSyslogTwoWay" as "partially supported"
-      And the migration report mentions "MessageLogging/Syslog/SSLInfo/KeyStore"
-      And the migration report mentions "MessageLogging/Syslog/SSLInfo/TrustStore"
+      And the migration report lists "LogToSyslogTwoWay" as "supported"

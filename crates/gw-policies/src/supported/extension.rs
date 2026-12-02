@@ -50,6 +50,10 @@ pub const POLICIES: &[PolicySupport] = &[
             "DateFormat",
             "SSLInfo",
             "Enabled",
+            "ClientAuthEnabled",
+            "KeyStore",
+            "KeyAlias",
+            "TrustStore",
         ],
     },
     PolicySupport {

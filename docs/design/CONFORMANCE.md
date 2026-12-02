@@ -254,7 +254,8 @@ File: `message_logging.feature`.
 | `InvalidJsonMessage`, `messagelogging.{policy}.failed`, `messagelogging.failed`, the documented fault rule | covered |
 | `InvalidProtocol`, `InvalidPort` | covered |
 | `StepDefinitionExecutionFailed` | not-covered (nothing in this policy raises it) |
-| `<SSLInfo>` key store and trust store | not-supported (reported by `migrate-check`) |
+| `<SSLInfo>` `TrustStore`, and `ClientAuthEnabled` with `KeyStore` / `KeyAlias` (two-way TLS), from the environment's records | covered: `message_logging_tls_stores.feature` |
+| `<SSLInfo>` `Ciphers`, `Protocols`, `CommonName`, `IgnoreValidationErrors` | not-supported (reported by `migrate-check`) |
 | `<CloudLogging>`, `InvalidGoogleCloudLogName`, `TooManyPendingLoggingRequest` | not-supported (refused at deployment; `@gateway-only` scenarios) |
 
 ## Runtime: flows, faults, targets (`fundamentals/`, `reference/`)

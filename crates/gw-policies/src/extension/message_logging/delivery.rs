@@ -5,6 +5,7 @@
 
 use super::destination::Destination;
 use super::transport::Writer;
+use super::TlsSetup;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -41,8 +42,13 @@ impl Reporter {
 
 /// Runs until the policy is dropped (its deployment replaced) and the
 /// buffer is empty.
-async fn deliver(destination: Arc<Destination>, policy: String, mut lines: Receiver<String>) {
-    let mut writer = Writer::default();
+async fn deliver(
+    link: (Arc<Destination>, Arc<TlsSetup>),
+    policy: String,
+    mut lines: Receiver<String>,
+) {
+    let (destination, tls) = link;
+    let mut writer = Writer::new(tls);
     let mut reporter = Reporter { policy, last: None };
     while let Some(line) = lines.recv().await {
         let write = writer.write(&destination, &line);
@@ -68,12 +74,12 @@ impl Buffer {
     }
 
     /// Queue a line for delivery. Never waits: when the buffer is full
-    /// the line is dropped.
-    pub fn push(&self, line: String) {
+    /// the line is dropped. `tls` is used by the first call only.
+    pub fn push(&self, line: String, tls: impl FnOnce() -> Arc<TlsSetup>) {
         let sender = self.sender.get_or_init(|| {
             let (sender, lines) = mpsc::channel(CAPACITY);
-            let (destination, policy) = (self.destination.clone(), self.policy.clone());
-            tokio::spawn(deliver(destination, policy, lines));
+            let link = (self.destination.clone(), tls());
+            tokio::spawn(deliver(link, self.policy.clone(), lines));
             sender
         });
         if sender.try_send(line).is_err() {
