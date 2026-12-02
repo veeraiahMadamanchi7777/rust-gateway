@@ -5,8 +5,11 @@
 //! export-api`), YAML or JSON, to the neutral model; the integrations and
 //! authorizers are translated by the jumps in `jumps/`.
 
+mod cors;
 mod domains;
+mod extensions;
 mod files;
+mod gateway_responses;
 mod integration;
 pub mod jumps;
 mod keys;

@@ -42,6 +42,9 @@ pub fn read(index: usize, doc: &Value, cx: &mut Reading) {
     let label = format!("API `{name}`");
     let paths = fields.value("paths").unwrap_or_default();
     let routes = methods::read(&seen, &paths, cx);
+    if !routes.is_empty() {
+        super::extensions::read(&name, &mut fields, cx);
+    }
     let mut notes = vec![NO_ROUTE.to_string()];
     notes.extend(fields.unread_notes());
     if routes.is_empty() {

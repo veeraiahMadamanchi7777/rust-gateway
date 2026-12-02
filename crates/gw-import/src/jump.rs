@@ -35,6 +35,9 @@ pub enum Stage {
     Response,
     /// Log after the response.
     Log,
+    /// Answer a fault: the step runs in the API's DefaultFaultRule (give
+    /// it a condition with `Out::policy_if`).
+    Fault,
 }
 
 impl Stage {

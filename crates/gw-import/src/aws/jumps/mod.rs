@@ -28,4 +28,6 @@ jumps! {
     "api-key" => api_key,
     "jwt" => jwt,
     "cognito_user_pools" => cognito,
+    "cors" => cors,
+    "gateway-response" => gateway_response,
 }

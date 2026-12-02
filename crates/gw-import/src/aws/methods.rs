@@ -33,6 +33,7 @@ fn defaults(fields: &mut Fields) {
     let described = ["parameters", "responses", "requestBody", "operationId"];
     fields.covered(&described);
     fields.covered(&["summary", "description", "tags", "deprecated"]);
+    fields.covered(&["x-amazon-apigateway-request-validator"]);
 }
 
 /// The method's integration, read; why not when it cannot be.
@@ -70,6 +71,11 @@ fn read_method(
     cx: &Reading,
 ) -> Result<(integration::Read, Vec<Plugin>), String> {
     let mut read = integration_of(method, fields)?;
+    if method.verb == "OPTIONS" && read.kind == "mock" {
+        if let Some(cors) = super::cors::from_mock(&read.config) {
+            (read.kind, read.config) = ("cors".into(), cors);
+        }
+    }
     let security = fields.value("security");
     let security = security.unwrap_or(method.api.security.clone());
     let checks = super::security::plugins(&security, method.api, cx)?;

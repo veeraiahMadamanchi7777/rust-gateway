@@ -17,6 +17,7 @@ pub mod model;
 pub mod node;
 pub mod out;
 pub mod place;
+mod place_fault;
 pub mod prelude;
 pub mod report;
 pub mod translate;
