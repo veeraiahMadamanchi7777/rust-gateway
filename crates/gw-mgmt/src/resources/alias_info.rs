@@ -4,7 +4,6 @@
 
 use gw_domain::entities::KeystoreAlias;
 use serde_json::{json, Value};
-use std::time::{SystemTime, UNIX_EPOCH};
 use x509_parser::certificate::X509Certificate;
 use x509_parser::extensions::GeneralName;
 use x509_parser::pem::Pem;
@@ -60,11 +59,7 @@ fn ip_text(bytes: &[u8]) -> String {
     }
 }
 
-fn validity(from: i64, until: i64) -> &'static str {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    let now = now.as_secs() as i64;
+fn validity(now: i64, from: i64, until: i64) -> &'static str {
     match (now < from, now > until) {
         (true, _) => "Not yet",
         (_, true) => "No",
@@ -72,7 +67,7 @@ fn validity(from: i64, until: i64) -> &'static str {
     }
 }
 
-fn cert_info(cert: &X509Certificate) -> Value {
+fn cert_info(cert: &X509Certificate, now: i64) -> Value {
     let (from, until) = (cert.validity().not_before, cert.validity().not_after);
     let mut info = json!({
         "version": cert.version().0 + 1,
@@ -80,7 +75,7 @@ fn cert_info(cert: &X509Certificate) -> Value {
         "issuer": cert.issuer().to_string(),
         "expiryDate": (until.timestamp() * 1000).to_string(),
         "validFrom": (from.timestamp() * 1000).to_string(),
-        "isValid": validity(from.timestamp(), until.timestamp()),
+        "isValid": validity(now, from.timestamp(), until.timestamp()),
         "subjectAlternativeNames": alternative_names(cert),
         "sigAlgName": signature_name(&cert.signature_algorithm.algorithm.to_id_string()),
         "publicKey": key_algorithm(&cert.public_key().algorithm.algorithm.to_id_string()),
@@ -93,23 +88,23 @@ fn cert_info(cert: &X509Certificate) -> Value {
 }
 
 /// One `CertInfo` per certificate of the PEM text.
-pub fn certs_info(pem: &str) -> Vec<Value> {
+pub fn certs_info(pem: &str, now: i64) -> Vec<Value> {
     let pems = Pem::iter_from_buffer(pem.as_bytes()).filter_map(Result::ok);
     let certs = pems.filter(|p| p.label == "CERTIFICATE");
     let parsed: Vec<Value> = certs
-        .filter_map(|p| p.parse_x509().ok().map(|c| cert_info(&c)))
+        .filter_map(|p| p.parse_x509().ok().map(|c| cert_info(&c, now)))
         .collect();
     parsed
 }
 
-pub fn shown(alias: &KeystoreAlias) -> Value {
+pub fn shown(alias: &KeystoreAlias, now: i64) -> Value {
     let kind = match alias.key_pem {
         Some(_) => "KEY_CERT",
         None => "CERT",
     };
     json!({
         "alias": alias.alias,
-        "certsInfo": {"certInfo": certs_info(&alias.cert_pem)},
+        "certsInfo": {"certInfo": certs_info(&alias.cert_pem, now)},
         "type": kind,
     })
 }

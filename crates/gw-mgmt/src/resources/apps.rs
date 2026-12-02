@@ -32,9 +32,10 @@ async fn create(
     if consumers::app(&s, &d, name).await.is_ok() {
         return Err(ApiError::exists(format!("app {name}")));
     }
-    let mut credential = new_key::credential(None, None, new_key::number(&body["keyExpiresIn"]));
+    let now = s.now_millis();
+    let mut credential =
+        new_key::credential(now, None, None, new_key::number(&body["keyExpiresIn"]));
     credential.api_products = new_key::products(&s, &new_key::names(&body["apiProducts"])).await?;
-    let now = ids::now_millis();
     let app = App {
         app_id: ids::uuid(),
         name: name.to_string(),

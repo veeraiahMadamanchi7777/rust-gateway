@@ -3,7 +3,7 @@
 //! process) that its `filter` holds for, every one without a filter,
 //! until it times out.
 
-use super::debug_store::{now_ms, trace_id, DebugSession};
+use super::debug_store::{trace_id, DebugSession};
 use crate::error::{ApiError, ApiResult};
 use crate::page_token::PageToken;
 use crate::path::{check_org, env};
@@ -127,7 +127,7 @@ async fn create(
                 (1, i64::MAX),
             )?,
         },
-        created_ms: now_ms(),
+        created_ms: s.now_millis(),
         filter: body["filter"].as_str().map(str::to_string),
     };
     let filter = condition(&session)?;
@@ -160,7 +160,7 @@ async fn list(
         .debug
         .of_revision(&revision)
         .into_iter()
-        .filter(|d| !d.expired())
+        .filter(|d| !d.expired(s.now_millis()))
         .collect();
     let page = paging.page(open, |d| d.name.as_str(), 25)?;
     Ok(Json(page.shown(

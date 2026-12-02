@@ -9,7 +9,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use gw_control::records::{now_millis, org_key, Environment};
+use gw_control::records::{org_key, Environment};
 use gw_core::ports::{EntityKind, Scope};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -55,7 +55,7 @@ async fn create(
         );
         return Err(ApiError::invalid(message));
     }
-    body.created_at = now_millis();
+    body.created_at = state.now_text();
     body.last_modified_at = body.created_at.clone();
     body.state = "ACTIVE".into();
     let key = org_key(&o, EntityKind::Environment, &body.name);

@@ -24,7 +24,12 @@ async fn new_credential(
     products: &[String],
     body: &Value,
 ) -> ApiResult<gw_domain::entities::Credential> {
-    let mut credential = new_key::credential(None, None, new_key::number(&body["keyExpiresIn"]));
+    let mut credential = new_key::credential(
+        s.now_millis(),
+        None,
+        None,
+        new_key::number(&body["keyExpiresIn"]),
+    );
     credential.api_products = new_key::products(s, products).await?;
     Ok(credential)
 }
@@ -40,7 +45,7 @@ async fn create(
         .ok_or_else(|| ApiError::invalid("an app needs a name"))?
         .to_string();
     let credential = new_credential(&s, &new_key::names(&body["apiProducts"]), &body).await?;
-    let now = ids::now_millis();
+    let now = s.now_millis();
     let app = GroupApp {
         app_id: ids::uuid(),
         name: name.clone(),
@@ -145,7 +150,7 @@ async fn update(
             app.callback_url = url.to_string();
         }
         app.credentials.extend(added);
-        app.last_modified_at = ids::now_millis();
+        app.last_modified_at = s.now_millis();
         Ok(app_view(app))
     });
     Ok(Json(shown.await?))

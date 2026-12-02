@@ -8,13 +8,15 @@ use gw_core::ports::EntityKind;
 use gw_domain::entities::{key, Credential, ProductRef};
 use serde_json::Value;
 
-/// A key that expires `expires_in_ms` from now, or never when negative.
+/// A key issued at `now` that expires `expires_in_ms` later, or never
+/// when negative.
 pub fn credential(
+    now: i64,
     consumer_key: Option<&str>,
     secret: Option<&str>,
     expires_in_ms: i64,
 ) -> Credential {
-    let issued_at = ids::now_millis();
+    let issued_at = now;
     Credential {
         consumer_key: consumer_key.map_or_else(|| ids::random(32), str::to_string),
         consumer_secret: secret.map_or_else(|| ids::random(16), str::to_string),

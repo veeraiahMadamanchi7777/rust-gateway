@@ -3,7 +3,7 @@
 //! through `gw_domain::entities::ApiProduct`.
 
 use crate::error::{ApiError, ApiResult};
-use crate::ids::now_millis;
+
 use crate::paging::{flag, StartCount};
 use crate::path::{check_org, org};
 use crate::records;
@@ -29,7 +29,7 @@ async fn create(
         .filter(|n| !n.is_empty())
         .map(str::to_string);
     let name = name.ok_or_else(|| ApiError::invalid("an API product needs a name"))?;
-    let now = now_millis().to_string();
+    let now = s.now_text();
     body["createdAt"] = json!(now);
     body["lastModifiedAt"] = json!(now);
     records::create(
@@ -102,7 +102,7 @@ async fn update(
     let current = records::get::<Value>(s.entities.as_ref(), &product_key).await?;
     body["name"] = json!(n);
     body["createdAt"] = current.body["createdAt"].clone();
-    body["lastModifiedAt"] = json!(now_millis().to_string());
+    body["lastModifiedAt"] = json!(s.now_text());
     records::update(s.entities.as_ref(), &product_key, &body, current.version).await?;
     Ok(Json(body))
 }

@@ -9,7 +9,6 @@ use pkcs8::der::Decode;
 use pkcs8::EncryptedPrivateKeyInfoRef;
 use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::PrivateKeyDer;
-use std::time::{SystemTime, UNIX_EPOCH};
 use x509_parser::pem::Pem;
 
 /// The validations `ignoreExpiryValidation` and `ignoreNewlineValidation`
@@ -18,17 +17,12 @@ use x509_parser::pem::Pem;
 pub struct Checks {
     pub ignore_expiry: bool,
     pub ignore_newline: bool,
+    /// Seconds since the Unix epoch by the gateway's clock, for expiry.
+    pub now: i64,
 }
 
 const GLUED: &str = "-----END CERTIFICATE----------BEGIN CERTIFICATE-----";
 const SPLIT: &str = "-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----";
-
-fn now_seconds() -> i64 {
-    let since = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    since.as_secs() as i64
-}
 
 /// A DER certificate as PEM text; PEM is returned as it is.
 fn as_pem(bytes: &[u8]) -> String {
@@ -70,7 +64,7 @@ pub fn certificates(bytes: &[u8], checks: Checks) -> ApiResult<String> {
     }
     for pem in certs {
         let cert = pem.parse_x509().map_err(|e| bad(e.to_string()))?;
-        let expired = cert.validity().not_after.timestamp() < now_seconds();
+        let expired = cert.validity().not_after.timestamp() < checks.now;
         if expired && !checks.ignore_expiry {
             let message = format!(
                 "the certificate `{}` has expired (set ignoreExpiryValidation=true to accept it)",

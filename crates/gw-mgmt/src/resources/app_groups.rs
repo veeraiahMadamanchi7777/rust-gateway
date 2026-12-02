@@ -38,7 +38,7 @@ async fn create(
     group.app_group_id = ids::uuid();
     group.organization = o;
     group.status = "active".into();
-    group.created_at = ids::now_millis();
+    group.created_at = s.now_millis();
     group.last_modified_at = group.created_at;
     group.apps.clear();
     records::create(s.entities.as_ref(), &record_key(&s, &group.name), &group).await?;
@@ -163,7 +163,7 @@ async fn update(
         if let Some(status) = status {
             group.status = status;
         }
-        group.last_modified_at = ids::now_millis();
+        group.last_modified_at = s.now_millis();
         Ok(group_view(group))
     });
     Ok(Json(shown.await?))

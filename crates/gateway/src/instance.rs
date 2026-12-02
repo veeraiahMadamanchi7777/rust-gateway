@@ -129,7 +129,7 @@ impl Instance {
         observe: Observability,
     ) -> Result<Instance, String> {
         let clock = wiring.clock.clone();
-        let stores = config.store.build(clock).await.map_err(text)?;
+        let stores = config.store.build(clock.clone()).await.map_err(text)?;
         bootstrap::apply(config, stores.entities.as_ref())
             .await
             .map_err(text)?;
@@ -150,7 +150,7 @@ impl Instance {
         let server = gw_runtime::serve(traffic, gateway.clone(), tls(config)?);
         let check = Arc::new(BuildCheck::new(loader.clone(), builder));
         let state = management_state(config, &stores, writes.clone(), check)?;
-        let state = state.with_trace(observe.trace.clone());
+        let state = state.with_trace(observe.trace.clone()).with_clock(clock);
         let management = bind(config.management.listen, "management").await?;
         let management_addr = management.local_addr().map_err(text)?;
         tasks.push(serve_management(management, state, &observe));

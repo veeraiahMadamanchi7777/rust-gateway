@@ -35,7 +35,7 @@ async fn recorded(
     let id = trace_id(&revision, &n);
     let mut all = trace.transactions(&id);
     all.truncate(session.count as usize);
-    if session.expired() {
+    if session.expired(s.now_millis()) {
         trace.stop_session(&id);
     }
     Ok((id, session, all))

@@ -39,7 +39,7 @@ async fn create(
     body.developer_id = ids::uuid();
     body.status = "active".into();
     body.apps.clear();
-    body.created_at = ids::now_millis();
+    body.created_at = s.now_millis();
     body.last_modified_at = body.created_at;
     records::create(
         s.entities.as_ref(),
@@ -69,7 +69,7 @@ async fn update(
     developer.last_name = body.last_name;
     developer.user_name = body.user_name;
     developer.attributes = body.attributes;
-    developer.last_modified_at = ids::now_millis();
+    developer.last_modified_at = s.now_millis();
     let developer_key = key(&o, EntityKind::Developer, &developer.developer_id);
     records::update(
         s.entities.as_ref(),

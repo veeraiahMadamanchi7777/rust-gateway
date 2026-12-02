@@ -9,7 +9,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::routing::post;
 use axum::{Json, Router};
-use gw_control::records::{env_key, now_millis, BundleType, Deployment};
+use gw_control::records::{env_key, BundleType, Deployment};
 use gw_core::ports::EntityKind;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -59,7 +59,7 @@ async fn deploy(
         environment: e,
         api_proxy: name,
         revision: rev,
-        deploy_start_time: now_millis(),
+        deploy_start_time: state.now_text(),
         state: "READY".into(),
     };
     match current {

@@ -4,7 +4,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::records;
 use crate::state::MgmtState;
 use gw_bundle::{BundleContent, ZipSource};
-use gw_control::records::{now_millis, org_key, Bundle, BundleType, Revision};
+use gw_control::records::{org_key, Bundle, BundleType, Revision};
 use gw_core::ports::{EntityKey, Scope};
 
 pub fn revision_key(org: &str, kind: BundleType, name: &str, rev: &str) -> EntityKey {
@@ -76,7 +76,7 @@ pub async fn import(
         .max();
     let rev = (next.unwrap_or(0) + 1).to_string();
     record.revision = rev.clone();
-    record.created_at = now_millis();
+    record.created_at = state.now_text();
     record.last_modified_at = record.created_at.clone();
     record.bundle = kind.blob_key(org, name, &rev);
     state.blobs.put(&record.bundle, zip).await?;

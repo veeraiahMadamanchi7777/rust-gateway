@@ -78,7 +78,7 @@ fn key_pair(spec: &Spec) -> ApiResult<KeyPair> {
     }
 }
 
-fn params(spec: &Spec) -> ApiResult<CertificateParams> {
+fn params(spec: &Spec, now: i64) -> ApiResult<CertificateParams> {
     let names = spec.alt_names.subject_alternative_name.clone();
     let mut params = CertificateParams::new(names).map_err(|e| ApiError::invalid(e.to_string()))?;
     let s = &spec.subject;
@@ -103,9 +103,8 @@ fn params(spec: &Spec) -> ApiResult<CertificateParams> {
     if days < 1 {
         return Err(ApiError::invalid("certValidityInDays must be at least 1"));
     }
-    params.not_before = OffsetDateTime::now_utc()
-        .replace_nanosecond(0)
-        .unwrap_or(OffsetDateTime::UNIX_EPOCH);
+    params.not_before =
+        OffsetDateTime::from_unix_timestamp(now).unwrap_or(OffsetDateTime::UNIX_EPOCH);
     params.not_after = params.not_before + Duration::days(days);
     Ok(params)
 }
@@ -121,13 +120,14 @@ fn name(spec: &Spec, from_query: Option<String>) -> ApiResult<String> {
 }
 
 /// The alias the spec describes, with its new key and certificate.
-pub fn make(body: &[u8], from_query: Option<String>) -> ApiResult<KeystoreAlias> {
+/// `now` is in seconds since the Unix epoch: the certificate's notBefore.
+pub fn make(body: &[u8], from_query: Option<String>, now: i64) -> ApiResult<KeystoreAlias> {
     let spec: Spec = serde_json::from_slice(body).map_err(|e| {
         ApiError::invalid(format!("the body is not a CertificateGenerationSpec: {e}"))
     })?;
     let alias = name(&spec, from_query)?;
     let key = key_pair(&spec)?;
-    let cert = params(&spec)?.self_signed(&key);
+    let cert = params(&spec, now)?.self_signed(&key);
     let cert =
         cert.map_err(|e| ApiError::invalid(format!("could not make the certificate: {e}")))?;
     Ok(KeystoreAlias {

@@ -41,9 +41,10 @@ async fn create(
     if let Some(name) = name.as_deref().filter(|n| keystore.body.alias(n).is_some()) {
         return Err(taken(name));
     }
+    let now = s.now_millis() / 1000;
     let alias = match name {
-        Some(name) => alias_form::read(name, request, &query).await?,
-        None => alias_self_signed::make(&body(request).await?, query.alias.clone())?,
+        Some(name) => alias_form::read(name, request, &query, now).await?,
+        None => alias_self_signed::make(&body(request).await?, query.alias.clone(), now)?,
     };
     if keystore.body.alias(&alias.alias).is_some() {
         return Err(taken(&alias.alias));
@@ -51,7 +52,7 @@ async fn create(
     keystore.body.aliases.push(alias.clone());
     let key = record_key(&s, &e, &k);
     records::update(s.entities.as_ref(), &key, &keystore.body, keystore.version).await?;
-    Ok(Json(alias_info::shown(&alias)))
+    Ok(Json(alias_info::shown(&alias, s.now_millis() / 1000)))
 }
 
 /// The keystore and the named alias in it, or 404.
@@ -70,7 +71,7 @@ pub async fn find(
 async fn one(State(s): State<MgmtState>, Path((o, e, k, a)): OneAlias) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
     let (_, _, alias) = find(&s, &e, &k, &a).await?;
-    Ok(Json(alias_info::shown(&alias)))
+    Ok(Json(alias_info::shown(&alias, s.now_millis() / 1000)))
 }
 
 async fn list(
@@ -93,7 +94,7 @@ async fn delete(
     keystore.aliases.retain(|x| x.alias != a);
     let key = record_key(&s, &e, &k);
     records::update(s.entities.as_ref(), &key, &keystore, version).await?;
-    Ok(Json(alias_info::shown(&alias)))
+    Ok(Json(alias_info::shown(&alias, s.now_millis() / 1000)))
 }
 
 pub fn routes() -> Router<MgmtState> {

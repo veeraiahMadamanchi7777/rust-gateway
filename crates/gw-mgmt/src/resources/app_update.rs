@@ -7,7 +7,6 @@
 use super::apps::attributes;
 use super::{consumers, new_key, view};
 use crate::error::{ApiError, ApiResult};
-use crate::ids;
 use crate::path::check_org;
 use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
@@ -44,7 +43,7 @@ async fn key_for_new_products(s: &MgmtState, app: &mut App, body: &Value) -> Api
 
 async fn add_key(s: &MgmtState, app: &mut App, products: &[String], body: &Value) -> ApiResult<()> {
     let expires = new_key::number(&body["keyExpiresIn"]);
-    let mut credential = new_key::credential(None, None, expires);
+    let mut credential = new_key::credential(s.now_millis(), None, None, expires);
     credential.api_products = new_key::products(s, products).await?;
     app.credentials.push(credential);
     Ok(())
@@ -83,7 +82,7 @@ pub async fn update(
     }
     app.attributes = attributes(&body);
     key_for_new_products(&s, app, &body).await?;
-    app.last_modified_at = ids::now_millis();
+    app.last_modified_at = s.now_millis();
     consumers::save_app(&s, app, Some(current.version)).await?;
     Ok(Json(view::app(&current.body)))
 }
@@ -108,7 +107,7 @@ pub async fn post(
     add_key(&s, app, &new_key::names(&body["apiProducts"]), &body).await?;
     app.attributes = attributes(&body);
     app.callback_url = body["callbackUrl"].as_str().unwrap_or_default().to_string();
-    app.last_modified_at = ids::now_millis();
+    app.last_modified_at = s.now_millis();
     consumers::save_app(&s, app, Some(current.version)).await?;
     Ok(Json(view::app(&current.body)).into_response())
 }

@@ -15,9 +15,3 @@ pub fn random(length: usize) -> String {
         .map(char::from)
         .collect()
 }
-
-pub fn now_millis() -> i64 {
-    gw_control::records::now_millis()
-        .parse()
-        .unwrap_or_default()
-}

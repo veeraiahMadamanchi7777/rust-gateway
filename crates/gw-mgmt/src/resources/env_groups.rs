@@ -9,7 +9,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use gw_control::records::{now_millis, org_key, EnvGroup};
+use gw_control::records::{org_key, EnvGroup};
 use gw_core::ports::{EntityKind, Scope};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -51,7 +51,7 @@ async fn create(
             "an environment group needs a name and hostnames",
         ));
     }
-    body.created_at = now_millis();
+    body.created_at = s.now_text();
     body.last_modified_at = body.created_at.clone();
     body.state = "ACTIVE".into();
     records::create(
@@ -105,7 +105,7 @@ async fn patch(
     if q.update_mask.is_empty() || q.update_mask.split(',').any(|f| f.trim() == "hostnames") {
         current.body.hostnames = body.hostnames;
     }
-    current.body.last_modified_at = now_millis();
+    current.body.last_modified_at = s.now_text();
     records::update(s.entities.as_ref(), &key, &current.body, current.version).await?;
     Ok(done(&s, "UPDATE", &current.body))
 }

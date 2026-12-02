@@ -103,6 +103,10 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 ## Management API
 
+- Timestamps (`createdAt`, `lastModifiedAt`, key `issuedAt`, deployment start), certificate
+  expiry checks, self-signed `notBefore` and debug session timeouts read the gateway's
+  `Clock` port, like the data plane.
+
 - Apigee's paths and shapes (verified against the Apigee REST reference): proxy and shared
   flow import, revisions, deploy and undeploy, deployment lists; environments (update,
   properties, `Operation` answers); environment groups and attachments; flow hooks; target

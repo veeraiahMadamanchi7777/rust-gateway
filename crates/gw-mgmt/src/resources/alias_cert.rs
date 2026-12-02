@@ -64,7 +64,7 @@ pub struct UpdateQuery {
 }
 
 impl UpdateQuery {
-    fn checks(&self) -> ApiResult<Checks> {
+    fn checks(&self, now: i64) -> ApiResult<Checks> {
         if self.ignore_expiry_validation.is_none() {
             let message = "the ignoreExpiryValidation query parameter is required";
             return Err(ApiError::invalid(message));
@@ -72,6 +72,7 @@ impl UpdateQuery {
         Ok(Checks {
             ignore_expiry: flag(&self.ignore_expiry_validation, "ignoreExpiryValidation")?,
             ignore_newline: flag(&self.ignore_newline_validation, "ignoreNewlineValidation")?,
+            now,
         })
     }
 }
@@ -85,14 +86,15 @@ pub async fn update(
     request: Request,
 ) -> ApiResult<Json<Value>> {
     check_org(&s, &o)?;
-    let checks = query.checks()?;
+    let now = s.now_millis() / 1000;
+    let checks = query.checks(now)?;
     let (mut keystore, version, _) = find(&s, &e, &k, &a).await?;
     let bytes = super::import_body::zip_from(request).await?;
     let cert_pem = alias_pem::certificates(&bytes, checks)?;
     let alias = keystore.aliases.iter_mut().find(|x| x.alias == a);
     let alias = alias.ok_or_else(|| ApiError::not_found(format!("alias {a}")))?;
     alias.cert_pem = cert_pem;
-    let shown = super::alias_info::shown(alias);
+    let shown = super::alias_info::shown(alias, now);
     let key = record_key(&s, &e, &k);
     records::update(s.entities.as_ref(), &key, &keystore, version).await?;
     Ok(Json(shown))

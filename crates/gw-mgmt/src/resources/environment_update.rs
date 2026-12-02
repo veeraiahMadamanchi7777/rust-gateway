@@ -11,7 +11,7 @@ use crate::records;
 use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::Json;
-use gw_control::records::{now_millis, org_key, Environment};
+use gw_control::records::{org_key, Environment};
 use gw_core::ports::EntityKind;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -47,7 +47,7 @@ pub async fn update(
     body.name = e;
     body.created_at = current.created_at;
     body.state = current.state;
-    body.last_modified_at = now_millis();
+    body.last_modified_at = s.now_text();
     write(&s, &body).await?;
     Ok(Json(body))
 }
@@ -74,7 +74,7 @@ pub async fn modify(
     }
     env.more
         .insert("nodeConfig".into(), body["nodeConfig"].clone());
-    env.last_modified_at = now_millis();
+    env.last_modified_at = s.now_text();
     write(&s, &env).await?;
     let target = format!("organizations/{o}/environments/{e}");
     Ok(Json(operation::finished(&o, "UPDATE", &target, json!(env))))

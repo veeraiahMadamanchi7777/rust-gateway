@@ -3,7 +3,6 @@
 
 use super::consumers;
 use crate::error::{ApiError, ApiResult};
-use crate::ids;
 use crate::records;
 use crate::state::MgmtState;
 use gw_core::ports::EntityKind;
@@ -63,7 +62,7 @@ impl Owner {
                 let mut found = consumers::developer(s, d).await?;
                 let result = change(&mut found.body.attributes)?;
                 self.limit(&found.body.attributes)?;
-                found.body.last_modified_at = ids::now_millis();
+                found.body.last_modified_at = s.now_millis();
                 let at = key(
                     &s.organization,
                     EntityKind::Developer,
@@ -75,7 +74,7 @@ impl Owner {
             Owner::App(d, a) => {
                 let (_, mut found) = consumers::app(s, d, a).await?;
                 let result = change(&mut found.body.attributes)?;
-                found.body.last_modified_at = ids::now_millis();
+                found.body.last_modified_at = s.now_millis();
                 consumers::save_app(s, &found.body, Some(found.version)).await?;
                 Ok(result)
             }
@@ -95,7 +94,7 @@ async fn product<R>(
         serde_json::from_value(found.body["attributes"].clone()).unwrap_or_default();
     let result = change(&mut attributes)?;
     found.body["attributes"] = json!(attributes);
-    found.body["lastModifiedAt"] = json!(ids::now_millis().to_string());
+    found.body["lastModifiedAt"] = json!(s.now_millis().to_string());
     records::update(s.entities.as_ref(), &at, &found.body, found.version).await?;
     Ok(result)
 }

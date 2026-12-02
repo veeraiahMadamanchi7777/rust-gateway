@@ -43,6 +43,7 @@ async fn create(
     let seconds = new_key::number(&body["expiresInSeconds"]);
     let millis = if seconds > 0 { seconds * 1000 } else { -1 };
     let key = new_key::credential(
+        s.now_millis(),
         body["consumerKey"].as_str(),
         body["consumerSecret"].as_str(),
         millis,

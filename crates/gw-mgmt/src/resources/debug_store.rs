@@ -4,7 +4,6 @@
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone)]
 pub struct DebugSession {
@@ -20,16 +19,10 @@ pub struct DebugSession {
 }
 
 impl DebugSession {
-    pub fn expired(&self) -> bool {
-        now_ms() > self.created_ms + self.timeout * 1000
+    /// Whether the session's timeout has passed at `now_ms`.
+    pub fn expired(&self, now_ms: i64) -> bool {
+        now_ms > self.created_ms + self.timeout * 1000
     }
-}
-
-pub fn now_ms() -> i64 {
-    let since = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    since.as_millis() as i64
 }
 
 /// Sessions by revision deployment (`env/api/rev`), then by name.

@@ -11,7 +11,7 @@ use crate::state::MgmtState;
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use gw_control::records::{now_millis, org_key, Attachment, EnvGroup};
+use gw_control::records::{org_key, Attachment, EnvGroup};
 use gw_core::ports::{EntityKind, Scope};
 use serde_json::{json, Value};
 
@@ -58,7 +58,7 @@ async fn create(
         name: env.to_string(),
         environment: env.to_string(),
         envgroup: g.clone(),
-        created_at: now_millis(),
+        created_at: s.now_text(),
     };
     let key = org_key(
         &o,

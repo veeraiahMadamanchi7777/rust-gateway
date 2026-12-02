@@ -1374,3 +1374,10 @@ JSONThreatProtection, AssertCondition, the management API resources without a se
 | A Redis in cluster mode is refused | not-covered by a scenario: `crates/gw-store/tests/redis_cluster.rs` |
 | Named management tokens with roles | covered: `management_tokens.feature` |
 | `validate` fails what a deployment refuses; `convert` leaves no stale files | covered: `cli_tools.feature` |
+
+## Management API timestamps (`management_clock.feature`)
+
+| Behaviour | Status |
+|---|---|
+| A developer's createdAt and lastModifiedAt are the time it was written, by the gateway's clock | covered: `management_clock.feature` |
+| An API product's createdAt is the time it was created | covered: `management_clock.feature` |

@@ -1,5 +1,5 @@
 pub use gw_control::DeployCheck;
-use gw_core::ports::{BlobStore, CacheStore, EntityStore};
+use gw_core::ports::{BlobStore, CacheStore, Clock, EntityStore, SystemClock};
 use std::sync::Arc;
 
 /// What every handler reaches.
@@ -19,6 +19,8 @@ pub struct MgmtState {
     pub trace: Option<Arc<gw_runtime::TraceObserver>>,
     /// The debug sessions created through this process.
     pub debug: Arc<crate::resources::debug_store::DebugStore>,
+    /// The gateway's clock: record timestamps and certificate checks.
+    pub clock: Arc<dyn Clock>,
 }
 
 impl MgmtState {
@@ -37,6 +39,7 @@ impl MgmtState {
             cache: None,
             trace: None,
             debug: Arc::default(),
+            clock: Arc::new(SystemClock),
         }
     }
 
@@ -48,6 +51,22 @@ impl MgmtState {
     pub fn with_cache(mut self, cache: Arc<dyn CacheStore>) -> Self {
         self.cache = Some(cache);
         self
+    }
+
+    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// Milliseconds since the Unix epoch, by the gateway's clock.
+    pub fn now_millis(&self) -> i64 {
+        let since = self.clock.now().duration_since(std::time::UNIX_EPOCH);
+        since.map(|d| d.as_millis() as i64).unwrap_or_default()
+    }
+
+    /// [`now_millis`](Self::now_millis) as the text records keep.
+    pub fn now_text(&self) -> String {
+        self.now_millis().to_string()
     }
 
     pub fn with_trace(mut self, trace: Arc<gw_runtime::TraceObserver>) -> Self {

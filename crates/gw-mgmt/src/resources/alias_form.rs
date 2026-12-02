@@ -30,10 +30,12 @@ pub struct AliasQuery {
 }
 
 impl AliasQuery {
-    pub fn checks(&self) -> ApiResult<Checks> {
+    /// The checks, with `now` in seconds since the Unix epoch.
+    pub fn checks(&self, now: i64) -> ApiResult<Checks> {
         Ok(Checks {
             ignore_expiry: flag(&self.ignore_expiry_validation, "ignoreExpiryValidation")?,
             ignore_newline: flag(&self.ignore_newline_validation, "ignoreNewlineValidation")?,
+            now,
         })
     }
 
@@ -97,8 +99,13 @@ async fn files(request: Request) -> ApiResult<Files> {
 }
 
 /// The alias a `keycertfile` or `pkcs12` upload describes, checked.
-pub async fn read(name: String, request: Request, query: &AliasQuery) -> ApiResult<KeystoreAlias> {
-    let (format, checks) = (query.format()?, query.checks()?);
+pub async fn read(
+    name: String,
+    request: Request,
+    query: &AliasQuery,
+    now: i64,
+) -> ApiResult<KeystoreAlias> {
+    let (format, checks) = (query.format()?, query.checks(now)?);
     let files = files(request).await?;
     // The deprecated `_password` query parameter; the form's field wins.
     let password = query.password.as_deref().map(str::as_bytes);
