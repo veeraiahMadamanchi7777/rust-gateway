@@ -420,10 +420,10 @@ Feature: import mulesoft translates policy bindings with jumps
     And the response header "Access-Control-Max-Age" is "30"
     And the backend received 0 requests
 
-  # MuleSoft: docs.mulesoft.com/mule-gateway/policies-included-cors (publicResource)
-  @assumed @jump-mulesoft-cors
-  # Assumed: MuleSoft docs not reachable from the build environment; a public resource allows every origin and answers `*`
-  Scenario: A public cors resource allows every origin, with the difference stated
+  # MuleSoft: policies-included-cors.adoc (publicResource default true; Public Resources and Groups: a public resource mirrors the preflight data in the response)
+  # Corrected: mirroring the caller's origin is what MuleSoft documents, so the policy is translated, not approximated
+  @jump-mulesoft-cors
+  Scenario: A public cors resource mirrors the preflight request
     Given this MuleSoft export:
       """
       apiVersion: gateway.mulesoft.com/v1alpha1
@@ -438,15 +438,20 @@ Feature: import mulesoft translates policy bindings with jumps
           config: {publicResource: true}
       """
     When I import it
-    Then the import report lists "policy cors (API instance orders)" as "approximated"
-    And the import report mentions "the caller's origin"
+    Then the import report lists "policy cors (API instance orders)" as "translated"
     And every imported bundle passes migrate-check
     When I deploy the import to "test"
     And I send GET /orders/1 with headers:
       | name   | value                   |
       | Origin | https://any.example.com |
     Then the response status is 200
-    And the response header "Access-Control-Allow-Origin" is present
+    And the response header "Access-Control-Allow-Origin" is "https://any.example.com"
+    When I send OPTIONS /orders/1 with headers:
+      | name                          | value                   |
+      | Origin                        | https://any.example.com |
+      | Access-Control-Request-Method | PATCH                   |
+    Then the response status is 200
+    And the response header "Access-Control-Allow-Methods" is "PATCH"
 
   # MuleSoft: policies-included-json-threat-protection.adoc (400 - Bad Request; maxContainerDepth, maxArrayElementCount; -1 means no limit; the Players example has a container depth of 3)
   # Corrected: the kit now answers MuleSoft's documented 400, so the policy is translated, not approximated

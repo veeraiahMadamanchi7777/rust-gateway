@@ -1,5 +1,6 @@
-//! MuleSoft `cors` to the CORS policy. A public resource allows every
-//! origin; otherwise the origin groups list the origins with their
+//! MuleSoft `cors` to the CORS policy. A public resource mirrors the
+//! preflight (the caller's origin, method and headers), as documented,
+//! so it allows every origin; otherwise the origin groups list the origins with their
 //! methods, headers and max age. MuleSoft answers preflights itself, so
 //! the policy does too, before authentication (the Auth stage).
 
@@ -62,9 +63,6 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     if !public && origins.is_empty() {
         return Err(Skip::because("no origin group lists an origin"));
     }
-    if public {
-        out.approximated("a public resource is answered with the caller's origin, not `*`");
-    }
     if groups.iter().any(|g| Some(g) != groups.first()) {
         out.approximated("the methods, headers and max age of the first origin group apply to all");
     }
@@ -72,7 +70,9 @@ pub fn jump(cfg: &mut Fields, out: &mut Out) -> Result<(), Skip> {
     let first = first.unwrap_or(Group { methods: None, headers: None, exposed: None, max_age: None });
     out.policy(Stage::Auth, "CORS", |p| {
         p.child("AllowOrigins").text(if public { "*".into() } else { origins.join(",") });
-        p.child("AllowMethods").text(first.methods.unwrap_or(EVERY_METHOD.into()));
+        let mirrored = "{request.header.Access-Control-Request-Method}".to_string();
+        let every = if public { mirrored } else { EVERY_METHOD.into() };
+        p.child("AllowMethods").text(first.methods.unwrap_or(every));
         let echo = "{request.header.Access-Control-Request-Headers}".to_string();
         p.child("AllowHeaders").text(first.headers.unwrap_or(echo));
         if let Some(exposed) = first.exposed {
