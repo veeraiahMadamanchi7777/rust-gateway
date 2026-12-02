@@ -81,7 +81,7 @@ Scenarios are in `reset_quota.feature`.
 | `<Identifier ref>` changes only that identifier's counter | covered |
 | `<Class ref>` changes only that class's counter | covered |
 | The counter of a quota with `UseQuotaConfigInAPIProduct` (and of a distributed one) | covered |
-| `InvalidRLPolicy`, `FailedToResolveRLPolicy` (500), `FailedToResolveAllowCountRef` | covered (`InvalidRLPolicy` is raised for a name no Quota policy in the process has, not per proxy) |
+| `InvalidRLPolicy`, `FailedToResolveRLPolicy` (500), `FailedToResolveAllowCountRef` | covered (`InvalidRLPolicy` when the API proxy has no Quota policy of that name, a Quota of another proxy included; not checked for a ResetQuota in a shared flow) |
 | `InvalidCount` at deployment | covered |
 | The change is discarded when the quota resets | not-covered |
 

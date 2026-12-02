@@ -7,11 +7,8 @@ mod config;
 mod counting;
 mod distribution;
 pub mod limits;
-mod registry;
 pub mod sync;
 mod time_unit;
-
-pub use registry::is_built;
 
 use super::faults::{self, FAMILY};
 use super::inputs;
@@ -35,8 +32,15 @@ pub fn counter_key(scope: &str, counter: &str, class: &str, identifier: &str) ->
 struct Quota(QuotaConfig, OnceLock<()>);
 
 pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
-    registry::built(&def.name);
     Ok(Arc::new(Quota(config::read(def)?, OnceLock::new())))
+}
+
+/// What ResetQuota needs to find the counter of the Quota policy `def`.
+pub fn info(def: &PolicyDef) -> Option<QuotaInfo> {
+    config::read(def).ok().map(|config| QuotaInfo {
+        counter: config.counter,
+        product_step: config.product_step,
+    })
 }
 
 impl Quota {

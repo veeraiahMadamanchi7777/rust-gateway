@@ -9,7 +9,7 @@ method, scenario by scenario, is in [CONFORMANCE.md](CONFORMANCE.md).
 
 | Crate | What |
 |---|---|
-| `gw-core` | Contracts: values, elements, messages, faults, context (with `RequestInfo` and the read-only variables), `Policy`, registry, ports. |
+| `gw-core` | Contracts: values, elements, messages, faults, context (with `RequestInfo` and the read-only variables), `Policy`, registry and `DeployContext`, ports, `LocalState` (per-instance state in `Services.local`). |
 | `gw-expr` | Conditions, message templates, path and glob patterns. |
 | `gw-bundle` | Bundle model, XML/YAML loading, directory/zip sources, zip packing, validation, conversion, deploy-time token replacement. |
 | `gw-domain` | The records several crates agree on: developers, apps, API products, keys, OAuth tokens (kept in the `TokenStore`), keystores, aliases, references, TLS stores, target servers; `SslInfo` (TLS settings of targets and ServiceCallout); the consumer record cache and the KVM read cache keys (`kvm_cache`). |
@@ -187,8 +187,8 @@ Policies
 
 - Quota: `class.total.exceed.count` across intervals, the product's `quotaCounterScope`
   per-operation counters, the `second` unit and the 10-second floor for sync intervals are
-  not enforced. ResetQuota raises `InvalidRLPolicy` for a name no Quota policy built in the
-  process has (not checked per proxy).
+  not enforced. ResetQuota in a shared flow does not check that the Quota policy it names
+  exists (`InvalidRLPolicy` is checked against the API proxy's own Quota policies only).
 - SpikeArrest: the rate is not divided per node.
 - ResponseCache: attachment and size limits, `InvalidCacheResourceReference` and
   `CacheNotFound` are not implemented.

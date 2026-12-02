@@ -33,7 +33,7 @@ additions made after the first version of this plan.
 | Pattern | Where | What it buys |
 |---|---|---|
 | **Ports and adapters** | Traits in `gw-core::ports`: `EntityStore`, `BlobStore`, `ChangeFeed`, `CounterStore`, `CacheStore`, `Clock` (built), `HttpClient`, `LogSink` (step 2). Adapters: memory, file, Redis, hyper. | Runtime and policies never name a concrete store or client; tests use fakes; Redis is a drop-in. |
-| **Registry + factory** | `PolicyRegistry` maps a policy kind (`"SpikeArrest"`) to a `PolicyFactory`. | Adding a policy is one new file and one `register` line. Nothing else changes. |
+| **Registry + factory** | `PolicyRegistry` maps a policy kind (`"SpikeArrest"`) to a `PolicyFactory`, or to a `DeployedPolicyFactory` that also receives the `DeployContext` (organization, environment, proxy, the bundle's other policies). | Adding a policy is one new file and one `register` line. Nothing else changes. |
 | **Strategy** | `Balancer` (round robin, weighted, least connections), `QuotaWindow` (calendar, rolling, flexi), `HealthProbe` (TCP, HTTP), `ElementSource` (XML, YAML), `BundleSource` (directory, zip). | Each variant is a small file behind one trait. |
 | **Pipeline (chain of steps)** | One `StepRunner` executes a list of steps. | The same code runs proxy flows, target flows, fault rules, shared flows and flow hooks. |
 | **Composite** | `VariableScope`: a chain of `VariableProvider`s, one per namespace (`request.*`, `response.*`, `system.*`, custom). | New variable namespaces plug in without touching the context. |
