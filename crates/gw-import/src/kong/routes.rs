@@ -65,7 +65,8 @@ fn expression(fields: &mut Fields, label: &str) -> Result<(), Entry> {
             label,
             format!(
                 "it is a route of Kong's expressions router (`{expression}`), which is not \
-                 translated: add a conditional flow for it by hand"
+                 translated: add a conditional flow for it by hand; until then, its calls go \
+                 to whichever translated route takes them, with that route's plugins"
             ),
         )),
         None => Ok(()),

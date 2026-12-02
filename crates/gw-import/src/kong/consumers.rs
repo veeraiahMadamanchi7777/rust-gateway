@@ -19,27 +19,25 @@ fn importable(key: &str) -> bool {
 
 /// The report line for keys that cannot be imported; never their values.
 fn refused_note(refused: &[&String]) -> String {
-    let (count, verb) = match refused.len() {
-        1 => ("1 key".to_string(), "holds"),
-        n => (format!("{n} keys"), "hold"),
+    let (count, verb, it) = match refused.len() {
+        1 => ("1 key".to_string(), "holds", "it was not imported: its"),
+        n => (format!("{n} keys"), "hold", "they were not imported: their"),
     };
     let placeholders = refused.iter().filter(|k| k.starts_with('$')).count();
     let hint = match placeholders {
         0 => String::new(),
+        1 => "; 1 looks like a placeholder (`$NAME`) filled in when Kong starts: the real \
+              value is needed, and is refused the same way if it is a JWT"
+            .to_string(),
         n => format!(
-            "; {n} looks like a placeholder (`$NAME`) filled in when Kong starts: the real \
-             value is needed, and is refused the same way if it is a JWT"
+            "; {n} look like placeholders (`$NAME`) filled in when Kong starts: the real \
+             values are needed, and are refused the same way if they are JWTs"
         ),
     };
     format!(
         "{count} {verb} characters Apigee does not accept in a consumer key (only letters, \
-         digits, `_` and `-`: organizations.developers.apps.keys/create), so {} not \
-         imported: its callers need a new key{hint}",
-        if refused.len() == 1 {
-            "it was"
-        } else {
-            "they were"
-        }
+         digits, `_` and `-`: organizations.developers.apps.keys/create), so {it} callers \
+         need a new key{hint}"
     )
 }
 

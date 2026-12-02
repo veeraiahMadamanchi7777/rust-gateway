@@ -5,12 +5,15 @@ A plan for moving configuration from three other gateways onto this one. It foll
 
 **Where it stands.** K0, the shared core, is built (crate `gw-import`, command
 `rust-gateway import`), with the generic form and a first slice of K1a for Kong: services,
-routes, upstreams, consumers and their key-auth keys, and the `cors`, `key-auth` and
-`rate-limiting` jumps (`pre-function` and `post-function` copy their Lua into the report).
-Scenarios: `crates/gateway/tests/features/import_*.feature`, all Kong ones `@assumed`
-because docs.konghq.com was not reachable from the build environment; re-check them
-against the Kong documentation. A realistic export is in `compat/kong/`. See "Writing a
-jump" below before adding a plugin.
+routes, upstreams, consumers and their key-auth keys and groups, and the `cors`,
+`key-auth`, `rate-limiting`, `rate-limiting-advanced`, `acl`, `ip-restriction`,
+`request-termination`, `request-transformer`, `correlation-id`, `prometheus`, `datadog`,
+`zipkin` and `opentelemetry` jumps (`pre-function` and `post-function` copy their Lua into
+the report). Scenarios: `crates/gateway/tests/features/import_*.feature`; the Kong ones
+cite Kong's code (`Kong/kong`: each plugin's `schema.lua` and `handler.lua`) or its
+documentation source (`Kong/developer.konghq.com`) as `# Kong:`. A realistic export is in
+`compat/kong/`; the kit was also run over 606 real declarative files (see "Tested against
+real configurations" under Phase K1). See "Writing a jump" below before adding a plugin.
 
 ## The idea
 
@@ -189,7 +192,7 @@ same way), YAML or JSON. Kong Ingress Controller CRDs are a later item.
 | Consumers, `keyauth_credentials` | Developers, apps, keys with the same values | translated |
 | `key-auth` | VerifyAPIKey (key location from `key_names`, `hide_credentials` as AssignMessage remove) | translated |
 | `rate-limiting`, `rate-limiting-advanced` | SpikeArrest for `second`; Quota for `minute` to `year`; `limit_by` to `Identifier`; `policy: redis` to `Distributed` | approximated (window algorithm differs: state it) |
-| `acl` + consumer groups | API products per group; the product check VerifyAPIKey already does | approximated |
+| `acl` + consumers' `acls` | A key value map of each app's groups; a lookup after the key check, RaiseFault 401/403, X-Consumer-Groups (built: see K1 as built) | translated; consumer groups (the entity) not translated |
 | `jwt`, `openid-connect` (token validation only) | VerifyJWT with the consumer's key or the issuer's JWKS | translated; OIDC login flows not translated |
 | `oauth2` | OAuthV2 (`GenerateAccessToken`, `VerifyAccessToken`) | approximated; existing tokens are not carried over |
 | `basic-auth` | BasicAuthentication decode + KVM lookup + RaiseFault (G2) | approximated |
@@ -205,7 +208,7 @@ same way), YAML or JSON. Kong Ingress Controller CRDs are a later item.
 | `http-log`, `tcp-log`, `syslog`, `file-log` | MessageLogging | translated for syslog and file; HTTP log as a ServiceCallout without `<Response>` |
 | `request-validator` | OASValidation (G1) | after G1 |
 | `pre-function`, `post-function`, custom Lua plugins, `serverless-functions` | Not translated: the Lua source is copied into the report beside the flow it ran in | by hand, usually as JavaScript |
-| `prometheus`, `datadog`, `zipkin`, `opentelemetry` | Nothing: the gateway's own `/metrics` and logs | reported as replaced |
+| `prometheus`, `datadog`, `zipkin`, `opentelemetry` | Nothing: the gateway's own `/metrics` and logs | metrics: approximated, replaced; tracing: not translated (no spans exported) |
 | gRPC, TCP/stream routes, `websocket-*` | Not translated (G5) | |
 
 Plugin scope matters: Kong plugins attach globally, per service, per route or per
@@ -216,9 +219,65 @@ with scenarios.
 
 - **K1a** (routing and identity): services, routes, upstreams, consumers, `key-auth`,
   `acl`, `cors`, `ip-restriction`, scopes. Done with K0: services, routes (not regex
-  paths), upstreams, consumers, `key-auth`, `cors`, `rate-limiting`, scopes. Left:
-  `acl`, `ip-restriction`, regex paths, health checks (reported today).
-- **K1b** (the rest of the table), in the order the corpus shows them used.
+  paths), upstreams, consumers, `key-auth`, `cors`, `rate-limiting`, scopes; then
+  `acl` and `ip-restriction`. Left: regex paths, health checks (reported today).
+- **K1b** (the rest of the table), in the order the corpus shows them used. Done:
+  `rate-limiting-advanced`, `request-termination`, `request-transformer`,
+  `correlation-id`, and the metrics and tracing plugins. Left, by use in the corpus:
+  `openid-connect`, `request-validator`, `http-log`, `basic-auth`, `jwt`, `hmac-auth`.
+
+**K1 as built, beyond K0.** Read as Kong reads the file: `_comment` and `_ignore` are
+ignored on any entity; `_plugin_configs` is merged under a plugin's own `config` where its
+`_config` names it; `_info.defaults` is named, not applied; top-level `acls` and credential
+lists go to the consumers they name. A plugin's own fields: `protocols` with `http` or
+`https` is the default; without them the plugin never runs here and nothing is written;
+`enabled: false` writes nothing; `condition` (CEL) is not translated; `ordering` and
+`run_on` are approximated; `partials` are reported with the plugin. A service whose
+`protocol` is not HTTP or HTTPS (Supabase's realtime service is `ws`), a route of the
+expressions router and a route without `http`/`https` are not translated, with their routes
+and plugins; an HTTPS-only route is approximated. Choices in the jumps:
+
+- `acl`: the consumers' groups become the key value map `kong-acl-groups` (app name to
+  `admin, anon`, as X-Consumer-Groups carries them); the plugin looks the app up after the
+  key check and answers 401 (no consumer) or 403 as Kong does. Membership stays data that
+  operators edit, as Kong's `acls` were, so it is translated, not approximated.
+- `ip-restriction`: AccessControl on `client.ip` (the connection's address, which is what
+  Kong checks unless `real_ip_header` and `trusted_ips` are set in `kong.conf`, which is not
+  in the file); Kong's status and message come from the fault rule.
+- `rate-limiting` by consumer or credential counts a call with neither by the caller's
+  address, as Kong's handler does; `rate-limiting-advanced`'s sliding window becomes a
+  `rollingwindow` quota (approximated).
+- `request-transformer`: `$(...)` templates that read one header or query parameter
+  become message templates; other Lua, body changes, `replace.uri` and placeholders such
+  as Supabase's `$LUA_AUTH_EXPR` are not translated.
+- `prometheus`, `datadog`: approximated, replaced by the gateway's `/metrics`. `zipkin`,
+  `opentelemetry`: not translated, since the gateway exports no traces.
+- `request-validator` has no jump: Kong validates every call of the route whatever its
+  path, and an OpenAPI document selects operations by path template, so a document that
+  stood for the plugin would have to be written for the route's actual paths by hand.
+- A key that is not letters, digits, `_` and `-` (a JWT, as Supabase's keys are) is not
+  imported: Apigee documents that rule for imported consumer keys
+  (`organizations.developers.apps.keys/create`), so the management API keeps it.
+- Known difference not reported per service: Kong does not check an upstream's certificate
+  unless `tls_verify` is set; this gateway checks it against the public roots.
+
+**Tested against real configurations.** The kit was run over 606 real Kong declarative
+files: Supabase's production `docker/volumes/api/kong.yml`, Kong's docker-kong and Kong/kong
+repositories, and decK's test data (679 YAML files, of which those with `_format_version`
+or `services:`). Before this work: 585 imported, 21 refused (19 are not decK files, 2 are
+not valid YAML); 498 objects translated, 333 approximated, 842 not translated; 194 of 194
+bundles pass `migrate-check`. After: 585 imported, 21 refused (the same files); 628
+translated, 310 approximated, 758 not translated; 224 of 224 bundles pass `migrate-check`
+with nothing unsupported. Some "not translated" entries are new on purpose (WebSocket
+services, expression routes and their plugins were "approximated" before, which overstated
+them). In Supabase's file, what is still not translated: the WebSocket realtime service
+(`ws`), the OAuth route with a regular-expression path, the admin-only OpenAPI route of the
+expressions router (until it is added by hand its calls fall to `rest-v1`, whose ACL also
+allows `anon`), the `request-transformer` plugins whose values are `$LUA_*_EXPR`
+placeholders filled with Lua at start-up, the `post-function` Lua (a Content-Security-Policy
+header and the removal of an empty header), and `basic-auth` on the dashboard; the two
+consumers' keys are `$NAME` placeholders that become JWTs, which Apigee does not accept as
+consumer keys.
 
 Prompt: `Phase K1a of docs/design/MIGRATION-KITS.md. For each row: a scenario from Kong's
 documentation (docs.konghq.com, cited), then the reader. Stop and report any row whose
