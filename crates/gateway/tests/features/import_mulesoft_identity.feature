@@ -301,3 +301,52 @@ Feature: import mulesoft translates JWT validation, client id enforcement and me
       | name         | value |
       | x-request-id | r-42  |
     Then the response status is 200
+
+  # MuleSoft: flex-gateway-istio.adoc (the message-logging-flex example: a Request item in the first section, a Response item in the second)
+  # MuleSoft: policies-flex-dataweave-support.adoc (attributes.version, attributes.method, attributes.headers, attributes.requestUri, attributes.statusCode; ++ and default)
+  # MuleSoft: policies-included-message-logging.adoc (category: log message prefix; firstSection and secondSection default false)
+  @jump-mulesoft-message-logging
+  Scenario: The documented message-logging example, with texts and request values joined by ++
+    Given this MuleSoft export:
+      """
+      apiVersion: gateway.mulesoft.com/v1alpha1
+      kind: ApiInstance
+      metadata:
+        name: bookinfo-reviews
+      spec:
+        address: http://0.0.0.0:8081/bookinfo/reviews/
+        services:
+          upstream:
+            address: http://reviews.bookinfo.svc:9080
+        policies:
+        - policyRef:
+            name: message-logging-flex
+          config:
+            loggingConfiguration:
+            - itemName: "Request"
+              itemData:
+                message: "#['> ' ++ attributes.version ++ ' ' ++  attributes.method ++ ' ' ++ attributes.headers.host ++ attributes.requestUri]"
+                level: "INFO"
+                category: audit
+                firstSection: true
+            - itemName: "Response"
+              itemData:
+                message: "#['< Status=' ++ attributes.statusCode ++ ' Length=' ++ (attributes.headers['content-length'] default 'none')]"
+                level: "INFO"
+                secondSection: true
+            - itemName: "Nowhere"
+              itemData:
+                message: "#[attributes.method]"
+                level: "WARN"
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "policy message-logging (API instance bookinfo-reviews)" as "approximated"
+    And the import report mentions "item `Response` is not logged"
+    And every imported bundle passes migrate-check
+    And the imported file "bookinfo-reviews/apiproxy/policies/MessageLogging-bookinfo-reviews.xml" contains "HTTP/{request.version} {request.verb} {request.header.host}{request.uri}</Message>"
+    And the imported file "bookinfo-reviews/apiproxy/policies/MessageLogging-bookinfo-reviews.xml" contains "<Message>audit "
+    And no imported bundle contains "<logLevel>WARN</logLevel>"
+    When I deploy the import to "test"
+    And I send GET /bookinfo/reviews/1
+    Then the response status is 200

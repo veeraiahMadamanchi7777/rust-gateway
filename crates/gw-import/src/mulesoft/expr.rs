@@ -7,7 +7,7 @@
 fn named<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     let rest = text.strip_prefix(prefix)?;
     let name = if let Some(dotted) = rest.strip_prefix('.') {
-        dotted.trim_matches('"')
+        dotted.trim_matches(|c| c == '\'' || c == '"')
     } else {
         let inner = rest.strip_prefix('[')?.strip_suffix(']')?;
         inner.trim_matches(|c| c == '\'' || c == '"')
@@ -15,6 +15,18 @@ fn named<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     let fine = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
     (!name.is_empty() && name.chars().all(fine)).then_some(name)
 }
+
+/// The predefined DataWeave values with a flow variable of the same
+/// meaning (policies-flex-dataweave-support.adoc).
+const ATTRIBUTES: &[(&str, &str)] = &[
+    ("attributes.remoteAddress", "client.ip"),
+    ("attributes.method", "request.verb"),
+    ("attributes.requestPath", "request.path"),
+    ("attributes.requestUri", "request.uri"),
+    ("attributes.scheme", "client.scheme"),
+    ("attributes.statusCode", "response.status.code"),
+    ("payload", "message.content"),
+];
 
 /// The flow variable a whole `#[...]` expression reads, if it reads one
 /// request value: a header, a query parameter, the caller's address, the
@@ -25,11 +37,9 @@ pub fn variable(expression: &str) -> Option<String> {
         .strip_prefix("#[")?
         .strip_suffix(']')?
         .trim();
-    match inner {
-        "attributes.remoteAddress" => return Some("client.ip".into()),
-        "attributes.method" => return Some("request.verb".into()),
-        "attributes.requestPath" => return Some("request.path".into()),
-        _ => {}
+    let known = ATTRIBUTES.iter().find(|(name, _)| *name == inner);
+    if let Some((_, variable)) = known {
+        return Some(variable.to_string());
     }
     if let Some(name) = named(inner, "attributes.headers") {
         return Some(format!("request.header.{}", name.to_lowercase()));
@@ -50,9 +60,45 @@ pub fn template(value: &str) -> Result<String, String> {
         };
     }
     let found = variable(value).map(|v| format!("{{{v}}}"));
-    found.ok_or(format!(
+    found.or_else(|| joined(value)).ok_or(format!(
         "the DataWeave expression `{value}` is not translated; write it as a flow variable by hand"
     ))
+}
+
+/// One part of a `++` concatenation: a quoted text, or one value.
+fn part(text: &str) -> Option<String> {
+    let text = text.trim();
+    let quoted = |q: char| text.strip_prefix(q).and_then(|t| t.strip_suffix(q));
+    if let Some(inner) = quoted('\'').or_else(|| quoted('"')) {
+        let plain = !inner.contains(['\'', '"', '{', '}', '\\']);
+        return plain.then(|| inner.to_string());
+    }
+    if text == "attributes.version" {
+        return Some("HTTP/{request.version}".into());
+    }
+    variable(&format!("#[{text}]")).map(|v| format!("{{{v}}}"))
+}
+
+/// `#['> ' ++ attributes.method ++ attributes.requestUri]`: quoted texts
+/// and single values joined with `++`, as one message template.
+fn joined(value: &str) -> Option<String> {
+    let inner = value.trim().strip_prefix("#[")?.strip_suffix(']')?;
+    let mut parts = Vec::new();
+    let (mut start, mut quote) = (0, None);
+    for (at, c) in inner.char_indices() {
+        match (quote, c) {
+            (None, '\'' | '"') => quote = Some(c),
+            (Some(q), c) if c == q => quote = None,
+            (None, '+') if inner[at..].starts_with("++") && at >= start => {
+                parts.push(&inner[start..at]);
+                start = at + 2;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&inner[start..]);
+    let found: Option<Vec<String>> = parts.into_iter().map(part).collect();
+    found.map(|p| p.concat())
 }
 
 #[cfg(test)]
@@ -68,5 +114,13 @@ mod tests {
         assert_eq!(variable("#[upper(attributes.method)]"), None);
         assert_eq!(template("plain").as_deref(), Ok("plain"));
         assert!(template("#[now()]").is_err());
+        let line = template(
+            "#['> ' ++ attributes.version ++ ' ' ++ attributes.method ++ attributes.requestUri]",
+        );
+        assert_eq!(
+            line.as_deref(),
+            Ok("> HTTP/{request.version} {request.verb}{request.uri}")
+        );
+        assert!(template("#['a' ++ upper(attributes.method)]").is_err());
     }
 }
