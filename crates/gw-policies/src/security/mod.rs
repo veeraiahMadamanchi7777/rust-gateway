@@ -15,6 +15,7 @@ mod basic_authentication;
 mod cache_expiry;
 mod consumer;
 mod consumer_vars;
+pub(crate) use consumer_vars::PRODUCT_WIDE;
 pub mod cors;
 mod faults;
 mod hmac;

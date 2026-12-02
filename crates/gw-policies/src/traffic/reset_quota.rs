@@ -101,11 +101,12 @@ impl ResetQuota {
             .unwrap_or_default();
         let step = target.product_step.as_deref();
         let product = step.map(|step| limits::product_counter_scope(ctx, step));
-        let scope = format!("{proxy}|{}", product.unwrap_or_default());
         let counter = match target.counter.as_str() {
             "" => quota,
             shared => shared,
         };
+        let product = product.unwrap_or_default();
+        let (scope, counter) = super::quota::scope_and_counter(&proxy, &product, counter);
         counter_key(&scope, counter, &class, &identifier)
     }
 }

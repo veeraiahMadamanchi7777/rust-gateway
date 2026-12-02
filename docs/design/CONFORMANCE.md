@@ -67,7 +67,7 @@ Scenarios are in `quota_policy.feature` unless another file is named.
 | `class.total.exceed.count` summed over all intervals | covered: `quota_units.feature` (kept in a counter next to the quota's that no interval resets) |
 | Faults `InvalidMessageWeight`, `FailedToResolveQuotaIntervalReference`, `FailedToResolveQuotaIntervalTimeUnitReference` (500) | covered |
 | Deployment errors `InvalidQuotaInterval`, `InvalidQuotaTimeUnit`, `InvalidQuotaType`, `InvalidStartTime`, `StartTimeNotSupported`, `InvalidSynchronizeIntervalForAsyncConfiguration`, `InvalidAsynchronizeConfigurationForSynchronousQuota` | covered |
-| Product `quotaCounterScope` (`PROXY` / per-operation counters) | not-covered |
+| Product `quotaCounterScope`: `PRODUCT` one counter for every operation of the product across proxies; `OPERATION` (and unspecified) one per operation; an operation's own quota keeps its own counter (`PROXY` one per proxy is not-covered) | covered: `quota_counter_scope.feature` |
 | `<TimeUnit>second</TimeUnit>` on a non-distributed quota | covered: `quota_units.feature` |
 | `second` on a distributed quota refused with `InvalidQuotaTimeUnit`; a `SyncIntervalInSeconds` under 10 used as 10 | covered: `quota_units.feature`, `quota_distributed.feature` (`@assumed`: the page names no error for either) |
 

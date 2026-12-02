@@ -190,8 +190,7 @@ Runtime
 
 Policies
 
-- Quota: the product's `quotaCounterScope` per-operation counters are not enforced.
-  ResetQuota in a shared flow does not check that the Quota policy it names exists
+- Quota: ResetQuota in a shared flow does not check that the Quota policy it names exists
   (`InvalidRLPolicy` is checked against the API proxy's own Quota policies only).
 - ResponseCache: attachment limits, `InvalidCacheResourceReference` and `CacheNotFound` are
   not implemented (the two faults need the environment's caches at deployment).

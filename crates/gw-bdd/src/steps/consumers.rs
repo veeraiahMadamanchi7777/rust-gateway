@@ -46,6 +46,14 @@ async fn a_product_with_quota(
     create(world, Method::POST, "/apiproducts", body).await;
 }
 
+/// An API product in Apigee's JSON shape, given in full.
+#[given(expr = "an API product:")]
+async fn a_product_given(world: &mut GatewayWorld, step: &cucumber::gherkin::Step) {
+    let text = step.docstring.as_deref().expect("a product body");
+    let body: Value = serde_json::from_str(text).expect("a JSON product");
+    create(world, Method::POST, "/apiproducts", body).await;
+}
+
 #[given(expr = "a developer {string}")]
 async fn a_developer(world: &mut GatewayWorld, email: String) {
     let user = email.split('@').next().unwrap_or("dev");

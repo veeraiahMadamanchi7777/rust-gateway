@@ -30,6 +30,17 @@ pub fn counter_key(scope: &str, counter: &str, class: &str, identifier: &str) ->
     format!("quota|{scope}|{counter}|{class}|{identifier}")
 }
 
+/// The counter scope and name for a request: the proxy's own, unless the
+/// API product asks for one counter across all its proxies
+/// (`quotaCounterScope` `PRODUCT`), which no policy name splits either.
+pub fn scope_and_counter<'a>(proxy: &str, product: &str, counter: &'a str) -> (String, &'a str) {
+    if product.ends_with(crate::security::PRODUCT_WIDE) {
+        let environment = proxy.rsplit_once('|').map_or(proxy, |(env, _)| env);
+        return (format!("{environment}|*|{product}"), "product");
+    }
+    (format!("{proxy}|{product}"), counter)
+}
+
 struct Quota(QuotaConfig, OnceLock<()>);
 
 pub fn factory(def: &PolicyDef) -> Result<Arc<dyn Policy>, ConfigError> {
@@ -145,10 +156,10 @@ impl Policy for Quota {
         ctx.set(&name, identifier.as_str());
         let proxy = inputs::proxy_scope(ctx);
         self.1.get_or_init(|| self.register(&services, &proxy));
-        let scope = format!("{proxy}|{}", limits.counter_scope);
+        let (scope, counter) = scope_and_counter(&proxy, &limits.counter_scope, &config.counter);
         let class = limits.allowed.class.as_deref().unwrap_or_default();
         let now = services.clock.now();
-        let key = counter_key(&scope, &config.counter, class, &identifier);
+        let key = counter_key(&scope, counter, class, &identifier);
         let request = counting::Request {
             key: &key,
             window: self.window(&limits, now),

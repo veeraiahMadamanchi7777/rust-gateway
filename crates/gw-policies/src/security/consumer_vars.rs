@@ -67,6 +67,10 @@ pub fn set_consumer(ctx: &mut MessageContext, prefix: &str, consumer: &Consumer)
     }
 }
 
+/// The counter-scope suffix of a product-wide counter: one counter for
+/// every operation of the product, whichever proxy serves it.
+pub const PRODUCT_WIDE: &str = "|product";
+
 /// Variables about the product, including its quota settings.
 pub fn set_product(
     ctx: &mut MessageContext,
@@ -108,7 +112,7 @@ pub fn set_product(
         product.quota_counter_scope.as_str(),
     ) {
         (Some(index), Some(_), _) => format!("|op{index}"),
-        (_, _, "PRODUCT") => String::new(),
+        (_, _, "PRODUCT") => PRODUCT_WIDE.to_string(),
         (_, _, "PROXY") => format!("|proxy:{}", target.proxy),
         (Some(index), None, _) => format!("|op{index}"),
         (None, _, _) => String::new(),
