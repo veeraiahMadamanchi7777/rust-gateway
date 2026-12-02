@@ -192,8 +192,9 @@ Policies
 
 - Quota: ResetQuota in a shared flow does not check that the Quota policy it names exists
   (`InvalidRLPolicy` is checked against the API proxy's own Quota policies only).
-- ResponseCache: attachment limits, `InvalidCacheResourceReference` and `CacheNotFound` are
-  not implemented (the two faults need the environment's caches at deployment).
+- ResponseCache: attachment limits are not implemented. `InvalidCacheResourceReference` and
+  `CacheNotFound` are not applicable: a cache exists as soon as a policy names it, and there
+  is no Message Processor whose cache could be missing.
 - JWT: nested signed-then-encrypted JWTs are not generated.
 - The API-key benchmark slowdown is parked;
   what was measured is in `benches/README.md`.

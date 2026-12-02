@@ -123,7 +123,7 @@ Scenarios are in `response_cache.feature`.
 | `<CacheLookupTimeoutInSeconds>` default 30: a slower lookup is a miss | not-covered by a scenario (unit test `traffic/cache.rs`; a scenario cannot slow the cache) |
 | `invalidentry` | not-covered |
 | `InvalidTimeout`, `InvalidMessagePatternForErrorCode` at deployment | covered |
-| `InvalidCacheResourceReference`, `CacheNotFound` | not-supported (a named cache exists as soon as a policy names it) |
+| `InvalidCacheResourceReference`, `CacheNotFound` | not applicable: on Apigee X a cache exists as soon as a policy names it (the management API's cache list is derived from the deployed policies), so no name is unknown; `CacheNotFound` is about a cache missing on one Message Processor, which has no equivalent here |
 | A response over 256 KB is sent and not cached; a key over 2 KB is neither looked up nor stored (`#Usage_Notes`, `#CacheKeyElement`, `api-platform/reference/limits`) | covered: `response_cache.feature` (`@assumed`: the pages give the limits, not the behaviour past them) |
 | `ResponseCacheStepAttachmentNotAllowedReq` / `Resp`; not allowed in a shared flow | not-supported |
 
@@ -144,7 +144,7 @@ Scenarios are in `cache_policies.feature`.
 | `EntryCannotBeCached`, 500, `populatecache.{policy}.failed` | covered, `@assumed` (raised when the `Source` variable is not set) |
 | LookupCache `<CacheLookupTimeoutInSeconds>` default 12 | not-covered by a scenario (unit test) |
 | `InvalidTimeout` at deployment | covered |
-| `InvalidCacheResourceReference`, `CacheNotFound` | not-supported |
+| `InvalidCacheResourceReference`, `CacheNotFound` | not applicable (as for ResponseCache) |
 
 ## OAuthV2 (`reference/policies/oauthv2-policy`)
 

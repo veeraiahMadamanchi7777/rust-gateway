@@ -125,13 +125,7 @@ B7: report the options and their cost only; build nothing.`
 
 ## Phase C: policies (4 to 6 hours)
 
-Run it as two sessions, traffic first.
-
-**C-traffic**
-
-| # | Item | Where | Apigee page |
-|---|---|---|---|
-| C4 | ResponseCache: `InvalidCacheResourceReference`, `CacheNotFound` (size limits done). Needs a decision: on Apigee X a cache exists once a policy names it (the management API's cache list is derived from the deployed policies), so no name is ever unknown; `CacheNotFound` is about a cache missing on one Message Processor. Recommended: document both as not applicable | `traffic/cache/` | `reference/policies/response-cache-policy`, `api-platform/reference/limits` |
+C-traffic is done (C4's two faults are documented as not applicable).
 
 **C-rest**
 
