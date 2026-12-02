@@ -1,9 +1,9 @@
 //! Rebuilding after one change: what the change did not touch keeps its
 //! compiled form (and so its policies' state and its health monitors).
 
-use super::builder::DeploymentBuilder;
-use super::compiled::CompiledProxy;
-use super::{Deployment, Environment};
+use super::super::compiled::CompiledProxy;
+use super::super::{Deployment, Environment};
+use super::DeploymentBuilder;
 use crate::error::DeployError;
 use crate::router::Router;
 use crate::spec::{DeploymentSpec, EnvironmentSpec};

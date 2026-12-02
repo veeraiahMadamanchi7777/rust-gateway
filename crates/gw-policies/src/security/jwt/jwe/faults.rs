@@ -1,8 +1,8 @@
 //! From a JWE failure to the JWT policies' documented fault. Which
 //! "invalid key" fault is raised follows the key element in use.
 
-use super::faults::{self, refuse, Refusal};
-use super::jwe_keys::JweKeyConfig;
+use super::super::faults::{self, refuse, Refusal};
+use super::keys::JweKeyConfig;
 use gw_kit::jwe::JweError;
 
 fn invalid_key(keys: &JweKeyConfig) -> gw_kit::FaultSpec {

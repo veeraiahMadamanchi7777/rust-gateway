@@ -5,8 +5,8 @@
 use super::claims::{self, Container};
 use super::critical::KnownHeaders;
 use super::faults::{self, fail, refuse, Refusal};
-use super::jwe_keys::JweKeyConfig;
-use super::jwe_verify;
+use super::jwe::keys::JweKeyConfig;
+use super::jwe::verify as jwe_verify;
 use super::keys::KeyConfig;
 use super::lifetime::Lifetime;
 use super::mode::Mode;

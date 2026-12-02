@@ -1,9 +1,9 @@
 //! The header and the claims GenerateJWT puts in a token, signed or
 //! encrypted alike.
 
-use super::claims::render;
-use super::critical::names;
-use super::generate::GenerateJwt;
+use super::super::claims::render;
+use super::super::critical::names;
+use super::GenerateJwt;
 use gw_core::Variables;
 use serde_json::{json, Map, Value};
 use std::time::Duration;

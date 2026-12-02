@@ -1,10 +1,10 @@
 //! Builds a `Deployment` from a spec, the policy registry and the ports.
 
+mod rebuild;
 use super::announce::{Fresh, FreshPolicy};
 use super::compile;
 use super::compiled::{CompiledProxy, CompiledStep};
 use super::policies::PolicySet;
-use super::rebuild::{kept, Rebuild};
 use super::{Deployment, Environment, ResponseHooks};
 use crate::engine::invoker::EnvInvoker;
 use crate::error::DeployError;
@@ -15,6 +15,8 @@ use crate::target::{load_servers, TargetContext};
 use gw_bundle::SharedFlowBundle;
 use gw_core::ports::{CacheStore, Clock, CounterStore, EntityStore, HttpClient, TokenStore};
 use gw_core::{DeployContext, FlowObserver, LocalState, PolicyRegistry, Services};
+use rebuild::kept;
+pub use rebuild::Rebuild;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 

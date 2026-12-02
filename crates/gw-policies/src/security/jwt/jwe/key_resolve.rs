@@ -1,9 +1,9 @@
 //! The key of an encrypted JWT for one request, from the flow variables
 //! the configuration names. Key material is never put in a fault message.
 
-use super::faults::{self, refuse, Refusal};
-use super::jwe_keys::{JweKeyConfig, PublicSource};
-use super::keys::fetch_jwks;
+use super::super::faults::{self, refuse, Refusal};
+use super::super::keys::fetch_jwks;
+use super::keys::{JweKeyConfig, PublicSource};
 use gw_core::{MessageContext, Variables};
 use gw_kit::jwe::{JweKey, PemKey};
 use gw_kit::{decode_bytes, variable_text, RefOrValue};

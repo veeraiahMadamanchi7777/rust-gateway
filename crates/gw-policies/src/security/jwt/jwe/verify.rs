@@ -2,10 +2,10 @@
 //! `<Algorithms>`, then decryption. The claims are checked afterwards as
 //! for a signed JWT.
 
-use super::faults::{self, refuse, Refusal};
-use super::jwe_faults::refusal;
-use super::jwe_keys::JweKeyConfig;
-use super::mode::Encryption;
+use super::super::faults::{self, refuse, Refusal};
+use super::super::mode::Encryption;
+use super::faults::refusal;
+use super::keys::JweKeyConfig;
 use gw_core::MessageContext;
 use gw_kit::{jwe, DecodedJwt};
 use serde_json::Value;

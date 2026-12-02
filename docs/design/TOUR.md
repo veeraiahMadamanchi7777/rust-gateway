@@ -67,7 +67,7 @@ the response, named messages, flow variables, and `services()` for the ports.
 2. Every store write is announced on the `ChangeFeed`.
 3. In each instance, `gw-runtime/src/feed.rs` (`FeedSubscriber`) receives the change and
    asks the loader (`gw-control/src/loader/`) to update its `DeploymentSpec`.
-4. `gw-runtime/src/deployment/builder.rs` compiles the spec: for each policy in each
+4. `gw-runtime/src/deployment/builder/` compiles the spec: for each policy in each
    bundle it asks the `PolicyRegistry` for the factory of that kind and calls it. A
    factory that returns a `ConfigError` refuses the deployment.
 5. The new `Deployment` replaces the old one atomically. Requests in flight finish on the

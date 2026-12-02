@@ -3,7 +3,7 @@
 //! RSA-OAEP-256 and ECDH-ES*, `<SecretKey>` for A*KW and A*GCMKW,
 //! `<PasswordKey>` for PBES2-*, `<DirectKey>` for `dir`.
 
-use super::keys::value_ref;
+use super::super::keys::value_ref;
 use gw_core::ConfigError;
 use gw_kit::{normalize_name, ElementReader, RefOrValue};
 

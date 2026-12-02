@@ -1,10 +1,12 @@
 //! GenerateJWT: builds a signed JWT (`<Algorithm>`) or an encrypted one
 //! (`<Algorithms>`) from configured claims and writes it to a variable.
 
+mod parts;
+
 use super::claims::{self, ClaimSpec, Container};
 use super::faults::{self, fail, refuse, Refusal};
-use super::jwe_faults;
-use super::jwe_keys::JweKeyConfig;
+use super::jwe::faults as jwe_faults;
+use super::jwe::keys::JweKeyConfig;
 use super::keys::KeyConfig;
 use super::mode::Mode;
 use super::time::{epoch_seconds, parse_duration};

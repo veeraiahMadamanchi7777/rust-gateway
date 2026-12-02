@@ -6,11 +6,9 @@ pub mod compiled;
 mod env_settings;
 mod policies;
 pub mod proxy_properties;
-mod rebuild;
 mod shared_flows;
 
-pub use builder::{DeploymentBuilder, Ports};
-pub use rebuild::Rebuild;
+pub use builder::{DeploymentBuilder, Ports, Rebuild};
 
 use crate::router::{Matched, Router};
 use crate::spec::FlowHooks;
