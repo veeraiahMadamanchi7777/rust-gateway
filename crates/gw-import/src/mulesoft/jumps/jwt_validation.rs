@@ -39,7 +39,7 @@ fn algorithm(cfg: &mut Fields) -> Result<String, Skip> {
 }
 
 /// A short, stable name for a secret, so the same secret is stored once.
-fn fingerprint(text: &str) -> String {
+pub(super) fn fingerprint(text: &str) -> String {
     let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
     });

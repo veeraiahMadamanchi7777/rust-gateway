@@ -13,10 +13,6 @@ const LDAP: &str = "LDAP authentication is not translated: the gateway has no LD
                     asks the directory, or keep the users in an encrypted KVM and use \
                     BasicAuthentication (Decode), KeyValueMapOperations and RaiseFault";
 
-const BASIC: &str = "not translated yet: by hand, BasicAuthentication (Decode), a \
-                     KeyValueMapOperations lookup of the user and a RaiseFault on a mismatch \
-                     (gap G2 in docs/design/MIGRATION-KITS.md)";
-
 const EXTERNAL_OAUTH: &str = "token enforcement against an external OAuth 2.0 provider is not \
                               translated. By hand: a ServiceCallout to the provider's \
                               introspection endpoint with the token, a RaiseFault (401) when \
@@ -33,7 +29,6 @@ const CACHING: &str = "not translated yet: by hand, a ResponseCache with the sam
 const NOT_TRANSLATED: &[(&str, &str)] = &[
     ("ldap-authentication", LDAP),
     ("ldap-security-manager", LDAP),
-    ("http-basic-authentication", BASIC),
     ("external-oauth2-access-token-enforcement", EXTERNAL_OAUTH),
     ("oauth2-token-introspection", EXTERNAL_OAUTH),
     ("openidconnect-access-token-enforcement", EXTERNAL_OAUTH),
