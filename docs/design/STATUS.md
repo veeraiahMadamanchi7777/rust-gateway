@@ -161,8 +161,12 @@ Runtime
 - Indexed and multi-valued header variables (`request.header.h.2`, `.values`,
   `.values.count`), which are `gw-core` built-ins, are not read.
 - Environment resource files are stored but not read by the runtime.
-- Reload: with 1000 proxies a redeploy takes about 38 ms, most of it cloning the spec in
-  `FeedSubscriber::on_change`.
+- Reload, measured with the shipped wiring (`CountedLoader` around `StoreLoader`;
+  `cargo run --release -p gw-control --example reload_timing -- 1000`, file stores, a
+  4-core cloud VM): with 1000 proxies a redeploy of one proxy takes 50 to 90 ms, a flow
+  hook change about 60 ms and a target server change about 200 ms (it recompiles the
+  environment); with 200 proxies about 13, 12 and 33 ms. Most of a redeploy is cloning
+  the spec in `FeedSubscriber::on_change`.
 - The version check does not cover revision records or consumer records: if the feed loses
   a change without a resync, a stale consumer record can be used for up to the cache TTL.
 

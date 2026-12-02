@@ -1,7 +1,8 @@
 //! Measures how long one change takes to reach service with many proxies
 //! deployed: `cargo run --release -p gw-control --example reload_timing`
 //! (`-- 500` for another proxy count). Records are in file stores, as on
-//! a single instance.
+//! a single instance. The loader is wrapped in the metrics' `CountedLoader`,
+//! as `rust-gateway run` wires it.
 
 use gw_bundle::{BundleSource, DirSource};
 use gw_control::records::*;
@@ -132,6 +133,10 @@ async fn main() {
     bench.seed(proxies).await;
     let (entities, blobs) = (bench.stores.entities.clone(), bench.stores.blobs.clone());
     let loader = Arc::new(StoreLoader::new(ORG, entities, blobs));
+    let metrics = Arc::new(gw_runtime::observe::Metrics::default());
+    let loader = Arc::new(gw_runtime::observe::metrics::CountedLoader::new(
+        loader, metrics,
+    ));
     let started = Instant::now();
     let subscriber = FeedSubscriber::bootstrap(loader, bench.builder()).await;
     let mut subscriber = subscriber.expect("the first snapshot");
