@@ -20,7 +20,7 @@ Feature: import kong reports every object as translated, approximated or not tra
     And the import report lists "plugin rate-limiting (service orders)" as "approximated"
     And the import report lists "plugin pre-function (route orders-read)" as "not translated"
     And the import report lists "plugin post-function (route orders-write)" as "not translated"
-    And the import report lists "plugin prometheus (global)" as "not translated"
+    And the import report lists "plugin prometheus (global)" as "approximated"
     And the import report mentions "X-Tenant is required"
     And the import report mentions "2 credential(s)"
     And the import report does not mention "shop-frontend-key-2024"
