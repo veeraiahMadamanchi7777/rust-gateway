@@ -24,6 +24,7 @@ pub mod import_files;
 pub mod inline;
 pub mod inline_import;
 pub mod inline_short;
+pub mod jwt_test_key;
 pub mod keystores;
 pub mod management;
 pub mod management_keep;

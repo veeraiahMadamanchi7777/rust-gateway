@@ -13,6 +13,8 @@ use std::collections::BTreeSet;
 pub struct Planned {
     pub stage: Stage,
     pub policy: Node,
+    /// The step's own condition, if any (`Out::policy_if`).
+    pub condition: Option<String>,
 }
 
 /// The jump's side of one plugin's translation.
@@ -81,7 +83,27 @@ impl<'a> Out<'a> {
             .attr("name", &name);
         policy.push(leaf("DisplayName", &name));
         build(&mut policy);
-        self.policies.push(Planned { stage, policy });
+        let condition = None;
+        self.policies.push(Planned {
+            stage,
+            policy,
+            condition,
+        });
+        name
+    }
+
+    /// As [`Out::policy`], with a condition on the step: the policy runs
+    /// only when it holds (a RaiseFault after a check, for example).
+    pub fn policy_if(
+        &mut self,
+        stage: Stage,
+        kind: &str,
+        condition: impl Into<String>,
+        build: impl FnOnce(&mut Node),
+    ) -> String {
+        let name = self.policy(stage, kind, build);
+        let last = self.policies.last_mut().expect("just added");
+        last.condition = Some(condition.into());
         name
     }
 

@@ -5,6 +5,7 @@
 mod params;
 mod responses;
 mod templates;
+mod verify_jwt;
 
 use crate::jump::Registry;
 
@@ -25,4 +26,6 @@ jumps! {
     "http" => http,
     "mock" => mock,
     "api-key" => api_key,
+    "jwt" => jwt,
+    "cognito_user_pools" => cognito,
 }

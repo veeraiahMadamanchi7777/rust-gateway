@@ -86,6 +86,14 @@ struct Sorted {
     step: Step,
 }
 
+/// Two optional step conditions, both to hold.
+fn both(first: &Option<String>, second: &Option<String>) -> Option<String> {
+    match (first, second) {
+        (Some(a), Some(b)) => Some(format!("({a}) and ({b})")),
+        (a, b) => a.clone().or(b.clone()),
+    }
+}
+
 /// The condition of a consumer's plugin: the app VerifyAPIKey found.
 fn consumer_condition(consumer: &str) -> String {
     format!("developer.app.name = \"{consumer}\"")
@@ -150,7 +158,7 @@ pub fn place(translated: &[Translated], apis: &[Api]) -> Placement {
                 let name = planned.policy.attribute("name").unwrap_or_default();
                 let step = Step {
                     name: name.to_string(),
-                    condition: condition.clone(),
+                    condition: both(&condition, &planned.condition),
                 };
                 let key = (planned.stage, item.plugin.order, index, seq);
                 let bucket = bucket_key(&target, planned.stage.on_request());
