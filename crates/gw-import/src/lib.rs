@@ -10,15 +10,20 @@
 pub mod emit;
 pub mod fields;
 pub mod generic;
+pub mod jump;
 pub mod kong;
 pub mod model;
 pub mod node;
+pub mod out;
 pub mod place;
+pub mod prelude;
 pub mod report;
+pub mod translate;
 
 use emit::Files;
-use place::Placement;
-use report::Report;
+use jump::Registry;
+use model::{Export, Plugin, Scope};
+use report::{Entry, Report};
 use serde_json::Value;
 use std::path::Path;
 
@@ -30,6 +35,14 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// The jumps of this kind of export.
+    pub fn registry(self) -> Registry {
+        match self {
+            Kind::Generic => Registry::new("generic"),
+            Kind::Kong => kong::jumps::registry(),
+        }
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             Kind::Generic => "generic",
@@ -66,6 +79,27 @@ fn parse(text: &str) -> Result<Value, String> {
     serde_yaml_ng::from_str(text).map_err(|e| format!("the export is not YAML or JSON: {e}"))
 }
 
+/// The plugins whose API and route were translated; the others are
+/// reported as not translated.
+fn reachable(export: &Export, report: &mut Report) -> Vec<Plugin> {
+    let route_of = |api: &str, route: &str| {
+        let found = export.apis.iter().find(|a| a.name == api);
+        found.is_some_and(|a| a.routes.iter().any(|r| r.name == route))
+    };
+    let placed = |plugin: &Plugin| match &plugin.scope {
+        Scope::Global => true,
+        Scope::Api(api) => export.apis.iter().any(|a| a.name == *api),
+        Scope::Route(api, route) => route_of(api, route),
+    };
+    let (kept, dropped): (Vec<Plugin>, Vec<Plugin>) =
+        export.plugins.iter().cloned().partition(placed);
+    for plugin in dropped {
+        let reason = "the service or route it belongs to was not translated";
+        report.add(Entry::not_translated(plugin.label, reason));
+    }
+    kept
+}
+
 /// Translate the export in `text`; `file` names it in the report.
 pub fn import(kind: Kind, text: &str, file: &str, env: &str) -> Result<Import, String> {
     let doc = parse(text)?;
@@ -73,14 +107,12 @@ pub fn import(kind: Kind, text: &str, file: &str, env: &str) -> Result<Import, S
         Kind::Generic => generic::read(&doc)?,
         Kind::Kong => kong::read(&doc)?,
     };
-    for plugin in &export.plugins {
-        let reason = format!("no translation for the `{}` plugin", plugin.name);
-        report.add(report::Entry::not_translated(&plugin.label, reason));
-    }
     report.source = format!("{} export `{file}`", kind.title());
-    let placement = Placement::default();
+    let plugins = reachable(&export, &mut report);
+    let outcome = translate::translate(&kind.registry(), plugins, &mut report);
+    let placement = place::place(&outcome.translated, &export.apis);
     let source = report.source.clone();
-    let emitted = emit::emit(&export, &placement, Vec::new(), &source, env);
+    let emitted = emit::emit(&export, &placement, outcome.records, &source, env);
     Ok(Import {
         files: emitted.files,
         report,

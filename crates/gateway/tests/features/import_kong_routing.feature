@@ -234,3 +234,30 @@ Feature: import kong translates services, routes and upstreams
       """
     When I import it
     Then the import fails
+
+  # Kong: docs.konghq.com/gateway/latest/key-concepts/routes/ (matching priorities: the longest path first, then the other routes)
+  @assumed
+  # Assumed: Kong docs not reachable from the build environment; a call the longest-path route does not take may still match a route with a shorter path
+  Scenario: A call the longer route does not take falls back to the shorter one
+    Given this Kong export:
+      """
+      _format_version: "3.0"
+      services:
+      - name: orders
+        url: https://orders.internal.example.com
+        routes:
+        - name: public-reads
+          paths: [/orders/public]
+          methods: [GET]
+        - name: everything
+          paths: [/orders]
+      """
+    When I import it
+    Then every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /orders/public/1
+    Then the response status is 200
+    And the gateway called the URL "https://orders.internal.example.com/1"
+    When I send POST /orders/public/2
+    Then the response status is 200
+    And the gateway called the URL "https://orders.internal.example.com/public/2"

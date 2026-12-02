@@ -4,28 +4,56 @@
 
 use crate::model::{Api, Route};
 
-/// One proxy endpoint: a base path and the routes that start there.
+/// A route as one endpoint sees it.
+pub struct Reached<'a> {
+    pub route: &'a Route,
+    /// The route's path prefix this endpoint's base path starts with.
+    pub prefix: String,
+}
+
+/// One proxy endpoint: a base path and the routes a call to it may take.
+/// Besides the routes of that path, the routes of shorter paths that
+/// are prefixes of it come after them, as Kong's router would fall back
+/// to them.
 pub struct Endpoint<'a> {
     pub name: String,
     pub base_path: String,
     /// The most specific route first: Apigee runs the first flow whose
     /// condition holds.
-    pub routes: Vec<&'a Route>,
+    pub routes: Vec<Reached<'a>>,
 }
 
 impl Endpoint<'_> {
-    /// The target endpoint a route's calls go to: `default` sends the
-    /// path after the base path; `keep-<endpoint>` keeps the base path.
-    pub fn target_of(&self, route: &Route) -> String {
-        match route.strip_path {
-            true => "default".to_string(),
-            false => format!("keep-{}", self.name),
+    /// The path that goes between the upstream's path and the path after
+    /// this endpoint's base path: what the route does not strip.
+    pub fn kept(&self, reached: &Reached) -> String {
+        let stripped = match reached.prefix.as_str() {
+            "/" => "",
+            prefix => prefix,
+        };
+        match reached.route.strip_path {
+            true => self.base_path[stripped.len()..].to_string(),
+            false => self.base_path.clone(),
         }
+    }
+
+    /// The target endpoint a route's calls go to: `default` when nothing
+    /// is kept, else one named after the kept path (`keep-orders`).
+    pub fn target_of(&self, reached: &Reached) -> String {
+        target_name(&self.kept(reached))
     }
 
     /// True when some route takes every call that reaches the endpoint.
     pub fn has_catch_all(&self) -> bool {
-        self.routes.iter().any(|r| condition(r).is_none())
+        self.routes.iter().any(|r| condition(r.route).is_none())
+    }
+}
+
+/// The target endpoint that keeps `kept` before the path suffix.
+pub fn target_name(kept: &str) -> String {
+    match kept.trim_matches('/') {
+        "" => "default".to_string(),
+        _ => format!("keep-{}", endpoint_name(kept)),
     }
 }
 
@@ -50,34 +78,52 @@ fn endpoint_name(base_path: &str) -> String {
     }
 }
 
-/// The proxy endpoints of an API, in the order of their first route.
-pub fn endpoints(api: &Api) -> Vec<Endpoint<'_>> {
-    let mut found: Vec<Endpoint> = Vec::new();
+fn route_paths(route: &Route) -> Vec<String> {
+    match route.paths.is_empty() {
+        true => vec!["/".to_string()],
+        false => route.paths.iter().map(|p| normalized(p)).collect(),
+    }
+}
+
+/// True when `prefix` is a whole-segment prefix of `path`.
+fn starts(path: &str, prefix: &str) -> bool {
+    prefix == "/" || path == prefix || path.starts_with(&format!("{prefix}/"))
+}
+
+/// The routes a call under `base` may take, longest prefix first, then
+/// the most specific.
+fn reached<'a>(api: &'a Api, base: &str) -> Vec<Reached<'a>> {
+    let mut found: Vec<Reached> = Vec::new();
     for route in &api.routes {
-        let paths = match route.paths.is_empty() {
-            true => vec!["/".to_string()],
-            false => route.paths.iter().map(|p| normalized(p)).collect(),
-        };
-        for path in paths {
-            match found.iter_mut().find(|e| e.base_path == path) {
-                Some(endpoint) => endpoint.routes.push(route),
-                None => found.push(Endpoint {
-                    name: endpoint_name(&path),
-                    base_path: path,
-                    routes: vec![route],
-                }),
-            }
+        let prefixes = route_paths(route).into_iter().filter(|p| starts(base, p));
+        let longest = prefixes.max_by_key(String::len);
+        if let Some(prefix) = longest {
+            found.push(Reached { route, prefix });
         }
     }
-    if found.len() == 1 {
-        found[0].name = "default".to_string();
-    }
-    for endpoint in &mut found {
-        endpoint
-            .routes
-            .sort_by_key(|r| std::cmp::Reverse(specificity(r)));
-    }
+    found.sort_by_key(|r| std::cmp::Reverse((r.prefix.len(), specificity(r.route))));
     found
+}
+
+/// The proxy endpoints of an API, in the order of their first route.
+pub fn endpoints(api: &Api) -> Vec<Endpoint<'_>> {
+    let mut bases: Vec<String> = Vec::new();
+    for path in api.routes.iter().flat_map(route_paths) {
+        if !bases.contains(&path) {
+            bases.push(path);
+        }
+    }
+    let single = bases.len() == 1;
+    let endpoint = |base: String| Endpoint {
+        name: if single {
+            "default".into()
+        } else {
+            endpoint_name(&base)
+        },
+        routes: reached(api, &base),
+        base_path: base,
+    };
+    bases.into_iter().map(endpoint).collect()
 }
 
 fn specificity(route: &Route) -> usize {

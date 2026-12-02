@@ -337,7 +337,7 @@ is left out where `redis-server` is not installed)
 **Import** (`steps/import.rs`, `steps/import_files.rs`; `rust-gateway import` in-process, into a
 temporary output directory)
 
-- `Given this generic export:` + docstring (YAML or JSON)
+- `Given this Kong export:` + docstring (a decK file, YAML or JSON); also `this generic export:`
 - `When I import it`
 - `Then the import report lists "<object>" as "<translated | approximated | not translated>"`
   (the object as the report names it, without backquotes: `plugin cors (global)`)

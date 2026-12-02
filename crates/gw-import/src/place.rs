@@ -2,7 +2,9 @@
 //! stage decide the flow and the step order. One table, used by every
 //! kit; a jump never says where.
 
+use crate::model::{Api, Plugin, Scope};
 use crate::node::Node;
+use crate::translate::Translated;
 use std::collections::BTreeMap;
 
 /// One `<Step>`.
@@ -68,4 +70,103 @@ impl Placement {
         let found = self.policies.iter().filter(|(o, _)| *o == Owner::Shared);
         found.map(|(_, node)| node).collect()
     }
+}
+
+/// Where a plugin's steps go.
+enum Target {
+    Hooks,
+    Flow(String),
+    Route(String, String),
+}
+
+/// A step with what it is sorted by: stage, the source's order, then
+/// the order plugins and policies came in.
+struct Sorted {
+    key: (crate::jump::Stage, i64, usize, usize),
+    step: Step,
+}
+
+/// The condition of a consumer's plugin: the app VerifyAPIKey found.
+fn consumer_condition(consumer: &str) -> String {
+    format!("developer.app.name = \"{consumer}\"")
+}
+
+fn owner(plugin: &Plugin) -> Owner {
+    match (&plugin.scope, &plugin.consumer) {
+        (Scope::Global, None) => Owner::Shared,
+        (Scope::Global, Some(_)) => Owner::EveryApi,
+        (Scope::Api(api), _) | (Scope::Route(api, _), _) => Owner::Api(api.clone()),
+    }
+}
+
+/// Every place one plugin's steps go: a consumer's plugin that is not
+/// tied to an API goes to every API's flow, after its Auth stage.
+fn targets(plugin: &Plugin, apis: &[Api]) -> Vec<Target> {
+    match (&plugin.scope, &plugin.consumer) {
+        (Scope::Global, None) => vec![Target::Hooks],
+        (Scope::Global, Some(_)) => apis.iter().map(|a| Target::Flow(a.name.clone())).collect(),
+        (Scope::Api(api), _) => vec![Target::Flow(api.clone())],
+        (Scope::Route(api, route), _) => vec![Target::Route(api.clone(), route.clone())],
+    }
+}
+
+type Buckets = BTreeMap<(String, String, bool), Vec<Sorted>>;
+
+fn bucket_key(target: &Target, request: bool) -> (String, String, bool) {
+    match target {
+        Target::Hooks => (String::new(), String::new(), request),
+        Target::Flow(api) => (api.clone(), String::new(), request),
+        Target::Route(api, route) => (api.clone(), route.clone(), request),
+    }
+}
+
+fn fill(buckets: Buckets, placement: &mut Placement) {
+    for ((api, route, request), mut steps) in buckets {
+        steps.sort_by_key(|s| s.key);
+        let steps: Vec<Step> = steps.into_iter().map(|s| s.step).collect();
+        let sides = match (api.is_empty(), route.is_empty()) {
+            (true, _) => &mut placement.hooks,
+            (false, true) => &mut placement.apis.entry(api).or_default().flow,
+            (false, false) => {
+                let at = placement.apis.entry(api).or_default();
+                at.routes.entry(route).or_default()
+            }
+        };
+        match request {
+            true => sides.request = steps,
+            false => sides.response = steps,
+        }
+    }
+}
+
+/// Place every translated plugin's policies by its scope and stage.
+pub fn place(translated: &[Translated], apis: &[Api]) -> Placement {
+    let mut placement = Placement::default();
+    let mut buckets = Buckets::new();
+    for (index, item) in translated.iter().enumerate() {
+        let condition = item.plugin.consumer.as_deref().map(consumer_condition);
+        for target in targets(&item.plugin, apis) {
+            for (seq, planned) in item.policies.iter().enumerate() {
+                let name = planned.policy.attribute("name").unwrap_or_default();
+                let step = Step {
+                    name: name.to_string(),
+                    condition: condition.clone(),
+                };
+                let key = (planned.stage, item.plugin.order, index, seq);
+                let bucket = bucket_key(&target, planned.stage.on_request());
+                buckets
+                    .entry(bucket)
+                    .or_default()
+                    .push(Sorted { key, step });
+            }
+        }
+        let owner = owner(&item.plugin);
+        let policies = item
+            .policies
+            .iter()
+            .map(|p| (owner.clone(), p.policy.clone()));
+        placement.policies.extend(policies);
+    }
+    fill(buckets, &mut placement);
+    placement
 }

@@ -2,24 +2,21 @@
 //! and the target server records they name.
 
 use super::flow::pre_and_post;
-use super::routes::Endpoint;
+use super::routes::{target_name, Endpoint};
 use crate::model::{Algorithm, Api, Servers, Upstream};
 use crate::node::{leaf, Node};
 use serde_json::{json, Value};
 
 /// The target endpoints the routes of `endpoints` use, by name, each
-/// with the path it adds after the upstream's own (`""` or a base path).
+/// with the path it keeps after the upstream's own (`""` or more).
 fn wanted(endpoints: &[Endpoint]) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = Vec::new();
     for endpoint in endpoints {
-        for route in &endpoint.routes {
-            let name = endpoint.target_of(route);
-            let extra = match route.strip_path {
-                true => String::new(),
-                false => endpoint.base_path.clone(),
-            };
+        for reached in &endpoint.routes {
+            let kept = endpoint.kept(reached);
+            let name = target_name(&kept);
             if !found.iter().any(|(n, _)| *n == name) {
-                found.push((name, extra));
+                found.push((name, kept));
             }
         }
     }

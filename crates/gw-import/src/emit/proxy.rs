@@ -39,7 +39,8 @@ fn route_flow(name: &str, sides: &Sides, condition: Option<String>) -> Node {
 
 fn flows(endpoint: &Endpoint, steps: &ApiSteps, no_route: &str) -> Node {
     let mut flows = Node::new("Flows");
-    for route in &endpoint.routes {
+    for reached in &endpoint.routes {
+        let route = reached.route;
         let sides = steps.routes.get(&route.name).cloned().unwrap_or_default();
         flows.push(route_flow(&route.name, &sides, condition(route)));
     }
@@ -58,14 +59,15 @@ fn flows(endpoint: &Endpoint, steps: &ApiSteps, no_route: &str) -> Node {
 }
 
 fn route_rules(endpoint: &Endpoint, into: &mut Node) {
-    for route in &endpoint.routes {
+    for reached in &endpoint.routes {
         let rule = into.child("RouteRule");
-        rule.attr("name", &route.name);
-        if let Some(condition) = condition(route) {
+        rule.attr("name", &reached.route.name);
+        let condition = condition(reached.route);
+        if let Some(condition) = &condition {
             rule.push(leaf("Condition", condition));
         }
-        rule.push(leaf("TargetEndpoint", endpoint.target_of(route)));
-        if condition(route).is_none() {
+        rule.push(leaf("TargetEndpoint", endpoint.target_of(reached)));
+        if condition.is_none() {
             return;
         }
     }

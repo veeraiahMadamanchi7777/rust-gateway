@@ -4,6 +4,7 @@
 //! the jumps in `jumps/`.
 
 mod entities;
+pub mod jumps;
 mod plugins;
 mod routes;
 mod services;

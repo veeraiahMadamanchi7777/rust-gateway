@@ -1,0 +1,21 @@
+//! The Kong jumps: one file per plugin, one line each in the list below.
+//! A registered jump needs a scenario tagged `@jump-kong-<plugin>`
+//! (`tests/jumps.rs` fails otherwise).
+
+use crate::jump::Registry;
+
+/// `"plugin" => module`: declares the module and registers its `jump`.
+macro_rules! jumps {
+    ($($plugin:literal => $module:ident),* $(,)?) => {
+        $(mod $module;)*
+
+        /// Every Kong jump, by plugin name.
+        pub fn registry() -> Registry {
+            Registry::new("kong")$(.add($plugin, $module::jump))*
+        }
+    };
+}
+
+jumps! {
+    "cors" => cors,
+}
