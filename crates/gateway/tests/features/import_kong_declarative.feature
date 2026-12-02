@@ -106,3 +106,44 @@ Feature: import kong reads the keys of the declarative format
     Then the import exit code is 1
     And the import report lists "_info.defaults" as "not translated"
     And the import report lists "service orders" as "translated"
+
+  # Kong: kong/db/schema/entities/services.lua (defaults: protocol http, port 80, retries 5, connect_timeout, write_timeout and read_timeout 60000, enabled true; tls_verify_depth null)
+  # Kong: kong/db/schema/entities/routes.lua (defaults: protocols http and https, https_redirect_status_code 426, strip_path true, preserve_host false, request_buffering and response_buffering true, regex_priority 0, path_handling v0)
+  # Kong: app/gateway/routing/traditional.md (Route priority: "Routes that have a regular expression path are considered first and are ordered by their `regex_priority` value. Routes that have no regular expression path are ordered by the length of their paths.")
+  Scenario: A service and a route written out with Kong's defaults, as decK dumps them, have nothing to report
+    Given this Kong export:
+      """
+      _format_version: "3.0"
+      services:
+      - name: orders
+        protocol: https
+        host: orders.internal.example.com
+        port: 443
+        path: /api
+        retries: 5
+        connect_timeout: 60000
+        write_timeout: 60000
+        read_timeout: 60000
+        enabled: true
+        tls_verify_depth: null
+        routes:
+        - name: orders-route
+          paths: [/orders]
+          protocols: [http, https]
+          https_redirect_status_code: 426
+          strip_path: true
+          preserve_host: false
+          request_buffering: true
+          response_buffering: true
+          regex_priority: 10
+          path_handling: v0
+      """
+    When I import it
+    Then the import exit code is 0
+    And the import report lists "service orders" as "translated"
+    And the import report lists "route orders-route" as "translated"
+    And every imported bundle passes migrate-check
+    When I deploy the import to "test"
+    And I send GET /orders/12
+    Then the response status is 200
+    And the gateway called the URL "https://orders.internal.example.com:443/api/12"

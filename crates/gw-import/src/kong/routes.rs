@@ -21,7 +21,9 @@ fn literal(path: &str) -> bool {
 fn defaults(fields: &mut Fields) {
     fields.covered(&["tags", "created_at", "updated_at", "service"]);
     fields.defaults(&[("strip_path", "true"), ("preserve_host", "false")]);
-    fields.defaults(&[("regex_priority", "0"), ("path_handling", "v0")]);
+    fields.defaults(&[("path_handling", "v0")]);
+    // It orders routes with regular expression paths, which are not translated.
+    fields.covered(&["regex_priority"]);
     fields.defaults(&[("priority", "0")]);
     fields.defaults(&[
         ("request_buffering", "true"),
