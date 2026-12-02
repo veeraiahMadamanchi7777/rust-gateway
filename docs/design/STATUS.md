@@ -180,7 +180,7 @@ Runtime
   `gw-runtime/src/listener/convert.rs`); RegularExpressionProtection decodes them itself.
 - Indexed and multi-valued header variables (`request.header.h.2`, `.values`,
   `.values.count`), which are `gw-core` built-ins, are not read.
-- Environment resource files are stored but not read by the runtime.
+- Resource files at organization scope (Apigee Edge only) are not read.
 - Reload, measured with the shipped wiring (`CountedLoader` around `StoreLoader`;
   `cargo run --release -p gw-control --example reload_timing -- 1000`, file stores, a
   4-core cloud VM): with 1000 proxies a redeploy of one proxy takes 50 to 90 ms, a flow

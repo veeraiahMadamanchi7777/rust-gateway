@@ -1222,7 +1222,7 @@ Scenarios are in `management_caches.feature` and `management_resource_files.feat
 | `resourcefiles.create`: `type`, `name`; the file as the body or a `multipart/form-data` field | covered; an undocumented type is 400 (`@assumed`) |
 | `resourcefiles.get` (the contents), `list` (`resourceFile[]`, `type` filter), `listEnvironmentResources`, `update`, `delete` | covered |
 | The `name` pattern `[a-zA-Z0-9:/\!@#$%^&{}[]()+-=,.~'\` ]{1,255}` | not-covered: only the length is checked |
-| Environment resource files used by policies (`jsc://` not in the bundle) | not-supported: the runtime reads a bundle's own resources only |
+| Environment resource files used by policies (`jsc://` not in the bundle), the bundle's own file first, a change in service at once | covered: `environment_resource_files.feature` |
 
 ## Management API: AppGroups (`reference/apis/apigee/rest/v1/organizations.appgroups`, `...apps`, `...apps.keys`, `...keys.apiproducts`)
 

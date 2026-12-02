@@ -36,6 +36,9 @@ impl StoreLoader {
                 }
                 Ok(Rebuild::Wiring)
             }
+            (Scope::Environment(env), EntityKind::ResourceFile) => {
+                self.resources_changed(spec, env).await
+            }
             (Scope::Environment(env), _) => Ok(Rebuild::Environment(env.clone())),
             (_, EntityKind::EnvGroup | EntityKind::EnvGroupAttachment) => {
                 spec.env_groups = self.env_groups(&names(spec)).await?;
@@ -47,6 +50,21 @@ impl StoreLoader {
             }
             _ => Ok(Rebuild::Wiring),
         }
+    }
+
+    /// A resource file of `env` changed: every policy of the environment
+    /// may name it.
+    async fn resources_changed(
+        &self,
+        spec: &mut DeploymentSpec,
+        env: &str,
+    ) -> Result<Rebuild, LoadError> {
+        let files = self.env_resources(env).await?;
+        if let Some(target) = environment(spec, env) {
+            target.resources = files;
+            super::resources::attach_all(target);
+        }
+        Ok(Rebuild::Environment(env.to_string()))
     }
 
     async fn reload(&self, spec: &mut DeploymentSpec) -> Result<Rebuild, LoadError> {

@@ -53,6 +53,7 @@ fn affects_snapshot(change: &Change) -> bool {
             | EnvGroup
             | EnvGroupAttachment
             | Environment
+            | ResourceFile
     )
 }
 

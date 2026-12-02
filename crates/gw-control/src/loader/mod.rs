@@ -11,6 +11,7 @@ mod bundles;
 mod cache;
 mod groups;
 mod hooks;
+mod resources;
 
 pub(crate) use bundles::put_in;
 
@@ -92,6 +93,7 @@ impl StoreLoader {
         let mut env = EnvironmentSpec {
             name: name.to_string(),
             flow_hooks: self.flow_hooks(name).await?,
+            resources: self.env_resources(name).await?,
             ..Default::default()
         };
         self.deployed(&mut env).await?;

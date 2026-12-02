@@ -24,6 +24,9 @@ pub struct EnvironmentSpec {
     pub proxies: Vec<ApiProxy>,
     pub shared_flows: Vec<SharedFlowBundle>,
     pub flow_hooks: FlowHooks,
+    /// The environment's resource files by `type/name`, such as
+    /// `jsc/set-header.js`. A bundle's own file of the same name wins.
+    pub resources: gw_bundle::Resources,
 }
 
 /// The shared flow attached to each of the four hook points, by name.
