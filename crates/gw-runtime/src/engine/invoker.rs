@@ -4,8 +4,12 @@ use super::step_runner::StepRunner;
 use crate::deployment::Environment;
 use async_trait::async_trait;
 use gw_core::ports::FlowInvoker;
+use gw_core::Variables;
 use gw_core::{Fault, MessageContext};
 use std::sync::Weak;
+
+const FLOW_HOOK_NAME: &str = "apigee.edge.flowhook.name";
+const SHARED_FLOW_NAME: &str = "apigee.edge.sharedflow.name";
 
 impl Environment {
     /// Run a shared flow deployed to this environment.
@@ -27,16 +31,29 @@ impl Environment {
         result
     }
 
-    /// Run the shared flow attached to a hook point, if one is.
+    /// Run the shared flow attached to a hook point, if one is. While it
+    /// runs, `apigee.edge.flowhook.name` is the hook's name (such as
+    /// `PreProxyFlowHook`) and `apigee.edge.sharedflow.name` the shared
+    /// flow's; both are restored afterwards.
     pub async fn run_hook(
         &self,
-        hook: &Option<String>,
+        (point, hook): (&str, &Option<String>),
         ctx: &mut MessageContext,
     ) -> Result<(), Fault> {
-        match hook {
-            Some(shared_flow) => self.run_shared_flow(shared_flow, ctx).await,
-            None => Ok(()),
+        let Some(shared_flow) = hook else {
+            return Ok(());
+        };
+        let before = [FLOW_HOOK_NAME, SHARED_FLOW_NAME].map(|name| (name, ctx.get(name)));
+        ctx.set(FLOW_HOOK_NAME, point);
+        ctx.set(SHARED_FLOW_NAME, shared_flow.as_str());
+        let result = self.run_shared_flow(shared_flow, ctx).await;
+        for (name, value) in before {
+            match value {
+                Some(value) => ctx.set(name, value),
+                None => ctx.remove(name),
+            }
         }
+        result
     }
 }
 
@@ -46,7 +63,6 @@ trait FlowName {
 
 impl FlowName for MessageContext {
     fn get_flow_name(&self) -> String {
-        use gw_core::Variables;
         let name = self.get("current.flow.name");
         name.map(|v| v.to_string()).unwrap_or_default()
     }

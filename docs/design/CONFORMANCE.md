@@ -195,7 +195,8 @@ Files: `javascript_policy.feature`, `javascript_object_model.feature`, `javascri
 | 4xx/5xx is not an `isError()`; a refused connection is | covered: `javascript_httpclient.feature` |
 | `Request(url, verb, headers, body)`; waiting counts towards `timeLimit` | covered (`@assumed`): `javascript_httpclient.feature` |
 | `crypto.wsSecRsaSign`, `crypto.wsSecRsaValidate` | not-supported (a call fails and says so; `@gateway-only` scenario) |
-| `<SSLInfo>` for httpClient, `languageVersion` | not-supported (reported by `migrate-check`) |
+| `<SSLInfo>` for httpClient: `TrustStore`, two-way TLS with `KeyStore` (through a reference) and `KeyAlias` | covered: `javascript_httpclient_tls.feature` |
+| `languageVersion` | not-supported (reported by `migrate-check`) |
 | `request.content.asJSON` converting large integers in place | not-covered |
 
 ## FlowCallout and shared flows (`reference/policies/flow-callout-policy`)
@@ -211,7 +212,7 @@ Files: `javascript_policy.feature`, `javascript_object_model.feature`, `javascri
 | One shared flow calling another | covered: `flow_callout.feature` |
 | `flow.SharedFlowNotFound`, 500 | covered: `flow_callout.feature` |
 | A FlowCallout without `<SharedFlowBundle>` is refused at deployment | covered (`@assumed`): `flow_callout.feature` |
-| `apigee.edge.flowhook.name`; flow hooks | not-covered |
+| `apigee.edge.flowhook.name` and `apigee.edge.sharedflow.name` while a flow hook's shared flow runs, and only then | covered: `flow_hook_variables.feature` |
 
 ## ServiceCallout (`reference/policies/service-callout-policy`)
 

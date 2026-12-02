@@ -31,7 +31,8 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
     buffering::target_request(flight, state, target.connection.properties()).await?;
     state.ctx.set_built_in("target.name", target.name.as_str());
     state.ctx.set("route.target", target.name.as_str());
-    env.run_hook(&env.hooks.pre_target, &mut state.ctx).await?;
+    env.run_hook(("PreTargetFlowHook", &env.hooks.pre_target), &mut state.ctx)
+        .await?;
     let chosen = target.flows.select(&state.ctx);
     target
         .flows
@@ -53,5 +54,9 @@ async fn target_leg(flight: Flight<'_>, state: &mut State, index: usize) -> Resu
         .flows
         .response(flight.runner, chosen, &mut state.ctx)
         .await?;
-    env.run_hook(&env.hooks.post_target, &mut state.ctx).await
+    env.run_hook(
+        ("PostTargetFlowHook", &env.hooks.post_target),
+        &mut state.ctx,
+    )
+    .await
 }
