@@ -1,11 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Record name prefix of a [`RefreshToken`].
-pub const REFRESH_PREFIX: &str = "refresh:";
-/// Record name prefix of an [`AuthorizationCode`].
-pub const CODE_PREFIX: &str = "code:";
-
 /// An OAuth 2.0 access token issued by the OAuthV2 policy. Times are
 /// epoch milliseconds.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -27,6 +22,9 @@ pub struct AccessToken {
     /// The app end user id (`<AppEndUser>`), reported as `app_enduser`.
     pub end_user: String,
     pub refresh_token: String,
+    /// When `refresh_token` expires (epoch ms; zero or negative: never).
+    /// The access token record is kept as long as the refresh token.
+    pub refresh_expires_at: i64,
     pub refresh_count: u32,
     /// Custom attributes set with `<Attributes>`.
     pub attributes: BTreeMap<String, String>,

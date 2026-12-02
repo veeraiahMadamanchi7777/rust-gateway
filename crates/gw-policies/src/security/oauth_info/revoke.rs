@@ -91,7 +91,8 @@ impl Revoke {
 
     async fn run(&self, ctx: &mut MessageContext, services: &Services) -> Outcome<()> {
         let target = attempt!(self.target(ctx, now_millis(services)));
-        for mut access in tokens::all_access(services).await? {
+        let (app, user) = (&target.app_id, &target.end_user);
+        for mut access in tokens::access_of(services, app, user).await? {
             if target.covers(&access.app_id, &access.end_user, access.issued_at) {
                 access.status = "revoked".into();
                 access.revoke_reason = target.reason().into();
@@ -101,7 +102,7 @@ impl Revoke {
         if !self.cascade {
             return Ok(Ok(()));
         }
-        for mut refresh in tokens::all_refresh(services).await? {
+        for mut refresh in tokens::refresh_of(services, app, user).await? {
             if target.covers(&refresh.app_id, &refresh.end_user, refresh.issued_at) {
                 refresh.status = "revoked".into();
                 refresh.revoke_reason = target.reason().into();
