@@ -3,6 +3,8 @@
 //! the scenario, or above its `Rule:` or `Feature:` line, there must be
 //! one of:
 //! - `# Apigee: <page>#<section>`: the Apigee documentation states it;
+//! - `# Kong: ...`, `# MuleSoft: ...` or `# AWS: ...`: for a migration
+//!   kit's scenario, the source gateway's documentation states it;
 //! - `@assumed` with `# Assumed: <reason>`: the documentation is silent;
 //! - `@gateway-only`: this gateway's own tooling, with no Apigee
 //!   counterpart (`migrate-check`, the management of the harness).
@@ -17,7 +19,10 @@ fn sourced(block: &[&str]) -> bool {
             .iter()
             .any(|l| l.len() > prefix.len() && l.starts_with(prefix))
     };
-    noted("# Apigee:") || tagged("@gateway-only") || (tagged("@assumed") && noted("# Assumed:"))
+    let source = ["# Apigee:", "# Kong:", "# MuleSoft:", "# AWS:"];
+    source.iter().any(|s| noted(s))
+        || tagged("@gateway-only")
+        || (tagged("@assumed") && noted("# Assumed:"))
 }
 
 /// The scenarios of one feature file that name no source, as `file: title`.

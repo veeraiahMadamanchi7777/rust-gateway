@@ -43,3 +43,9 @@ fn a_source_above_the_feature_or_the_rule_covers_its_scenarios() {
         "Feature: Q\n  @gateway-only\n  Rule: r\n    Scenario: a\n  Rule: s\n    Scenario: b\n";
     assert_eq!(unsourced_in("f", rule), ["f: Scenario: b"]);
 }
+
+#[test]
+fn a_source_gateway_citation_is_a_source_for_a_kit_scenario() {
+    let feature = "Feature: K\n  # MuleSoft: policies-included-cors.adoc\n  Scenario: a\n\n  # Kong: plugins/cors\n  Scenario: b\n\n  # MuleSoft:\n  Scenario: c\n";
+    assert_eq!(unsourced_in("f", feature), ["f: Scenario: c"]);
+}

@@ -32,6 +32,9 @@ its `Rule:` or `Feature:` line, which then covers everything inside):
   is given relative to `docs.cloud.google.com/apigee/docs/api-platform/`, for
   example `# Apigee: reference/policies/quota-policy#errorreference`. Several
   lines are fine. Read the page in the session; do not cite from memory.
+- `# Kong: <page>`, `# MuleSoft: <page>` or `# AWS: <page>`: for a migration kit's
+  scenario ([MIGRATION-KITS.md](MIGRATION-KITS.md)), the source gateway's documentation
+  states the behaviour the import must keep. Read the page in the session.
 - `@assumed` plus `# Assumed: <one-line reason>`: the documentation does not
   state the expectation. Say what was assumed and why.
 - `@gateway-only`: the scenario is about this gateway's own tooling, which has
