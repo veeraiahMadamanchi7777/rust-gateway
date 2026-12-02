@@ -23,7 +23,7 @@ this file and update STATUS.md.
   `tools/` and `corpus/`.
 - **Disk.** A full build of the workspace with tests takes about 20 GB in `target/`.
 - **Baseline.** `./scripts/check-all.sh` after R5.6 to R5.10 prints: tests exit 0,
-  624 unit and integration tests, `1446 scenarios (1446 passed)` (one run since R5.6),
+  624 unit and integration tests, `1460 scenarios (1460 passed)` (one run since R5.6),
   `fmt: ok`, `file sizes ok`, `function sizes and complexity ok`. It takes about five
   minutes after the first build. Counts only ever go up.
 
